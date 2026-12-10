@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Course Caddie</title>
-<meta name="claude:search" content="A golf course management caddie with scorecards for several Tampa Bay area courses: pick a course, tee box and hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Each golfer imports their own TrackMan CSV exports into a private profile, or tries a sample golfer; includes a bag view of carry distances and miss patterns per club, and a My game view that imports 18Birdies round history to estimate strokes gained by part of the game, per-course tendencies and what to practice, plus green-reading notes per hole that build up round after round. Looks like a calm digital yardage book: warm paper and pine by day, deep greens with a peach accent at night.">
+<meta name="claude:search" content="A golf course management caddie with scorecards for several Tampa Bay area courses: pick a course, tee box and hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Each golfer imports their own TrackMan CSV exports into a private profile, or tries a sample golfer; includes a bag view of carry distances and miss patterns per club, and a My game view that imports 18Birdies round history to estimate strokes gained by part of the game, per-course tendencies and what to practice, plus green-reading notes per hole and swing notes with a drill. Looks like a calm digital yardage book: warm paper and pine by day, deep greens with a peach accent at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -646,7 +646,7 @@ function drawMap(results){
       /* width bracket across the target distance */
       o+=seg(map(xl,mid),map(xr,mid),lw*1.1)+seg(map(xl,mid-cap),map(xl,mid+cap),lw*1.3)+seg(map(xr,mid-cap),map(xr,mid+cap),lw*1.3);
       /* label column just past the right-hand edge of the pattern, read top to bottom like the card */
-      const ex=Math.max(...E.map(q=>q[0]),xr)+s*10,en=Math.min(...E.map(q=>q[0]),xl)-s*10,R=map(ex,mid),Lf=map(en,mid),right=R[0]>=Lf[0],col=right?R:Lf,anc=right?'start':'end';
+      const ex=Math.max(...E.map(q=>q[0]),xr)+s*10,en=Math.min(...E.map(q=>q[0]),xl)-s*10,R=map(ex,mid),Lf=map(en,mid),tw=fs*5.6,fitR=v=>v[0]+tw<vb[0]+vb[2]-s*6,fitL=v=>v[0]-tw>vb[0]+s*6;let right=R[0]>=Lf[0];if(right&&!fitR(R)&&fitL(Lf))right=false;else if(!right&&!fitL(Lf)&&fitR(R))right=true;const col=right?R:Lf,anc=right?'start':'end';
       o+=lab(col,'Long '+Math.round(hi),'dm',anc,-fs*1.35)+lab(col,Math.round(mid)+' yds','dt',anc)+lab(col,'Short '+Math.round(lo),'dm',anc,fs*1.35);
       const sx=v=>{const r=Math.round(Math.abs(v));return r===0?'0':r+(v<0?' L':' R')},pl=map(xl,mid),pr=map(xr,mid),lLeft=pl[0]<=pr[0];
       o+=lab(lLeft?pl:pr,sx(lLeft?xl:xr),'dm','middle',fs*1.6)+lab(lLeft?pr:pl,sx(lLeft?xr:xl),'dm','middle',fs*1.6)}}
@@ -1122,5 +1122,6 @@ render();
 <script src="js/grass-day.js"></script>
 <script src="js/shot-track.js"></script>
 <script src="js/swing-notes.js"></script>
+<script src="js/layout.js"></script>
 </body>
 </html>
