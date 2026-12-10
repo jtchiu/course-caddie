@@ -7,6 +7,8 @@ description: Add a golfer's own data to their Course Caddie app from chat - Trac
 
 Everything goes into the golfer's **own** Course Caddie copy, under `data/users/<id>/`, which only they can read. The app picks it up the next time it opens.
 
+The golfer can also do this themselves in one step: in the app, Data tab, **Import your data** takes TrackMan session CSVs, TrackMan course-round CSVs, the 18Birdies .json archive and a .zip of any of them together (or a drop anywhere on the page), recognises each file by its contents and skips what is already stored. Point them there when they would rather not send files through chat.
+
 ## 0. Find their app
 
 `list_artifacts` with `query: "Course Caddie"`, entry marked `mine`. None? Run the `caddie-setup` skill first. Then `db_whoami` on that slug for `<id>`.
