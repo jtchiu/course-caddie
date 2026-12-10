@@ -31,9 +31,17 @@ async function pull(){/* another device may have started today's round */for(let
     const r=docs[0];if(r&&(!LIVE||LIVE.id!==r.id||(r.ts||0)>(LIVE.ts||0))){LIVE=r;LSs('live',LIVE);strip()}}catch(e){console.warn('live rounds',e)}}
 
 /* ---------- the plan ---------- */
-function hist(c){/* your scoring here from 18Birdies, else your recent average over par */
+/* Tampa run: your TrackMan course rounds at this course come first (Karoo) */
+function trHist(c){const L=window.__ccCourseRounds?.rounds?.()||[],fc=C()?.findCourse;if(!L.length||!fc)return null;const tot=[];
+  for(const R of L){const m=fc(R.course);if(!m||(m.id!==c.id&&m.id!==c.from&&c.from!==m.id))continue;const ix=k=>R.columns.indexOf(k),hs=new Set();let n=0;
+    for(const row of R.rows){hs.add(row[ix('hole')]);const cl=(row[ix('club')]||'').toLowerCase(),a=parseFloat(row[ix('auto_finish')]);n+=cl==='auto'?(a||0):cl==='penalty'?(a||1):1}
+    if(hs.size===c.holes.length)tot.push(n)}
+  return tot.length?{v:tot.reduce((a,b)=>a+b,0)/tot.length,src:`your TrackMan round${tot.length>1?'s':''} here (${tot.join(', ')})`}:null}
+function hist(c){/* your scoring here (TrackMan, then 18Birdies), else your recent average over par */
+  const T=trHist(c);if(T)return T;
   const f=window.__ccB18Hole;if(f){const hs=c.holes.map(h=>f(c.id,h.n));if(hs.every(h=>h&&h.avg>0))return{v:hs.reduce((s,h)=>s+h.avg,0),src:'your 18Birdies average on this course'}}
-  const A=window.__ccPlan?.A;if(A&&A.toPar!=null){const par=c.holes.reduce((s,h)=>s+h.par,0);return{v:par+A.toPar*c.holes.length/18,src:'your recent 18Birdies scoring (+'+(Math.round(A.toPar*10)/10)+' per 18)'}}
+  const A=window.__ccPlan?.A;if(A&&A.toPar!=null){const par=c.holes.reduce((s,h)=>s+h.par,0);const yd=c.holes.reduce((s,h)=>s+(h.yds?.[S().tee]||Object.values(h.yds||{})[0]||0),0),k=Math.min(c.holes.length/18,yd?yd/6300:1);/* a par-3 course is scaled by its length, not its hole count */
+    return{v:par+A.toPar*k,src:'your recent 18Birdies scoring (+'+(Math.round(A.toPar*10)/10)+' per 18'+(k<c.holes.length/18-.05?', scaled to this short course':'')+')'}}
   return null}
 function sheet(){const s=S(),c=s.course,plan=C().gpPlan();if(!plan?.length)return null;
   const par=plan.reduce((a,p)=>a+p.par,0),exp=plan.reduce((a,p)=>a+(p.exp||p.par),0),H=hist(c);
@@ -124,7 +132,7 @@ function nudge(st,h){if(!h)return'';const last=LIVE.holes.filter(x=>LIVE.scores[
   if(d>=2||blow)return`<div class="rpNudge"><b>Don't chase.</b> ${d>=2?`${d} behind, but`:`Shake off ${last.n}:`} ${w} is the target here.<span class="rpX">${a} Strokes come back over the next few holes, not on one swing.</span></div>`;
   if(d<=-2)return`<div class="rpNudge ok"><b>${-d} ahead.</b> Same clubs, same aims: ${w} here keeps you there.<span class="rpX">${a}</span></div>`;
   return''}
-function isTee(){const s=S(),h=s?.course?.holes?.[s.hole-1];if(!h||!s.ball)return false;return Object.values(h.tees).some(t=>Math.hypot(t[0]-s.ball[0],t[1]-s.ball[1])<12)}
+function isTee(){const s=S(),h=s?.course?.holes?.[s.hole-1];if(!h||!s.ball)return false;if(window.__cc?.atTee)return window.__cc.atTee(s.ball,h);return Object.values(h.tees).some(t=>Math.hypot(t[0]-s.ball[0],t[1]-s.ball[1])<12)}
 let chipsOpen=false;
 function strip(){place();const s=S(),nm=Q('#rpMenuNm');
   if(nm)nm.textContent=LIVE&&!LIVE.done?'round on':window.__ccDayTxt?'checked in':'';

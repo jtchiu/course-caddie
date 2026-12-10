@@ -113,7 +113,8 @@ function openSide(target,title){document.body.classList.add('mc-side');Q('.mcTop
   Q('#mcDone').focus({preventScroll:true})}
 function closeSide(){document.body.classList.remove('mc-side');Q('#mcMore').focus({preventScroll:true});sync()}
 
-function aimFor(r,D){if(!r.a)return(r.club.total||0)<D-15?'Aim down the flag line':'Aim at the pin';const yd=Math.round(Math.tan(Math.abs(r.a)*Math.PI/180)*Math.min(r.club.total||D,D));
+function aimFor(r,D){return(window.__cc?.flyTxt?.(r.club)||'')+aimFor0(r,D)}
+function aimFor0(r,D){if(!r.a)return(r.club.total||0)<D-15?'Aim down the flag line':'Aim at the pin';const yd=Math.round(Math.tan(Math.abs(r.a)*Math.PI/180)*Math.min(r.club.total||D,D));
   const ln=(r.club.total||0)<D-15?'the flag line':'the pin';return yd<2?'Aim at '+ln:`Aim ${yd} yds ${r.a>0?'right':'left'} of ${ln}`}
 
 let busy=false;

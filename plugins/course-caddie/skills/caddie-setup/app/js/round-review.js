@@ -24,7 +24,7 @@ const yd=d=>d<20?Math.round(d*3)+' ft':Math.round(d)+' yds';
 
 /* ---------- where we are, and what the caddie would do ---------- */
 function ctx(){const C=window.__cc;if(!C||!C.S.course||!C.S.ball||!C.S.pin)return null;const S=C.S,H=C.holeData(),h=H.h,D=C.dist(S.ball,S.pin);
-  let lie=H.typed?S.typed.lie:C.lieAt(S.ball,H);if(lie!=='tee'&&!H.typed&&Object.values(h.tees).some(t=>C.dist(t,S.ball)<12))lie='tee';
+  let lie=H.typed?S.typed.lie:C.lieAt(S.ball,H);if(lie!=='tee'&&!H.typed&&(C.atTee?C.atTee(S.ball,h):Object.values(h.tees).some(t=>C.dist(t,S.ball)<12)))lie='tee';
   const date=day(),course=S.course.id,hole=H.typed?S.hole:h.n,hk=(date+'_'+course+'_'+hole).replace(/[^\w-]/g,'_');
   return{C,S,H,h,D,lie,date,course,courseName:S.course.name||course,hole,par:H.typed?null:h.par,hk}}
 const E=(C,lie,d)=>lie==='water'?2+C.E('rough',d+5):C.E(lie==='tee'?'fairway':lie,d);
