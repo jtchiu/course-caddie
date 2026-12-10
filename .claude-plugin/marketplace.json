@@ -1,0 +1,14 @@
+{
+  "name": "course-caddie-marketplace",
+  "description": "Course Caddie: your own private golf caddie in Claude.",
+  "owner": {
+    "name": "Justin"
+  },
+  "plugins": [
+    {
+      "name": "course-caddie",
+      "source": "./plugins/course-caddie",
+      "description": "Sets up a private Course Caddie app in your account, imports TrackMan and 18Birdies data, answers club and aim questions from your real shots, and checks swing videos."
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+---
+name: caddie-setup
+description: Set up Course Caddie for a golfer (first run), or find their existing copy. Use when someone asks to start using Course Caddie, set up their golf caddie, or when another Course Caddie skill cannot find their app.
+---
+
+# Set up Course Caddie
+
+Course Caddie is a phone-friendly golf app (course maps, club and aim advice from your own shots, strokes gained, practice plan). Each golfer gets **their own private copy** in their own Claude account, and their data lives in that copy's private storage. Nobody else, including whoever shared this plugin, can see it.
+
+## Needs
+
+The **Claude Artifacts** connector (tools such as `list_artifacts`, `publish_files`, `declare_capabilities`, `db_whoami`, `db_write`). If those tools are missing, tell the golfer to turn it on in Settings > Connectors, then stop.
+
+## Steps
+
+1. **Look for an existing copy.** Call `list_artifacts` with `query: "Course Caddie"`. Use an entry marked `mine` whose title is "Course Caddie" (if several, ask which). Call `read_declaration` on it: it must declare `db` and `user`. If it does, skip to step 4.
+2. **Create the copy.** Call `publish_files` with no slug, `title: "Course Caddie"`, `icon: "flag"`, and every file in this skill's `app/` folder, served at the same relative path:
+   `index.html`, `data/README.md`, `data/courses.json`, `data/sample.json`, `js/course-editor.js`, `js/course-picker.js`, `js/course-rounds.js`, `js/grass-day.js`, `js/green-notes.js`, `js/mobile-round.js`, `js/practice-plan.js`, `js/putting-log.js`, `js/recap-progress.js`, `js/round-plan.js`, `js/round-review.js`, `js/shot-track.js`.
+   Give each file's absolute path on the machine where your file tools run (find this skill's folder first, e.g. with `find / -path '*caddie-setup/app/index.html' 2>/dev/null`).
+   If the client refuses to send local files (some web chats do), tell the golfer to run this setup once from the Claude desktop app (Cowork) or Claude Code, where it works; everything after setup works from any chat.
+3. **Turn on private storage.** Call `declare_capabilities` on the new slug with `capabilities: {"db": {}, "user": {}}` and `base_version` = the version `publish_files` returned. Do not add rules: the defaults keep `data/users/<id>/` private to the golfer.
+4. **Get their id.** `db_whoami` with the slug gives `id`. Every document for this golfer lives under `data/users/<id>/`.
+5. **Profile.** Ask for the name they want shown (optional). Read `data/users/<id>/prefs` with `db_get`; write it back with `db_write` `merge` `{ "name": "<name>" }` (pass `ifVersion` if it exists).
+6. **Hand over.** Give the app's URL. Tell them:
+   - Open it on their phone at the course; it is private to them unless they share it.
+   - They can import data in the app (Data tab, My game tab) or just send files here: use the `caddie-import` skill.
+   - Ask questions any time ("what club from 155 into the wind?", "where am I losing strokes?"): the `caddie-ask` skill.
+
+## Rules
+
+- Never copy another golfer's data, and never write outside `data/users/<their id>/`.
+- Do not change who the artifact is shared with (this server cannot, and the golfer decides).
+- The app files in `app/` are a snapshot. Re-running setup on someone who already has a copy does not overwrite it.

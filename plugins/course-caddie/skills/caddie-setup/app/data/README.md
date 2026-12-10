@@ -1,0 +1,49 @@
+# Course Caddie data, for Claude
+
+Course Caddie is a shareable app: each golfer imports their own TrackMan CSVs, and their shots are stored privately in their own Claude account. No golfer's shot data is kept in this artifact's files.
+
+## Where the data is
+
+| What | How to read it |
+|---|---|
+| Course scorecards and hole layouts | `read_file` path `data/courses.json` |
+| Sample golfer (invented, for trying the app) | `read_file` path `data/sample.json` |
+| A golfer's own sessions | as that golfer: `db_whoami`, then `db_list` collection `data/users/<id>/lists/sessions` |
+| Their profile and switched-off sessions | `db_get` path `data/users/<id>/prefs` |
+| Courses they added from a scorecard | `db_list` collection `data/users/<id>/lists/courses` |
+| Their 18Birdies round history | `db_list` collection `data/users/<id>/lists/rounds18b` |
+| Grass-day carries they logged | `db_list` collection `data/users/<id>/lists/grass` |
+| Green-reading notes (slope, grain, speed, tricky pins per hole) | `db_list` collection `data/users/<id>/lists/greens` |
+| On-course carry per club (course rounds or typed) | `db_get` path `data/users/<id>/oncourse` |
+| Shots logged on the course (finish, miss tags) | `db_list` collection `data/users/<id>/lists/shots` |
+| Putts logged per hole | `db_list` collection `data/users/<id>/lists/putts` |
+
+## Session documents
+
+One document per imported CSV: `id`, `date`, `file`, `surface` (Mat, Grass...), `columns`, `rows`.
+`columns` is: date, session, club, shot, clubSpeed, ballSpeed, smash, attackAngle, clubPath, faceAngle, faceToPath, dynamicLoft, launchAngle, launchDir, spinRate, spinAxis, spinLoft, carry, total, carrySide, totalSide, curve, maxHeight, landingAngle, hangTime, lowPoint, impactHeight, impactOffset. Each row has one value per column; missing readings are null (a TrackMan Smash Factor of -1 is stored as null).
+
+Units: mph, degrees, yards, rpm, seconds, mm (impact), inches (low point). Negative = left, positive = right.
+
+Sessions imported since Dec 10 2026 also carry `swing`: one entry per row, null for non-wedges, else `full`, `3q`, `half` or `chip`. The tag compares the shot's club speed with the 90th percentile speed of all that golfer's shots with the same wedge (full >= 86%, 3q 72-86%, half 50-72%, chip below; carry against the 80th percentile carry when speed is missing). The app recomputes these tags from club speed every time it loads, so older sessions without `swing` are tagged the same way. The wedge matrix in My bag and the Play tab use the full, 3q and half groups as separate clubs; chips are left out.
+
+## 18Birdies round documents
+
+One document per round, id = the 18Birdies round id (re-importing a newer archive overwrites the same ids, so nothing duplicates). Fields: `id`, `ts` (ms), `date`, `course`, `clubId`, `strokes`, `toPar` (over par for the holes played), `holes` (18 hole scores, 0 = not played), `n` (holes played), `hcp` (18Birdies round differential, null if none), `drives` (GPS-measured tee shots: hole, club, yds, tee) and `st`: fairway hits `fm`, misses `fl` left, `fr` right, `fs` short, `fg` long, of `fh` driving holes; greens `gir`, misses `gl`, `gr`, `gs` short, `gg` long, `gn` no chance, of `gh`; `putts`; `eag`, `bir`, `par`, `bog`, `dbl` (double bogey or worse). There is no per-shot or per-hole par data in the export. The My game view estimates strokes gained per 18 against a handicap benchmark: tee = fairway % gap x 14 x 0.3, approach = GIR gap x 0.65, putting = putts gap, around the green = the remainder.
+
+## Grass-day documents
+
+One document per day, place and ball, id `g-<date>-<range|course>-<own|range>`: `id`, `date`, `where` (`range` = range grass, `course`), `ball` (`own` or `range`), `shots` = list of `[club, carry, total or null]` in yards, full swings only, `updated`. The app (js/grass-day.js) takes each club's median carry (own ball first; range balls only when there are fewer than 3 own-ball shots, scaled up by the golfer's range-ball % kept in the browser), drops shots under 75% or over 120% of it, and blends it with `oncourse.clubs[club]` by shot count (an entry with `src: "typed"` always wins). Every mat shot with that club is then scaled to the blended carry; roll comes from whichever source logged totals. Clubs with neither get the median measured/mat carry ratio of the other clubs, eased toward 1 by m/(m+2) for m measured clubs; driver is never fitted. TrackMan sessions with surface Grass count as grass shots too.
+
+## Logged shot documents
+
+One document per shot played on the Play tab, id `<date>_<courseId>_<hole>_<n>`: `hk` (date_course_hole), `date`, `course`, `courseName`, `hole`, `par`, `n` (shot number on the hole), `lie` (tee, fairway, rough, sand, trees), `d` (yards to the pin from the start), `at` (start point in course yards, null when typed), `club`, `clubId`, `aim` (caddie, mine, pin, left, right), `cad` {club, id, e, a} (the caddie's pick and its expected strokes), `ep` (expected strokes of what was played), `v0`, `pen` (penalty strokes), `tags` and `end` {lie, d, v, at} where it finished (`end.holed: true` if holed; `end.at` set when the golfer tapped the finish on the map). A missing `end` means the next shot's start is the finish. `tags` is a list from: good, fat, thin, top, pull, push, hook, slice, shank, short, long, penalty. Strokes gained for a shot = E(start lie, d) - 1 - pen - E(finish lie, d), with E from the PGA Tour (Broadie) or average amateur table (green distances in feet = yards x 3; water = 1 + rough). Putts are separate documents in `lists/putts` {id = hk, first (ft), putts (4 = 4+), leave}. Off the tee = shot 1 on par 4/5; short game = 30 yds and in.
+
+## Green-reading notes
+
+One document per course and hole, id `<courseId>_<hole>` (a private map copy uses its `from` course id): `id`, `course`, `courseName`, `hole`, `updated`, `reads` = one entry per day `{date, slope, speed, grain, zone, text}`. `slope` (high side to low side) and `grain` are relative to walking onto the green from the approach: slope `btf` back to front, `ftb`, `ltr` left to right, `rtl`, `flat`; grain `tof` runs to the front, `tob`, `tor`, `tol`, `none`. `speed` 1 slow, 2 medium, 3 fast, 4 very fast. `zone` says which pin the `text` is about: `all`, `F`, `B`, `L`, `R`, `M`. The app (js/green-notes.js) shows slope and grain by majority of reads and speed from the latest read, and turns them into putt advice (uphill/downhill, break, grain) and an approach leave (the low side of the pin).
+
+## Coaching notes
+
+- Mat sessions hide fat contact. Treat low point and attack angle with that in mind.
+- The app drops mishits per club (carry under 60% of the median, or far outside the carry/side spread) before it builds dispersion.

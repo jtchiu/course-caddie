@@ -1,0 +1,150 @@
+/* Today's round: pre-round check-in, morning strategy sheet, live tracker vs the plan.
+   Check-in: how you feel + warm-up miss set window.__ccDay {dk distance, ds spread, dx yds right per 100 yds carry},
+   which index.html's condF()/condClub() apply to every club (Play picks and the game plan). It only counts on the day it was made.
+   Sheet: the game plan (window.__cc.gpPlan) gives expected strokes per hole; target = plan blended with your 18Birdies scoring.
+   Tracker: one tap per hole for your score; strokes vs the per-hole target, with a nudge when you're chasing or protecting.
+   Storage: db data/users/<id>/lists/liverounds/<date_course> and LS cc_live / cc_checkin. */
+(()=>{
+const Q=s=>document.querySelector(s),mq=matchMedia('(max-width:900px)');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LSg=(k,d)=>{try{const v=localStorage.getItem('cc_'+k);return v?JSON.parse(v):d}catch(e){return d}},LSs=(k,v)=>{try{v==null?localStorage.removeItem('cc_'+k):localStorage.setItem('cc_'+k,JSON.stringify(v))}catch(e){}};
+const C=()=>window.__cc||{},S=()=>C().S;
+const iso=d=>{const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const sg=x=>{const r=Math.round(x);return r>0?'+'+r:r<0?'−'+(-r):'0'};
+
+/* ---------- check-in ---------- */
+const FEEL=[['sharp','Sharp',{ds:.95},'tighter pattern'],['normal','Normal',{},''],['off','A bit off',{ds:1.12},'pattern 12% wider'],['stiff','Stiff or tired',{dk:.97,ds:1.06},'3% shorter, a little wider']];
+const MISS=[['none','Solid',{},''],['right','Right',{dx:2},'misses drift right, so aims sit left'],['left','Left',{dx:-2},'misses drift left, so aims sit right'],['contact','Fat or thin',{dk:.985,ds:1.06},'a bit shorter and less even']];
+let CK=LSg('checkin',null);
+function applyDay(){const on=CK&&CK.date===iso()&&(CK.feel!=='normal'||CK.miss!=='none');
+  if(!on){window.__ccDay=null;window.__ccDayTxt='';return}
+  const f=FEEL.find(x=>x[0]===CK.feel)||FEEL[1],m=MISS.find(x=>x[0]===CK.miss)||MISS[0],d={dk:(f[2].dk||1)*(m[2].dk||1),ds:(f[2].ds||1)*(m[2].ds||1),dx:(f[2].dx||0)+(m[2].dx||0)};
+  window.__ccDay=d;window.__ccDayTxt=[f[0]!=='normal'?'feeling '+f[1].toLowerCase()+' ('+f[3]+')':'',m[0]!=='none'?'warm-up miss '+m[1].toLowerCase()+' ('+m[3]+')':''].filter(Boolean).join(', ')}
+applyDay();
+
+/* ---------- live round ---------- */
+let LIVE=LSg('live',null);if(LIVE&&LIVE.date!==iso()&&!LIVE.done){/* yesterday's round stays in the db; start fresh */LIVE=null;LSs('live',null)}
+let saveT=0;
+function save(){LSs('live',LIVE);clearTimeout(saveT);saveT=setTimeout(async()=>{const s=S();if(!s?.db||!LIVE)return;try{await s.db.collection(`data/users/${s.uid}/lists/liverounds`).doc(LIVE.id).set(JSON.parse(JSON.stringify(LIVE)))}catch(e){console.warn('live round',e)}},400)}
+async function pull(){/* another device may have started today's round */for(let i=0;i<20&&!S()?.db;i++)await new Promise(r=>setTimeout(r,500));const s=S();if(!s?.db)return;
+  try{const q=await s.db.collection(`data/users/${s.uid}/lists/liverounds`).get(),docs=q.docs.map(d=>d.data()).filter(r=>r.date===iso()&&!r.done).sort((a,b)=>(b.ts||0)-(a.ts||0));
+    const r=docs[0];if(r&&(!LIVE||LIVE.id!==r.id||(r.ts||0)>(LIVE.ts||0))){LIVE=r;LSs('live',LIVE);strip()}}catch(e){console.warn('live rounds',e)}}
+
+/* ---------- the plan ---------- */
+function hist(c){/* your scoring here from 18Birdies, else your recent average over par */
+  const f=window.__ccB18Hole;if(f){const hs=c.holes.map(h=>f(c.id,h.n));if(hs.every(h=>h&&h.avg>0))return{v:hs.reduce((s,h)=>s+h.avg,0),src:'your 18Birdies average on this course'}}
+  const A=window.__ccPlan?.A;if(A&&A.toPar!=null){const par=c.holes.reduce((s,h)=>s+h.par,0);return{v:par+A.toPar*c.holes.length/18,src:'your recent 18Birdies scoring (+'+(Math.round(A.toPar*10)/10)+' per 18)'}}
+  return null}
+function sheet(){const s=S(),c=s.course,plan=C().gpPlan();if(!plan?.length)return null;
+  const par=plan.reduce((a,p)=>a+p.par,0),exp=plan.reduce((a,p)=>a+(p.exp||p.par),0),H=hist(c);
+  const target=Math.round(H?(exp+H.v)/2:exp),d=(target-exp)/plan.length;
+  const holes=plan.map(p=>({n:p.n,par:p.par,yds:p.yds,t:+((p.exp||p.par)+d).toFixed(2),exp:p.exp||p.par,a:p.shots[0]?{club:p.shots[0].club,aim:p.shots[0].aim}:null}));
+  const by=[...holes].sort((x,y)=>(y.exp-y.par)-(x.exp-x.par)),danger=by.slice(0,2),chance=[...holes].filter(h=>!danger.includes(h)).sort((x,y)=>(x.exp-x.par)-(y.exp-y.par))[0];
+  return{course:c.id,courseName:c.name,tee:s.tee,par,exp:+exp.toFixed(1),hist:H,target,holes,keys:[...danger.map(h=>({...h,kind:'danger'})),...(chance?[{...chance,kind:'chance'}]:[])]}}
+const shotTxt=a=>a?`<b>${esc(a.club)}</b> ${esc(a.aim)}`:'';
+const tgtWord=(t,par)=>{const o=t-par;return o<.35?'par':o<1.35?'bogey':o<2.35?'double':'triple'};
+
+/* ---------- styles + elements ---------- */
+document.head.insertAdjacentHTML('beforeend',`<style>
+#rpDlg{padding:0;border:0;outline:none;border-radius:22px;width:min(460px,100vw);max-width:100vw;max-height:100dvh;background:var(--bg);color:var(--ink);overflow:auto}
+#rpDlg::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:520px){#rpDlg{border-radius:0;width:100vw;height:100dvh}}
+.rp{padding:18px 18px 8px}.rp h4{font-size:13px;font-weight:600;margin:14px 0 6px;color:var(--mute)}
+.rpChips{display:flex;flex-wrap:wrap;gap:6px}.rpChips button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:transparent;font-size:15px;font-weight:500;cursor:pointer;color:var(--ink)}
+.rpChips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.rpEff{font-size:13px;color:var(--mute);margin:8px 0 0;line-height:1.4}
+.rpT{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.rpT b{font-size:48px;font-weight:300;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.rpT .muted{font-size:13px;text-align:right;line-height:1.35}
+.rpK{list-style:none;margin:8px 0 0;padding:0}.rpK li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.rpK .n{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--mute);line-height:1.25}.rpK .n b{font-size:20px;font-weight:500;color:var(--ink)}
+.rpK .w{font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--flag)}.rpK .w.ok{color:var(--acc)}
+.rpK .s{font-size:15px;line-height:1.3}.rpK .s b{color:var(--acc);font-weight:600}.rpK .m{font-size:13px;color:var(--mute);line-height:1.35}
+.rpCard{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;margin-top:8px;font-variant-numeric:tabular-nums}
+.rpCard div{border:1px solid var(--line);border-radius:8px;text-align:center;font-size:11px;color:var(--mute);padding:3px 0;line-height:1.25}.rpCard div b{display:block;font-size:16px;font-weight:500;color:var(--ink)}
+.rpCard .up b{color:var(--flag)}.rpCard .dn b{color:var(--acc)}.rpCard .cur{border-color:var(--acc)}
+.rpBar{position:sticky;bottom:0;display:flex;gap:8px;justify-content:flex-end;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}.rpBar .btn{padding:8px 14px}
+.rpBar .sp{margin-right:auto}
+#rpStrip{border:1px solid var(--line);border-radius:14px;padding:8px 10px 8px 12px;margin-top:10px;font-size:14px;line-height:1.35}
+#rpStrip[hidden],#rpChipsRow[hidden]{display:none}
+.rpRow{display:flex;align-items:center;gap:8px}.rpRow .st{flex:1;min-width:0}.rpRow .st b{font-size:17px;font-variant-numeric:tabular-nums}
+.rpRow button{min-height:38px;padding:0 14px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-weight:500;font-size:14px;cursor:pointer;white-space:nowrap}
+.rpRow button.q{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.rpNudge{margin-top:6px;padding-left:8px;border-left:2px solid var(--flag);font-size:13px}.rpNudge.ok{border-left-color:var(--acc)}.rpNudge b{color:var(--acc)}
+#rpChipsRow{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}#rpChipsRow button{flex:none;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;font-size:17px;font-weight:500;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}
+#rpChipsRow button.par{border-color:var(--acc)}#rpChipsRow button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+@media(max-width:900px){.mc #rpStrip{margin:0 0 10px;border-radius:12px}}
+@media(max-width:900px){#rpBtn{display:none}.mc .rpX{display:none}}
+</style>`);
+Q('#planBtn2')?.insertAdjacentHTML('afterend','<button class="btn" id="rpBtn" title="Check in, see today\'s target and key holes, then track your score">Today</button>');
+document.body.insertAdjacentHTML('beforeend','<dialog id="rpDlg" aria-labelledby="rpTitle"><div class="rp" id="rpBody"></div><div class="rpBar" id="rpBar"></div></dialog>');
+const strEl=document.createElement('div');strEl.id='rpStrip';strEl.hidden=true;strEl.setAttribute('aria-live','polite');
+function place(){if(mq.matches&&Q('#mc')){const b=Q('#mcBody');if(strEl.parentNode!==Q('#mc'))Q('#mc').insertBefore(strEl,b)}else{const p=Q('.side .picks');if(p&&strEl.previousSibling!==p)p.after(strEl)}}
+place();mq.addEventListener('change',place);
+{const li=Q('#mcMenu [data-go="plan"]')?.closest('li');if(li)li.insertAdjacentHTML('beforebegin','<li><button data-rp="1">Today: check-in and target <span id="rpMenuNm"></span></button></li>')}
+Q('#mcMenu')?.addEventListener('click',e=>{if(!e.target.closest('[data-rp]'))return;Q('#mcMenu').close();open()});
+
+/* ---------- dialog ---------- */
+const dlg=Q('#rpDlg');
+function chips(list,cur,attr){return`<div class="rpChips" role="group">${list.map(x=>`<button type="button" data-${attr}="${x[0]}" aria-pressed="${x[0]===cur}">${x[1]}</button>`).join('')}</div>`}
+function renderDlg(){const s=S();if(!s?.course){Q('#rpBody').innerHTML='<p>Loading…</p>';return}
+  const ck=CK&&CK.date===iso()?CK:{feel:'normal',miss:'none'},liveHere=LIVE&&!LIVE.done&&LIVE.course===s.course.id;
+  let h=`<div class="gph"><div><div class="gpk">Today · ${new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</div><h3 id="rpTitle">${esc(s.course.name)}</h3><div class="muted">${esc(s.tee)} tees</div></div></div>`;
+  h+=`<h4>How do you feel?</h4>${chips(FEEL,ck.feel,'feel')}<h4>Warm-up miss</h4>${chips(MISS,ck.miss,'miss')}<p class="rpEff">${window.__ccDayTxt?'Every pick today allows for it: '+esc(window.__ccDayTxt)+'.':'No change to your numbers. Tap what you saw on the range and every club and aim adjusts for today.'}</p>`;
+  if(!s.clubs?.length){h+='<p class="rpEff">Import your TrackMan CSVs first (Data tab): the target and key holes come from your own shots.</p>';Q('#rpBody').innerHTML=h;bar(liveHere);return}
+  const P=liveHere?LIVE:sheet();if(!P){Q('#rpBody').innerHTML=h;bar(liveHere);return}
+  const H=P.hist;
+  h+=`<div class="rpT"><div><div class="gpk">${liveHere?'Your target':'Realistic target'}</div><b>${P.target}</b></div><div class="muted">${P.target-P.par>=0?'+':''}${P.target-P.par} on par ${P.par}<br>plan ${P.exp}${H?` · history ${Math.round(H.v)}`:''}</div></div>`;
+  h+=`<p class="rpEff">${H?`Halfway between the plan from your shots (${P.exp}, every club and aim as the caddie picks them) and ${esc(H.src)}: ${Math.round(H.v)}.`:'The plan from your own shots, every club and aim as the caddie picks them. Import 18Birdies rounds to blend in how you really score.'} Beat it by playing the plan, not by chasing.</p>`;
+  h+=`<h4>Three holes that decide it</h4><ul class="rpK">${P.keys.map(k=>`<li><div class="n"><b>${k.n}</b>Par ${k.par}<br>${k.yds}</div><div><div class="w${k.kind==='chance'?' ok':''}">${k.kind==='chance'?'Best chance':'Danger'} · ${tgtWord(k.t,k.par)} is on target</div><div class="s">${shotTxt(k.a)}</div><div class="m">${k.kind==='chance'?`Your best scoring hole on the plan (${k.exp.toFixed(1)}). Commit to the club; this is where you get one back.`:`Hardest on your numbers (${k.exp.toFixed(1)}). Take the plan's club, play to the fat side, and a ${tgtWord(k.t,k.par)} is a good score.`}</div></div></li>`).join('')}</ul>`;
+  if(liveHere)h+=`<h4>Scorecard vs plan</h4>${card()}`;
+  Q('#rpBody').innerHTML=h;bar(liveHere)}
+function bar(liveHere){Q('#rpBar').innerHTML=`<button class="btn sp" id="rpGp">Full game plan</button>${liveHere?'<button class="btn" id="rpEnd">End round</button>':S()?.clubs?.length?'<button class="btn pri" id="rpStart">Start round</button>':''}<button class="btn${liveHere?' pri':''}" id="rpClose">Close</button>`}
+function card(){const L=LIVE;return`<div class="rpCard">${L.holes.map(h=>{const v=L.scores[h.n],cls=v==null?'':v>Math.round(h.t)?'up':v<Math.round(h.t)?'dn':'';return`<div class="${cls}${S()?.hole===h.n?' cur':''}">${h.n}<b>${v??'·'}</b>${tgtWord(h.t,h.par)[0]}</div>`}).join('')}</div><p class="rpEff">Letters under each score: the target on that hole (p par, b bogey, d double).</p>`}
+async function open(){const s=S();if(!s)return;Q('#rpBody').innerHTML='<p class="gp">Working out today…</p>';Q('#rpBar').innerHTML='';if(!dlg.open)dlg.showModal?dlg.showModal():dlg.setAttribute('open','');
+  try{await C().gpLoadNotes?.(s.course.id)}catch(e){}setTimeout(()=>{renderDlg();dlg.scrollTop=0},20)}
+const close=()=>{dlg.close?dlg.close():dlg.removeAttribute('open');strip()};
+dlg.addEventListener('click',e=>{const t=e.target;if(t===dlg)return close();
+  const f=t.closest('[data-feel]'),m=t.closest('[data-miss]');
+  if(f||m){const cur=CK&&CK.date===iso()?CK:{feel:'normal',miss:'none'};CK={...cur,date:iso(),[f?'feel':'miss']:(f||m).dataset[f?'feel':'miss']};LSs('checkin',CK);applyDay();
+    if(LIVE&&!LIVE.done&&LIVE.date===iso()){LIVE.checkin={feel:CK.feel,miss:CK.miss};save()}
+    const s=S();if(s)s.cache=null;window.__ccRefresh?.();Q('#rpBody').innerHTML='<p class="gp">Updating your plan…</p>';setTimeout(renderDlg,20);return}
+  if(t.closest('#rpClose'))return close();
+  if(t.closest('#rpGp')){close();C().gpOpen?.();return}
+  if(t.closest('#rpStart')){const P=sheet();if(!P)return;const s=S();
+    LIVE={id:iso()+'_'+P.course,date:iso(),course:P.course,courseName:P.courseName,tee:P.tee,par:P.par,exp:P.exp,target:P.target,hist:P.hist,keys:P.keys,holes:P.holes.map(({n,par,yds,t,exp,a})=>({n,par,yds,t,exp,a})),scores:{},checkin:CK&&CK.date===iso()?{feel:CK.feel,miss:CK.miss}:null,ts:Date.now()};
+    save();close();if(s.hole!==1)C().goHole?.(P.course,1);return}
+  if(t.closest('#rpEnd')){LIVE.done=true;LIVE.ts=Date.now();save();const d=LIVE;LIVE=null;LSs('live',null);close();
+    const tot=Object.values(d.scores).reduce((a,b)=>a+b,0);if(tot)toast(`Round saved: ${tot} through ${Object.keys(d.scores).length}.`);return}
+});
+dlg.addEventListener('close',strip);
+
+/* ---------- strip + nudge on Play ---------- */
+function status(){const L=LIVE,done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);return{done,tot,diff:tot-tg,par:done.reduce((a,h)=>a+h.par,0)}}
+function nudge(st,h){if(!h)return'';const last=LIVE.holes.filter(x=>LIVE.scores[x.n]!=null).slice(-1)[0],blow=last&&LIVE.scores[last.n]>=last.par+2&&LIVE.scores[last.n]>Math.round(last.t),d=Math.round(st.diff),w=tgtWord(h.t,h.par),a=h.a&&h.n===S()?.hole&&S()?.ball&&isTee()?` Plan: ${shotTxt(h.a)}.`:'';
+  if(d>=2||blow)return`<div class="rpNudge"><b>Don't chase.</b> ${d>=2?`${d} behind, but`:`Shake off ${last.n}:`} ${w} is the target here.<span class="rpX">${a} Strokes come back over the next few holes, not on one swing.</span></div>`;
+  if(d<=-2)return`<div class="rpNudge ok"><b>${-d} ahead.</b> Same clubs, same aims: ${w} here keeps you there.<span class="rpX">${a}</span></div>`;
+  return''}
+function isTee(){const s=S(),h=s?.course?.holes?.[s.hole-1];if(!h||!s.ball)return false;return Object.values(h.tees).some(t=>Math.hypot(t[0]-s.ball[0],t[1]-s.ball[1])<12)}
+let chipsOpen=false;
+function strip(){place();const s=S(),nm=Q('#rpMenuNm');
+  if(nm)nm.textContent=LIVE&&!LIVE.done?'round on':window.__ccDayTxt?'checked in':'';
+  if(!LIVE||LIVE.done||!s?.course||LIVE.course!==s.course.id){strEl.hidden=true;return}
+  const st=status(),h=LIVE.holes.find(x=>x.n===s.hole),cur=h?LIVE.scores[h.n]:null,all=st.done.length===LIVE.holes.length;
+  const d=Math.round(st.diff),lead=st.done.length?`<b>${d===0?'On plan':Math.abs(d)+(d>0?' behind plan':' ahead of plan')}</b> · thru ${st.done.length}, ${st.tot} (${sg(st.tot-st.par)})`:`<b>Target ${LIVE.target}</b> · ${tgtWord(h?.t||4,h?.par||4)} on ${h?.n||1}`;
+  strEl.innerHTML=`<div class="rpRow"><div class="st">${all?`<b>Final ${st.tot}</b> · target ${LIVE.target} (${sg(st.tot-LIVE.target)})`:lead}</div>${h?`<button type="button" id="rpScore" class="${cur!=null?'q':''}" aria-expanded="${chipsOpen}">${cur!=null?`${h.n}: ${cur}`:`Score ${h.n}`}</button>`:''}<button type="button" id="rpMore" class="q" aria-label="Today's plan and scorecard">Card</button></div>`+
+    `<div id="rpChipsRow" role="group" aria-label="Strokes on hole ${h?.n}" ${chipsOpen&&h?'':'hidden'}>${h?Array.from({length:7},(_,i)=>Math.max(1,h.par-2)+i).map(v=>`<button type="button" data-sc="${v}" class="${v===h.par?'par':''}" aria-pressed="${cur===v}">${v}${v===Math.max(1,h.par-2)+6?'+':''}</button>`).join(''):''}</div>`+(all?'':nudge(st,h));
+  strEl.hidden=false}
+strEl.addEventListener('click',e=>{const t=e.target,s=S();
+  if(t.closest('#rpMore'))return open();
+  if(t.closest('#rpScore')){chipsOpen=!chipsOpen;strip();return}
+  const b=t.closest('[data-sc]');if(!b||!LIVE)return;const n=s.hole;LIVE.scores[n]=+b.dataset.sc;LIVE.ts=Date.now();save();chipsOpen=false;
+  const nx=LIVE.holes.find(x=>x.n>n&&LIVE.scores[x.n]==null)||LIVE.holes.find(x=>LIVE.scores[x.n]==null);
+  if(nx&&nx.n===n+1)C().goHole?.(LIVE.course,nx.n);strip()});
+function toast(t){const m=Q('#mapNote');if(m)m.textContent=t}
+let lastH=null;new MutationObserver(()=>{const n=S()?.hole;if(n!==lastH){lastH=n;chipsOpen=false}strip()}).observe(Q('#hNum'),{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>strip()).observe(Q('#rec'),{childList:true});
+Q('#courseSel')?.addEventListener('change',()=>setTimeout(strip,50));
+Q('#rpBtn')?.addEventListener('click',open);
+strip();pull();
+window.__ccRound={open,get live(){return LIVE},get checkin(){return CK}};
+})();
