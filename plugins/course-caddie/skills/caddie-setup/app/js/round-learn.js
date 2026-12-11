@@ -53,12 +53,12 @@ function render(){const d=ensure();if(!d)return;const S=St(),R=rounds(),body=$('
   const ms=measure(r.shots,S.clubs),pc=perClub(ms,S.clubs),sv=saved(r);
   let o=R.length>1?`<label class="muted" style="display:flex;gap:8px;align-items:center">Round <select id="rlSel">${R.map(x=>`<option value="${esc(x.k)}"${x.k===r.k?' selected':''}>${esc(x.date)} · ${esc(x.name)}</option>`).join('')}</select></label>`:`<p><b>${esc(r.date)} · ${esc(r.name)}</b></p>`;
   const used=ms.filter(m=>m.total).length;
-  o+=`<p>${used} of ${ms.length} logged shots measured.</p>`;
+  o+=`<p>${used} of ${ms.length} logged shots measured. “Went” is start to finish on the map, carry is estimated from it; “Caddie” is the carry club picks use${sv?' before → now':', now → after adding'}.</p>`;
   if(pc.length){const after={};
     if(sv&&sv.before){for(const c of S.clubs||[])after[c.id]=c.carry}
     else for(const c of pc)after[c.id]=c.was+(c.carry-c.was)*c.n/(c.n+c.ocN);
     const before=sv?.before||Object.fromEntries((S.clubs||[]).map(c=>[c.id,c.carry]));
-    o+=`<div class="scroll"><table class="t"><thead><tr><th>Club</th><th>Shots</th><th>Went (total)</th><th>Carry, est.</th><th>Caddie ${sv?'used':'uses'}</th><th>${sv?'Caddie uses now':'After adding'}</th></tr></thead><tbody>${pc.map(c=>{const b=before[c.id]??c.was,a=after[c.id]??b,dl=a-b;return`<tr><td><b>${esc(c.name)}</b></td><td>${c.n}${c.rough?` <span class="muted">(${c.rough} rough)</span>`:''}</td><td>${Math.round(c.total)}</td><td>${Math.round(c.carry)}</td><td>${Math.round(b)}</td><td>${Math.round(a)}${Math.abs(dl)>=1?` <span class="muted">(${dl>0?'+':'−'}${Math.abs(Math.round(dl))})</span>`:''}</td></tr>`}).join('')}</tbody></table></div>`;
+    o+=`<div class="scroll"><table class="t"><thead><tr><th>Club</th><th>Shots</th><th>Went · carry</th><th>Caddie</th></tr></thead><tbody>${pc.map(c=>{const b=before[c.id]??c.was,a=after[c.id]??b,dl=a-b;return`<tr><td><b>${esc(c.name)}</b>${c.rough?`<div class="muted" style="font-size:12px">${c.rough} from rough</div>`:''}</td><td>${c.n}</td><td>${Math.round(c.total)} · ${Math.round(c.carry)}</td><td>${Math.round(b)} → <b>${Math.round(a)}</b></td></tr>`}).join('')}</tbody></table></div>`;
     o+=pickTable((S.clubs||[]).map(c=>({...c,carry:before[c.id]??c.carry})),after);
     o+=sv?`<div class="sla" style="margin-top:12px"><span class="msg" style="flex:1">Added to your grass distances. Club picks, the game plan and round plans use them now.</span><button class="btn" id="rlUndo">Undo</button></div>`
          :`<div class="sla" style="margin-top:12px"><button class="btn pri" id="rlAdd">Add to my grass distances</button></div>`;
