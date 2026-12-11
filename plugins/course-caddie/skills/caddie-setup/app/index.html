@@ -1020,7 +1020,7 @@ function gpHole(n){
   return{n,par:h.par,hcp:h.hcp,yds:Math.round(teeLen(h,S.tee)),shots,exp};
 }
 function gpPlan(){
-  const key=[S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length).join()].join('|');
+  const key=[S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length+':'+Math.round(c.carry*10)+':'+Math.round(c.total*10)+':'+Math.round((c.bias||0)*10)).join()].join('|');/* carries in the key: on-course carries and grass days load after boot */
   if(GP.cache.key===key)return GP.cache.plan;
   const keep={hole:S.hole,ball:S.ball,pin:S.pin,aimAt:S.aimAt,sel:S.sel};
   let plan;CONDGP=true;/* wind changes direction hole to hole, so the plan uses temperature and ground only */try{plan=S.course.holes.map(h=>gpHole(h.n))}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}

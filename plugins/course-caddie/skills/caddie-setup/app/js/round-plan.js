@@ -15,8 +15,8 @@ const iso=d=>{const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth
 const sg=x=>{const r=Math.round(x);return r>0?'+'+r:r<0?'−'+(-r):'0'};
 
 /* ---------- check-in ---------- */
-const FEEL=[['sharp','Sharp',{ds:.95},'tighter pattern'],['normal','Normal',{},''],['off','A bit off',{ds:1.12},'pattern 12% wider'],['stiff','Stiff or tired',{dk:.97,ds:1.06},'3% shorter, a little wider']];
-const MISS=[['none','Solid',{},''],['right','Right',{dx:2},'misses drift right, so aims sit left'],['left','Left',{dx:-2},'misses drift left, so aims sit right'],['contact','Fat or thin',{dk:.985,ds:1.06},'a bit shorter and less even']];
+const FEEL=[['sharp','Locked-in',{ds:.95},'tighter pattern'],['normal','Normal',{},''],['off','A bit off',{ds:1.12},'pattern 12% wider'],['stiff','Stiff or tired',{dk:.97,ds:1.06},'3% shorter, a little wider']];
+const MISS=[['none','Solid',{},''],['right','Right',{dx:2},'misses drift right, so aims sit left'],['left','Left',{dx:-2},'misses drift left, so aims sit right'],['both','Both ways',{ds:1.15},'misses go both ways, so the pattern is 15% wider and aims favour the middle'],['contact','Fat or thin',{dk:.985,ds:1.06},'a bit shorter and less even']];
 let CK=LSg('checkin',null);
 function applyDay(){const on=CK&&CK.date===iso()&&(CK.feel!=='normal'||CK.miss!=='none');
   if(!on){window.__ccDay=null;window.__ccDayTxt='';return}
@@ -40,20 +40,22 @@ function trHist(c){const L=window.__ccCourseRounds?.rounds?.()||[],fc=C()?.findC
     if(hs.size===c.holes.length){tot.push(n);ws.push(window.__ccRW?window.__ccRW.w(R.date,'round'):1)}}
   const W=ws.reduce((a,b)=>a+b,0);/* recent rounds count more */
   return tot.length?{v:W>0?tot.reduce((a,b,i)=>a+b*ws[i],0)/W:tot.reduce((a,b)=>a+b,0)/tot.length,src:`your TrackMan round${tot.length>1?'s':''} here (${tot.join(', ')}${tot.length>1&&window.__ccRW?.mode!=='off'?', newest counts most':''})`}:null}
-function hist(c){/* how you score in real rounds: 18Birdies on this course, else your recent 18Birdies average over par.
+function hist(c,ns){/* how you score in real rounds: 18Birdies on this course, else your recent 18Birdies average over par.
    TrackMan rounds are simulator rounds: they show ball-striking potential, not on-course scoring (Justin, Dec 11), so they never set the target. */
-  const f=window.__ccB18Hole;if(f){const hs=c.holes.map(h=>f(c.id,h.n));if(hs.every(h=>h&&h.avg>0))return{v:hs.reduce((s,h)=>s+h.avg,0),src:'your 18Birdies average on this course',real:true}}
-  const A=window.__ccPlan?.A;if(A&&A.toPar!=null){const par=c.holes.reduce((s,h)=>s+h.par,0);const yd=c.holes.reduce((s,h)=>s+(h.yds?.[S().tee]||Object.values(h.yds||{})[0]||0),0),k=Math.min(c.holes.length/18,yd?yd/6300:1);/* a par-3 course is scaled by its length, not its hole count */
-    return{v:par+A.toPar*k,src:'your real rounds (+'+(Math.round(A.toPar*10)/10)+' per 18 in 18Birdies'+(k<c.holes.length/18-.05?', scaled to this short course':'')+')',real:true}}
+  const HS=ns?c.holes.filter(h=>ns.includes(h.n)):c.holes;/* ns: only these holes (a 9-hole round) */
+  const f=window.__ccB18Hole;if(f){const hs=HS.map(h=>f(c.id,h.n));if(hs.every(h=>h&&h.avg>0))return{v:hs.reduce((s,h)=>s+h.avg,0),src:'your 18Birdies average on this course',real:true}}
+  const A=window.__ccPlan?.A;if(A&&A.toPar!=null){const par=HS.reduce((s,h)=>s+h.par,0);const yd=HS.reduce((s,h)=>s+(h.yds?.[S().tee]||Object.values(h.yds||{})[0]||0),0),k=Math.min(HS.length/18,yd?yd/6300:1);/* a par-3 course is scaled by its length, not its hole count */
+    return{v:par+A.toPar*k,src:'your real rounds (+'+(Math.round(A.toPar*10)/10)+' per 18 in 18Birdies'+(k<HS.length/18-.05?', scaled to this short course':'')+')',real:true}}
   return null}
 const W_REAL=.75;/* target = 75% how you really score + 25% the caddie's plan from your shots */
-function sheet(){const s=S(),c=s.course,plan=C().gpPlan();if(!plan?.length)return null;
-  const par=plan.reduce((a,p)=>a+p.par,0),exp=plan.reduce((a,p)=>a+(p.exp||p.par),0),H=hist(c),T=trHist(c);
+function sheet(o){const s=S(),c=s.course;let plan=C().gpPlan();if(!plan?.length)return null;
+  const nine=o?.nine&&c.holes.length===18?o.nine:null;if(nine)plan=plan.filter(p=>nine==='front'?p.n<=9:p.n>9);/* 9-hole round: front or back */
+  const par=plan.reduce((a,p)=>a+p.par,0),exp=plan.reduce((a,p)=>a+(p.exp||p.par),0),H=hist(c,nine?plan.map(p=>p.n):null),T=nine?null:trHist(c);
   if(H&&T)H.sim={v:+T.v.toFixed(1),src:T.src};
   const target=Math.round(H?W_REAL*H.v+(1-W_REAL)*exp:exp),d=(target-exp)/plan.length;
   const holes=plan.map(p=>({n:p.n,par:p.par,yds:p.yds,t:+((p.exp||p.par)+d).toFixed(2),exp:p.exp||p.par,a:p.shots[0]?{club:p.shots[0].club,aim:p.shots[0].aim}:null}));
   const by=[...holes].sort((x,y)=>(y.exp-y.par)-(x.exp-x.par)),danger=by.slice(0,2),chance=[...holes].filter(h=>!danger.includes(h)).sort((x,y)=>(x.exp-x.par)-(y.exp-y.par))[0];
-  return{course:c.id,courseName:c.name,tee:s.tee,par,exp:+exp.toFixed(1),hist:H,target,holes,keys:[...danger.map(h=>({...h,kind:'danger'})),...(chance?[{...chance,kind:'chance'}]:[])]}}
+  return{course:c.id,courseName:c.name,tee:s.tee,nine,par,exp:+exp.toFixed(1),hist:H,target,holes,keys:[...danger.map(h=>({...h,kind:'danger'})),...(chance?[{...chance,kind:'chance'}]:[])]}}
 const shotTxt=a=>a?`<b>${esc(a.club)}</b> ${esc(a.aim)}`:'';
 const tgtWord=(t,par)=>{const o=t-par;return o<.35?'par':o<1.35?'bogey':o<2.35?'double':'triple'};
 
@@ -120,7 +122,7 @@ function setCheckin(k,v){const cur=CK&&CK.date===iso()?CK:{feel:'normal',miss:'n
   if(LIVE&&!LIVE.done&&LIVE.date===iso()){LIVE.checkin={feel:CK.feel,miss:CK.miss};save()}
   const s=S();if(s)s.cache=null;window.__ccRefresh?.()}
 function startRound(P){P=P||sheet();if(!P)return null;
-  LIVE={id:iso()+'_'+P.course,date:iso(),course:P.course,courseName:P.courseName,tee:P.tee,par:P.par,exp:P.exp,target:P.target,hist:P.hist,keys:P.keys,holes:P.holes.map(({n,par,yds,t,exp,a})=>({n,par,yds,t,exp,a})),scores:{},checkin:CK&&CK.date===iso()?{feel:CK.feel,miss:CK.miss}:null,hcp:window.__ccPlan?.ix??null,ts:Date.now()};
+  LIVE={id:iso()+'_'+P.course,date:iso(),course:P.course,courseName:P.courseName,tee:P.tee,nine:P.nine||null,par:P.par,exp:P.exp,target:P.target,hist:P.hist,keys:P.keys,holes:P.holes.map(({n,par,yds,t,exp,a})=>({n,par,yds,t,exp,a})),scores:{},checkin:CK&&CK.date===iso()?{feel:CK.feel,miss:CK.miss}:null,hcp:window.__ccPlan?.ix??null,ts:Date.now()};
   save();strip();return P}
 function endRound(){if(!LIVE)return null;LIVE.done=true;LIVE.ts=Date.now();save();const d=LIVE;LIVE=null;LSs('live',null);strip();return d}
 async function open(){const s=S();if(!s)return;Q('#rpBody').innerHTML='<p class="gp">Working out today…</p>';Q('#rpBar').innerHTML='';if(!dlg.open)dlg.showModal?dlg.showModal():dlg.setAttribute('open','');
