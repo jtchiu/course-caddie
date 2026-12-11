@@ -28,4 +28,6 @@ Someone shared their Course Caddie link with you? Its Data tab shows the same st
 
 ## Maintainer notes
 
+`scripts/club_check.py` is the Python port of the app's `js/club-check.js`. Identical copies sit in `caddie-ask`, `caddie-import` and `caddie-swing` (each skill folder must work on its own): change all three and the app file together. `tests/test_club_check.py` at the repo root checks the copies match and that the port gives the same answers as the app's JavaScript.
+
 `skills/caddie-setup/app/` is a snapshot of the live Course Caddie artifact's files. Refresh it when the app changes, bump `version` in `.claude-plugin/plugin.json`, and push. Marketplace installs only update when the version changes. Golfers who already have a copy keep their version; re-publishing an updated app into an existing copy is not automatic yet.
