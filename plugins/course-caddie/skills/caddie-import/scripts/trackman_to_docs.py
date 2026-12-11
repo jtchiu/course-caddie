@@ -13,6 +13,9 @@ Usage:
 Prints a summary to stderr and writes a JSON list of {"path_suffix","data"}.
 """
 import csv, io, json, math, re, sys, os
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # works under python3 -I too
+from club_check import tag_check  # the app's js/club-check.js
 
 COLS = ['date','session','club','shot','clubSpeed','ballSpeed','smash','attackAngle','clubPath','faceAngle',
         'faceToPath','dynamicLoft','launchAngle','launchDir','spinRate','spinAxis','spinLoft','carry','total',
@@ -135,6 +138,19 @@ def main(a):
         if size > 250_000:
             print('  too big for one document (256 KB cap): split the CSV and import the halves', file=sys.stderr); continue
         docs.append(dict(path_suffix='lists/sessions/' + s['id'], data=s))
+    if docs:
+        # Club check, as the app runs it on every switched-on session: count the new shots it will leave out of
+        # distances because their launch, spin and ball speed fit another club. The rows are stored as they are.
+        test = tag_check([s.get('data', s) for s in existing] + [d['data'] for d in docs])
+        by = {}
+        for d in docs:
+            for r in d['data']['rows']:
+                if not test(r[CI['club']], r[CI['carry']], r[CI['ballSpeed']], r[CI['launchAngle']], r[CI['spinRate']]):
+                    by[r[CI['club']]] = by.get(r[CI['club']], 0) + 1
+        if by:
+            print(f"Club check: {sum(by.values())} new shot(s) look like a different club than the one tagged "
+                  f"({', '.join(f'{c} {n}' for c, n in sorted(by.items()))}); the caddie leaves them out of distances. "
+                  "Usually TrackMan was still on the last club picked.", file=sys.stderr)
     js = json.dumps(docs, separators=(',', ':'))
     if outp:
         open(outp, 'w').write(js)

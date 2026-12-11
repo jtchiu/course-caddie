@@ -107,5 +107,7 @@ document.querySelector('nav button[data-tab="bag"]')?.addEventListener('click',(
   for(const x of G.list)if(!ids.has(x.id)){remote.push(x);try{await col().doc(x.id).set(x)}catch(e){}}/* push browser-only days up */
   G.list=remote;saveLocal();refresh()}catch(e){console.warn('grass db unavailable',e)}})();
 refresh();
-window.__ccGrass={stats:()=>ST,ratio,parse,G};
+window.__ccGrass={stats:()=>ST,ratio,parse,G,refresh,/* js/round-learn.js adds and removes whole days */
+  put:async d=>{G.list=G.list.filter(x=>x.id!==d.id);G.list.push(d);await put(d);refresh();dispatchEvent(new Event('cc:grass'))},
+  del:async id=>{await del(id);refresh();dispatchEvent(new Event('cc:grass'))}};
 })();
