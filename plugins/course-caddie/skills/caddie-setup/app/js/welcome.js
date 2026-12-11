@@ -1,0 +1,178 @@
+/* Welcome screen (Dec 11, roadmap 2 item 1, Justin picked layout B "Today's round").
+   Opens over the app on launch (unless a round is already going today) and from "Home" in the phone menu / desktop rail.
+   One screen for the first tee: course + tee (Change opens the course picker), today's target and key holes
+   (window.__ccRound.sheet()), the check-in chips (__ccRound.setCheckin), a ready-to-play list (window.__ccReady from
+   js/ready-check.js when loaded, else a short fallback), the last finished round (LS cc_lastFinish / 'cc:roundDone'
+   from js/finish-round.js), then Start round (__ccRound.start()) or Resume.
+   Tee choice is remembered per course in LS cc_wsTee. window.__ccWelcome = {open, close}. */
+(()=>{
+const Q=s=>document.querySelector(s),C=()=>window.__cc||{},S=()=>C().S,R=()=>window.__ccRound;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LSg=(k,d)=>{try{const v=localStorage.getItem('cc_'+k);return v?JSON.parse(v):d}catch(e){return d}},LSs=(k,v)=>{try{localStorage.setItem('cc_'+k,JSON.stringify(v))}catch(e){}};
+const iso=d=>{const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const sgn=x=>{const r=Math.round(x);return r>0?'+'+r:r<0?'−'+(-r):'even'};
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+#ws{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#ws[hidden]{display:none}
+#ws .wsIn{max-width:480px;margin:0 auto;padding:max(18px,env(safe-area-inset-top,0px)) 20px max(34px,calc(16px + env(safe-area-inset-bottom,0px)));display:flex;flex-direction:column;gap:12px;min-height:100%}
+#ws .wsTop{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 2px 0}
+#ws .wsTop b{font-weight:600;font-size:15px}#ws .wsTop span{color:var(--mute);font-size:14px}
+#ws .wsC{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+#ws .wsK{font-size:13px;color:var(--mute)}
+#ws .wsCourse{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#ws .wsCourse h2{font-size:20px;font-weight:500;margin:0;line-height:1.2;letter-spacing:-.01em}
+#ws .wsChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#ws .wsChips button{min-height:40px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+#ws .wsChips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+#ws .wsChg{flex:none;min-height:44px}
+#ws .wsTgt{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+#ws .wsTgt b{font-size:52px;font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#ws .wsTgt span{font-size:15px}
+#ws .wsSub{font-size:14px;color:var(--mute);margin:4px 0 0}
+#ws .wsKeys{margin:10px 0 0;padding:0;list-style:none;font-size:14px;display:grid;gap:4px}
+#ws .wsKeys a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;cursor:pointer}
+#ws .wsLbl{font-size:13px;color:var(--mute);margin-top:12px}#ws .wsLbl:first-child{margin-top:0}
+#ws .wsRows{display:grid;gap:2px}
+#ws .wsRow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:44px;padding:6px 4px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;text-align:left;border-radius:10px;cursor:pointer}
+#ws .wsRow:disabled{cursor:default}
+#ws .wsRow:not(:disabled):hover{background:var(--soft)}
+#ws .wsRow i{width:18px;height:18px;border-radius:50%;border:1.6px solid var(--mute)}
+#ws .wsRow i.y{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 3px var(--panel)}
+#ws .wsRow i.n{border-color:var(--bad)}
+#ws .wsRow small{display:block;color:var(--mute);font-size:13px}
+#ws .wsRow em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+#ws .wsGo{margin-top:auto;display:grid;gap:4px;padding-top:10px;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 14px);margin-bottom:calc(-1 * max(34px,calc(16px + env(safe-area-inset-bottom,0px))));padding-bottom:max(20px,calc(8px + env(safe-area-inset-bottom,0px)))}
+#ws .wsTrip{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+#ws .wsStart{min-height:56px;border:0;border-radius:16px;background:var(--acc);color:var(--accInk);font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+#ws .wsSkip{min-height:44px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#ws button:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+#ws .wsLast{font-size:14px;color:var(--mute);padding:0 4px}
+#ws .wsLast b{color:var(--ink);font-weight:500}
+@media(min-width:901px){#ws .wsIn{padding-top:40px}}
+</style>`);
+document.body.insertAdjacentHTML('beforeend',`<div id="ws" role="dialog" aria-modal="true" aria-label="Welcome" hidden><div class="wsIn">
+<div class="wsTop"><b>Course Caddie</b><span id="wsDate"></span></div>
+<div class="wsC"><div class="wsCourse"><div><h2 id="wsName">Loading courses…</h2><div class="wsK" id="wsWhere"></div></div><button class="btn wsChg" id="wsChg" type="button">Change</button></div><div class="wsChips" id="wsTees" role="group" aria-label="Tee box"></div><div class="wsTrip" id="wsTrip" hidden></div></div>
+<div class="wsC" id="wsPlan"><p class="wsSub">Working out today's target…</p></div>
+<div class="wsC" id="wsCk"></div>
+<div class="wsC" id="wsReadyC"><div class="wsLbl">Before you tee off</div><div id="wsReady" class="wsRows"></div></div>
+<div class="wsLast" id="wsLast" hidden></div>
+<div class="wsGo"><button class="wsStart" id="wsStart" type="button">Start round</button><button class="wsSkip" id="wsSkip" type="button">Just look at the map</button></div>
+</div></div>`);
+const el=Q('#ws');let here=null,planT=0,planKey='',readyUnsub=null;
+
+/* ---------- course + tee ---------- */
+const teeMem=()=>LSg('wsTee',{});
+function applyTeeMem(){const s=S(),c=s?.course;if(!c)return;const t=teeMem()[c.id];if(t&&t!==s.tee&&c.teeSets.some(x=>x.name===t)){const ts=Q('#teeSel');ts.value=t;ts.dispatchEvent(new Event('change',{bubbles:true}))}}
+function km(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.hypot(x,y)*6371}
+function farYds(c){/* yards from you to the nearest tee or green of this course, when it has GPS and we have a fix */
+  if(!here||!c?.origin||!window.__ccGps)return null;const p=__ccGps.toLocal(c,here.lat,here.lon);let d=1e9;
+  for(const h of c.holes)for(const q of [h.pin,...Object.values(h.tees||{})])if(q)d=Math.min(d,Math.hypot(p[0]-q[0],p[1]-q[1]));return d}
+function where(c){const y=farYds(c);
+  if(y!=null&&y<600)return'You’re here';
+  if(y!=null&&y<5280*3)return(y<1760?Math.round(y/10)*10+' yds':(y/1760).toFixed(1)+' mi')+' away';
+  return c.where||''}
+function paintCourse(){const s=S(),c=s?.course;if(!c)return;
+  Q('#wsName').textContent=c.name;const par=c.holes.reduce((a,h)=>a+h.par,0),t=c.teeSets.find(x=>x.name===s.tee);
+  Q('#wsWhere').textContent=[where(c),`${c.holes.length} holes`,`par ${par}`,t?.total?t.total.toLocaleString()+' yds':''].filter(Boolean).join(' · ');
+  Q('#wsTees').innerHTML=c.teeSets.map(x=>`<button type="button" data-tee="${esc(x.name)}" aria-pressed="${x.name===s.tee}">${esc(x.name)}</button>`).join('');
+  Q('#wsTees').hidden=c.teeSets.length<2}
+Q('#wsTees').addEventListener('click',e=>{const b=e.target.closest('[data-tee]');if(!b)return;const s=S();const m=teeMem();m[s.course.id]=b.dataset.tee;LSs('wsTee',m);
+  const ts=Q('#teeSel');ts.value=b.dataset.tee;ts.dispatchEvent(new Event('change',{bubbles:true}));paint()});
+function paintTrip(){const box=Q('#wsTrip'),T=window.__ccTrip?.current?.(),all=S()?.courses||[];
+  const rs=(T?.rounds||[]).filter(r=>all.some(c=>c.id===r.courseId));if(!rs.length){box.hidden=true;return}box.hidden=false;
+  const cur=S().course.id,dd=d=>{try{return new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short'})}catch(e){return d}};
+  box.innerHTML=`<div class="wsK">${esc(T.name||'This trip')}</div><div class="wsChips">${rs.map(r=>{const c=all.find(x=>x.id===r.courseId);return`<button type="button" data-trip="${esc(r.courseId)}" data-tt="${esc(r.tee||'')}" aria-pressed="${r.courseId===cur}">${esc(dd(r.date))} · ${esc(c.name.replace(/^.*?:\s*/,'').replace(/\s*\(.*\)$/,''))}${r.status==='done'&&r.score?` · ${esc(r.score)}`:''}</button>`}).join('')}</div>`}
+Q('#wsTrip').addEventListener('click',e=>{const b=e.target.closest('[data-trip]');if(!b)return;if(b.dataset.tt){const m=teeMem();m[b.dataset.trip]=b.dataset.tt;LSs('wsTee',m)}
+  const cs=Q('#courseSel');if(cs.value!==b.dataset.trip){cs.value=b.dataset.trip;cs.dispatchEvent(new Event('change',{bubbles:true}))}else{applyTeeMem();paint()}});
+addEventListener('cc:trip',()=>{if(!el.hidden)paint()});
+Q('#wsChg').onclick=()=>{const cp=C().coursePicker;if(cp)cp.open();else{close();document.querySelector('nav [data-tab=data]')?.click()}};
+Q('#courseSel').addEventListener('change',()=>{applyTeeMem();if(!el.hidden)setTimeout(paint,30)});
+
+/* ---------- today's target ---------- */
+function liveNow(){const L=R()?.live;return L&&!L.done&&L.date===iso()?L:null}
+function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
+  if(!s?.course){box.innerHTML='<p class="wsSub">Loading…</p>';return}
+  if(L&&L.course===s.course.id){const done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);
+    box.innerHTML=`<div class="wsK">Round in progress</div><div class="wsTgt"><b>${done.length?tot:L.target}</b><span>${done.length?`thru ${done.length}, ${Math.round(tot-tg)===0?'on plan':Math.abs(Math.round(tot-tg))+(tot>tg?' behind plan':' ahead of plan')}`:'target'}</span></div><p class="wsSub">${done.length?`Target ${L.target} · `:''}${esc(L.tee)} tees</p>`;return}
+  if(!s.clubs?.length){box.innerHTML=`<div class="wsK">Today's target</div><p class="wsSub" style="color:var(--ink)">Load your TrackMan shots and the caddie works out a target and a plan for every hole.</p><div class="wsChips"><button type="button" data-ws-go="data">Load my data</button></div>`;return}
+  const key=[s.course.id,s.tee,JSON.stringify(window.__ccDay||0),s.clubs.length].join('|');if(key===planKey&&box.dataset.ok)return;
+  planKey=key;box.dataset.ok='';box.innerHTML='<p class="wsSub">Working out today’s target…</p>';clearTimeout(planT);
+  planT=setTimeout(()=>{let P=null;try{P=R()?.sheet?.()}catch(e){console.warn('welcome plan',e)}
+    if(!P){box.innerHTML='<p class="wsSub">No plan for this course yet.</p>';return}
+    const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<a data-ws-hole="${n}">${n}</a>`;
+    box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
+      `<p class="wsSub">Plan ${Math.round(P.exp)}${P.hist?` · ${esc(P.hist.src)} ${Math.round(P.hist.v)}`:''}</p>`+
+      `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: bogey there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
+    box.dataset.ok='1';box._P=P},40)}
+Q('#wsPlan').addEventListener('click',e=>{const g=e.target.closest('[data-ws-go]');if(g){close();document.querySelector(`nav [data-tab=${g.dataset.wsGo}]`)?.click();return}
+  const h=e.target.closest('[data-ws-hole]');if(h){close();C().goHole?.(S().course.id,+h.dataset.wsHole)}});
+
+/* ---------- check-in ---------- */
+function paintCk(){const r=R();if(!r?.FEEL){Q('#wsCk').hidden=true;return}const ck=r.checkin||{feel:'normal',miss:'none'};
+  const chips=(L,cur,k)=>`<div class="wsChips" role="group">${L.map(x=>`<button type="button" data-ck="${k}" data-v="${x[0]}" aria-pressed="${x[0]===cur}">${esc(x[1])}</button>`).join('')}</div>`;
+  Q('#wsCk').innerHTML=`<div class="wsLbl">How do you feel?</div>${chips(r.FEEL,ck.feel,'feel')}<div class="wsLbl">Warm-up miss</div>${chips(r.MISS,ck.miss,'miss')}${window.__ccDayTxt?`<p class="wsSub">Clubs and aims adjusted: ${esc(window.__ccDayTxt)}.</p>`:''}`}
+Q('#wsCk').addEventListener('click',e=>{const b=e.target.closest('[data-ck]');if(!b)return;R().setCheckin(b.dataset.ck,b.dataset.v);paintCk();paintPlan()});
+
+/* ---------- ready to play ---------- */
+function fallbackItems(){const s=S(),off=window.__ccOff,w=off?.state?.warmed,today=w&&iso(new Date(w.at))===iso();
+  const n=(s?.clubs||[]).reduce((a,k)=>a+k.shots.length,0),warm=window.__ccWarm;
+  return[
+    {id:'shots',ok:n>0,label:n?`${n.toLocaleString()} shots loaded`:'Load your TrackMan shots',fix:n?null:()=>{close();document.querySelector('nav [data-tab=data]')?.click()}},
+    {id:'offline',ok:today?true:null,label:today?'Saved for no signal':'Save for no signal',detail:today?null:'Do it now, while you have signal',fix:today?null:async()=>{try{await off.warm(()=>{})}catch(e){}paintReady()}},
+    {id:'gps',ok:null,label:'Check GPS',detail:S()?.course?.origin?'Best on the first tee':'This course has no GPS: tap the map to place your ball',fix:window.__ccGpsCheck?()=>window.__ccGpsCheck():null},
+    {id:'warmup',ok:warm&&warm.date===iso()?true:null,label:'10-minute putting warm-up',fix:window.__ccWarmup?()=>window.__ccWarmup.open():null}].filter(x=>x.id!=='offline'||off)}
+function paintReady(){const box=Q('#wsReady'),rd=window.__ccReady;
+  if(rd&&!readyUnsub&&rd.onChange){readyUnsub=rd.onChange(()=>{if(!el.hidden)paintReady()})||true}
+  const items=rd?.items?rd.items():fallbackItems();
+  box.innerHTML=items.map((x,i)=>`<button type="button" class="wsRow" data-i="${i}"${x.fix?'':' disabled'}><i class="${x.ok===true?'y':x.ok===false?'n':''}" aria-hidden="true"></i><span>${esc(x.label)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</span><em>${x.ok===true?'Done':x.fix?'Open':''}</em></button>`).join('');
+  box._items=items;Q('#wsReadyC').hidden=!items.length}
+Q('#wsReady').addEventListener('click',e=>{const b=e.target.closest('.wsRow');if(!b)return;const x=Q('#wsReady')._items?.[+b.dataset.i];if(x?.fix)x.fix()});
+
+/* ---------- last round + start ---------- */
+function paintLast(){const f=LSg('lastFinish',null),e=Q('#wsLast');if(!f||!f.score){e.hidden=true;return}
+  const c=(S()?.courses||[]).find(x=>x.id===f.course);e.hidden=false;
+  e.innerHTML=`Last round: <b>${esc(f.score)}</b> at ${esc(c?.name||f.courseName||f.course||'')}${f.target?`, target ${esc(f.target)}`:''}${f.date?` · ${esc(f.date)}`:''}`}
+function paintGo(){const L=liveNow(),s=S(),b=Q('#wsStart');
+  if(L){const nx=L.holes.find(h=>L.scores[h.n]==null);b.textContent=L.course===s?.course?.id?`Resume round${nx?' at hole '+nx.n:''}`:`Resume round at ${L.courseName||'your course'}`;b.dataset.mode='resume';return}
+  if(!s?.clubs?.length){b.textContent='Open the map';b.dataset.mode='map';return}
+  b.textContent='Start round';b.dataset.mode='start'}
+Q('#wsStart').onclick=()=>{const m=Q('#wsStart').dataset.mode,s=S();
+  if(m==='resume'){const L=liveNow(),nx=L.holes.find(h=>L.scores[h.n]==null);close();C().goHole?.(L.course,nx?nx.n:s.hole);return}
+  if(m==='start'){const P=Q('#wsPlan')._P&&Q('#wsPlan').dataset.ok&&Q('#wsPlan')._P.course===s.course.id&&Q('#wsPlan')._P.tee===s.tee?Q('#wsPlan')._P:null;
+    R()?.start?.(P||undefined);close();C().goHole?.(s.course.id,1);return}
+  close()};
+Q('#wsSkip').onclick=close;
+el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+/* ---------- open / close ---------- */
+function paint(){paintCourse();paintTrip();paintPlan();paintCk();paintReady();paintLast();paintGo()}
+function locate(){if(here||!navigator.geolocation)return;
+  const go=()=>navigator.geolocation.getCurrentPosition(p=>{here={lat:p.coords.latitude,lon:p.coords.longitude};if(!el.hidden)paintCourse()},()=>{},{timeout:10000,maximumAge:300000});
+  try{navigator.permissions?.query({name:'geolocation'}).then(s=>{if(s.state!=='denied')go()},go)}catch(e){go()}}
+function open(){Q('#wsDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+  for(const d of document.querySelectorAll('dialog[open]'))try{d.close()}catch(e){}
+  el.hidden=false;document.documentElement.style.overflow='hidden';
+  const wait=()=>{if(S()?.course){applyTeeMem();paint()}else setTimeout(wait,200)};wait();locate();
+  setTimeout(()=>Q('#wsStart').focus({preventScroll:true}),60)}
+function close(){el.hidden=true;document.documentElement.style.overflow='';const p=document.querySelector('nav [data-tab=play]');if(p&&p.getAttribute('aria-selected')!=='true')p.click();window.__ccRefresh?.()}
+/* dialogs opened from here (course picker, warm-up, GPS check) must sit above #ws: hide it while one is open, then come back */
+const dlgObs=new MutationObserver(()=>{const any=[...document.querySelectorAll('dialog[open]')].length>0;
+  if(any&&!el.hidden){el.dataset.under='1';el.hidden=true}
+  else if(!any&&el.dataset.under){delete el.dataset.under;el.hidden=false;paint()}});
+dlgObs.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+const closeRaw=close;
+addEventListener('cc:roundDone',()=>{if(!el.hidden)paint()});
+
+/* ---------- entry points ---------- */
+{const li=Q('#mcMenu ul li');if(li)li.insertAdjacentHTML('beforebegin','<li><button data-ws="1">Home: start or resume a round</button></li>')}
+Q('#mcMenu')?.addEventListener('click',e=>{if(!e.target.closest('[data-ws]'))return;Q('#mcMenu').close();open()});
+{const r=Q('nav.rail .brand');if(r)r.insertAdjacentHTML('afterend','<button type="button" id="wsRail" class="wsRail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Home</button>')}
+Q('#wsRail')?.addEventListener('click',open);
+document.head.insertAdjacentHTML('beforeend','<style>@media(max-width:900px){#wsRail{display:none}}</style>');
+
+window.__ccWelcome={open,close:closeRaw};
+/* on launch: straight into today's round if one is going, else the welcome screen */
+if(!liveNow()&&!window.__ccVisitor)open();
+})();
