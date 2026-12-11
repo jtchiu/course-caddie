@@ -1,0 +1,273 @@
+/* Caddie talk: talk to your caddie hole by hole, and keep every word.
+   1. Caddie brief: db data/users/<id>/lists/caddie/current (+ a copy at lists/caddie/<course id>) holds what a caddie needs
+      for the course on the Play tab: holes, yardages, the game plan's clubs and aims (once worked out), plan notes, green
+      reads, your bag, today's check-in and target, and which hole and round you're on now. Claude Duet (plugin skill
+      caddie-talk) reads it, so it can caddie from your own numbers.
+   2. Talk log: db data/users/<id>/lists/holetalk, one doc per exchange
+      {date, course, courseName, tee, round, hole, t, said, reply, tags[], club, result, strokes, putts, read{slope,speed,grain}, src}
+      written by Duet or by the Talk sheet here. round = the live round id (<date>_<course>) when one is running.
+   3. Shown on the phone card (.mcTk) and the desktop side panel (#tkBox) for the hole on screen, in the Talk sheet
+      (#tkDlg: the hole's conversation, what you said there last time, ask the caddie, or just save a note), and on My game
+      (#tkCard, Last round). Strokes go into the live round's score if that hole has none; green reads go into green notes.
+   Loaded as its own file (index.html adds only the <script> tag). */
+(()=>{
+const $=s=>document.querySelector(s),cc=()=>window.__cc||{};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=x=>String(x).padStart(2,'0'),today=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const md=d=>{const[y,m,dd]=String(d).split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+(+dd)+(y!==String(new Date().getFullYear())?' '+y:'')};
+const r0=x=>x==null||!isFinite(x)?null:Math.round(x),r1=x=>x==null||!isFinite(x)?null:Math.round(x*10)/10;
+const LSg=(k,d)=>{try{const v=localStorage.getItem('cc_tk_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const LSs=(k,v)=>{try{localStorage.setItem('cc_tk_'+k,JSON.stringify(v))}catch(e){}};
+const T={db:null,uid:null,list:LSg('list',[]),sample:null,tts:null,dict:null,hole:null,busy:false,hist:{},briefKey:LSg('bk',''),briefAt:LSg('bat',0),planAt:LSg('pat',0),loaded:false};
+const TAGS={shot:'Shot',read:'Green read',score:'Score',plan:'Plan',lie:'Lie',wind:'Wind',feel:'Feel',putt:'Putt',penalty:'Penalty',note:'Note'};
+const col=n=>T.db.collection(`data/users/${T.uid}/lists/${n}`);
+
+/* ---------- where we are ---------- */
+function here(){const S=cc().S;if(!S||!S.course)return null;const c=S.course,cid=String(c.from||c.id||'');if(!cid)return null;
+  const hole=S.typed?(parseInt($('#hNum')?.textContent)||S.hole):S.hole;
+  return{cid,name:String(c.name||cid).replace(/\s*\(my map\)$/,''),tee:S.tee,hole,n:c.holes?.length||18,h:c.holes?.find(x=>x.n===hole)}}
+function live(cid){const L=window.__ccRound?.live;return L&&L.date===today()&&L.course===cid&&!L.done?L:null}
+function roundId(cid){return live(cid)?.id||today()+'_'+cid}
+const tms=e=>typeof e.t==='number'?e.t:Date.parse(e.t||e.at||'')||0;
+const ofHole=(cid,n)=>T.list.filter(e=>e.course===cid&&+e.hole===+n);
+const ofRound=(cid,date)=>T.list.filter(e=>e.course===cid&&e.date===date);
+
+/* ---------- styles + elements ---------- */
+document.head.insertAdjacentHTML('beforeend',`<style>
+.mcTk{margin-top:8px;border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:13.5px;line-height:1.35;background:var(--panel)}
+.mcTk .h{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);font-size:12.5px}
+.mcTk .h button{border:0;background:transparent;color:var(--acc);font-weight:600;font-size:13.5px;padding:4px 0;min-height:32px;cursor:pointer}
+.mcTk p{margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mcTk p b{font-weight:600}
+.tkTags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tkTags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px;color:var(--mute);line-height:20px}
+.tkBox{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;order:3}
+.tkBox .tkh{display:flex;justify-content:space-between;align-items:center;gap:8px}.tkBox .tkh b{font-weight:600}
+.tkBox p{margin:6px 0 0;font-size:14px;line-height:1.45}
+@media(max-width:900px){body.mc-side .tkBox{order:9}}
+#tkDlg{padding:0;border:0;outline:none;border-radius:22px;width:min(480px,100vw);max-width:100vw;height:min(760px,100dvh);max-height:100dvh;background:var(--bg);color:var(--ink);overflow:hidden}
+#tkDlg[open]{display:flex;flex-direction:column}
+#tkDlg::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:520px){#tkDlg{border-radius:0;width:100vw;height:100dvh}}
+.tkTop{display:flex;align-items:center;gap:6px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--line)}
+.tkTop .t{flex:1;min-width:0}.tkTop .t b{display:block;font-size:17px;font-weight:600}.tkTop .t span{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tkIc{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer;flex:none;font-size:18px}
+.tkIc[hidden],.tkOpts [hidden],.tkOpts label[hidden]{display:none}.tkIc:disabled{opacity:.35;cursor:default}.tkIc svg{width:20px;height:20px}
+.tkLog{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.tkM{max-width:88%;padding:8px 12px;border-radius:16px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.tkM.u{align-self:flex-end;background:var(--acc);color:var(--accInk);border-bottom-right-radius:6px}
+.tkM.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px}
+.tkM.wait{color:var(--mute)}.tkM.err{align-self:center;color:var(--bad);font-size:14px;background:none}
+.tkMeta{align-self:flex-end;font-size:12px;color:var(--mute);margin-top:-4px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tkSep{align-self:center;font-size:12.5px;color:var(--mute);margin-top:6px}
+.tkPast{border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.4}
+.tkPast summary{cursor:pointer;color:var(--mute);font-size:13px;min-height:32px;display:flex;align-items:center}.tkPast p{margin:4px 0}
+.tkEmpty{color:var(--mute);font-size:14px;line-height:1.45;margin:4px 2px}
+.tkBar{border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.tkForm{display:flex;gap:8px;align-items:flex-end}
+.tkForm textarea{flex:1;min-height:44px;max-height:120px;resize:none;font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--ink)}
+.tkMic[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:#fff}
+.tkSend{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--acc);background:var(--acc);color:var(--accInk);font-weight:600;font-size:15px;cursor:pointer}
+.tkSend:disabled{opacity:.5}
+.tkOpts{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--mute)}
+.tkOpts label{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}.tkOpts input{width:18px;height:18px;accent-color:var(--acc)}
+.tkOpts button{border:0;background:transparent;color:var(--acc);font-weight:600;font-size:13px;min-height:32px;cursor:pointer;padding:0}
+.tkDuet{font-size:12.5px;color:var(--mute);margin-top:4px;line-height:1.4}
+#tkCard .tkr{display:grid;grid-template-columns:52px minmax(0,1fr) 56px;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+#tkCard .tkr:last-child{border-bottom:0}#tkCard .tkr .n b{display:block;font-size:18px;font-weight:600}#tkCard .tkr .n span,#tkCard .tkr .s span{font-size:12.5px;color:var(--mute);display:block}
+#tkCard .tkr p{margin:2px 0;font-size:14.5px;line-height:1.4}#tkCard .tkr p.c{color:var(--mute)}
+#tkCard .tkr .s{text-align:right;font-weight:600;font-size:18px}
+#tkCard .tkTop2{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:4px}
+#tkCard select{min-height:40px;font-size:15px}
+</style>`);
+document.body.insertAdjacentHTML('beforeend',`<dialog id="tkDlg" aria-labelledby="tkTitle">
+ <div class="tkTop"><button class="tkIc" id="tkPrev" type="button" aria-label="Previous hole">‹</button><div class="t"><b id="tkTitle">Caddie</b><span id="tkSub"></span></div><button class="tkIc" id="tkNext" type="button" aria-label="Next hole">›</button><button class="tkIc" id="tkClose" type="button" aria-label="Close">✕</button></div>
+ <div class="tkLog" id="tkLog" aria-live="polite"></div>
+ <div class="tkBar"><form class="tkForm" id="tkForm" autocomplete="off"><textarea id="tkIn" rows="1" placeholder="Tell your caddie about this hole" aria-label="Tell your caddie"></textarea><button class="tkIc tkMic" id="tkMic" type="button" aria-label="Talk" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="tkSend" id="tkSend" type="submit">Send</button></form>
+ <div class="tkOpts"><label id="tkSpeakL" hidden><input type="checkbox" id="tkSpeak"> Read answers aloud</label><button type="button" id="tkNote">Save as a note, no answer</button></div>
+ <div class="tkDuet" id="tkDuet"></div></div>
+</dialog>`);
+
+/* ---------- caddie brief (what Duet and the Talk sheet read) ---------- */
+function bag(){const S=cc().S;return(S?.clubs||[]).map(c=>({club:c.name,carry:r0(c.carry),total:r0(c.total),onCourseCarry:c.oc?r0(c.oc):null,carrySpread:r1(c.csd),sideBias:r1(c.bias),sideSpread:r1(c.wsd),shots:c.shots?.length??c.n??null}))}
+function planNow(){const C=cc(),S=C.S,GP=C.GP;if(!GP||!GP.cache||!GP.cache.plan||!S?.course)return null;const k=String(GP.cache.key||'');return k.startsWith(S.course.id+'|'+S.tee+'|')?GP.cache.plan:null}
+function greenTxt(cid,n){const G=window.__ccGreens;if(!G)return null;const d=G.get(String(cid+'_'+n).replace(/[^\w-]/g,'_'));const s=d&&G.summary(d);if(!s)return null;
+  const p=[];if(s.slope)p.push('slope '+s.slope.v);if(s.grain&&s.grain.v!=='none')p.push('grain '+s.grain.v);if(s.speed)p.push('speed '+s.speed.v+'/4 on '+s.speed.date);
+  const notes=s.notes.slice(0,2).map(r=>r.text);return[p.join(', '),...notes].filter(Boolean).join('. ')||null}
+function brief(){const C=cc(),S=C.S,w=here();if(!w||!S)return null;const c=S.course,plan=planNow(),N=C.GP?.notes?.[c.id]||C.GP?.cur||null,L=live(w.cid);
+  const P=new Map((plan||[]).map(p=>[p.n,p]));
+  const holes=(c.holes||[]).map(h=>{const p=P.get(h.n),yds=C.teeLen?Math.round(C.teeLen(h,S.tee)):(h.tees?.[S.tee]??h.yds??null),past=ofHole(w.cid,h.n).filter(e=>e.date!==today()).sort((a,b)=>tms(b)-tms(a)).slice(0,3);
+    return{n:h.n,par:h.par,hcp:h.hcp??null,yds,
+      plan:p?p.shots.map(s=>({club:s.club,aim:s.aim,from:r0(s.D),fly:s.fly||null,partial:!!s.partial,leaves:s.leave!=null?r0(s.leave):null})):null,
+      expected:p?.exp?r1(p.exp):null,target:L?.holes?.find(x=>x.n===h.n)?.t??null,score:L?.scores?.[h.n]??null,
+      note:N?.holes?.[h.n]||null,green:greenTxt(w.cid,h.n),lastTime:past.map(e=>`${e.date}: ${e.said}`)}});
+  return{v:1,app:'Course Caddie',updated:new Date().toISOString(),date:today(),golfer:S.profile?.name||$('#pname')?.value||null,
+    course:{id:w.cid,name:w.name,tee:S.tee,par:holes.reduce((a,h)=>a+(h.par||0),0),yds:holes.reduce((a,h)=>a+(h.yds||0),0),holes:holes.length},
+    now:{hole:w.hole,round:roundId(w.cid),liveRound:!!L},
+    round:L?{id:L.id,target:L.target??null,scores:L.scores||{}}:null,
+    planReady:!!plan,keys:N?.keys||[],today:window.__ccDayTxt||null,onCourseDistancePct:S.adj??null,
+    bag:bag(),holes,
+    howTo:'Yards. sideBias/sideSpread: + right, - left, one standard deviation. plan = the app\'s optimizer per shot (club, aim, from yards, leaves yards). Log every exchange to lists/holetalk (see the caddie-talk skill).'}}
+let bT=null;
+function queueBrief(ms=2500){clearTimeout(bT);bT=setTimeout(writeBrief,ms)}
+async function writeBrief(force){if(!T.db||window.__ccVisitor)return;const b=brief();if(!b)return;
+  const key=JSON.stringify({...b,updated:0});if(!force&&key===T.briefKey)return;
+  T.briefKey=key;LSs('bk',key);T.briefAt=Date.now();LSs('bat',T.briefAt);if(b.planReady){T.planAt=Date.now();T.planFor=b.course.id+'|'+b.course.tee;LSs('pat',T.planAt)}
+  const d=JSON.parse(JSON.stringify(b));
+  try{await col('caddie').doc('current').set(d);await col('caddie').doc(String(b.course.id).replace(/[^\w-]/g,'_')).set(d)}catch(e){console.warn('caddie brief',e)}
+  duetLine()}
+function readyPlan(btn){const C=cc();if(!C.gpPlan||!C.S?.clubs?.length)return;if(btn){btn.disabled=true;btn.textContent='Working out the plan…'}
+  setTimeout(()=>{try{C.gpPlan()}catch(e){console.warn(e)}writeBrief(true).then(()=>{if(btn){btn.disabled=false}duetLine()})},60)}
+function duetLine(){const el=$('#tkDuet');if(!el)return;const w=here(),b=w&&planNow();
+  if(!T.db){el.textContent='Notes stay on this device until your Claude storage is reachable.';return}
+  el.innerHTML=`Talking in Claude Duet? Say “Caddie, I'm on ${w?.hole||1} at ${esc(w?.name||'the course')}”. Duet ${b?'has your full game plan for this course':'has your bag and this course'}${b?'':` <button type="button" id="tkReady" style="border:0;background:none;color:var(--acc);font-weight:600;font-size:12.5px;padding:0;cursor:pointer;min-height:28px">Add the game plan</button>`}.`}
+document.addEventListener('click',e=>{if(e.target.id==='tkReady')readyPlan(e.target)});
+
+/* ---------- saving entries ---------- */
+function newEntry(w,said,src){const t=Date.now(),d=new Date(t);
+  return{id:`${today()}_${w.cid}_${pad(w.hole)}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${Math.random().toString(36).slice(2,4)}`.replace(/[^\w-]/g,'_'),
+    date:today(),course:w.cid,courseName:w.name,tee:w.tee,round:roundId(w.cid),hole:w.hole,par:w.h?.par??null,t,said,reply:'',tags:[],src}}
+async function put(e){const i=T.list.findIndex(x=>x.id===e.id);if(i>=0)T.list[i]=e;else T.list.push(e);LSs('list',T.list.slice(-600));
+  if(T.db)try{await col('holetalk').doc(e.id).set(JSON.parse(JSON.stringify(e)))}catch(err){console.warn('hole talk',err)}
+  apply();renderAll()}
+
+/* strokes -> live round, green read -> green notes (each entry once) */
+function apply(){const done=new Set(LSg('applied',[]));let ch=false;
+  for(const e of T.list){if(done.has(e.id))continue;
+    if(e.strokes!=null&&e.date===today()){const L=live(e.course);if(L&&window.__ccRound?.setScore){window.__ccRound.setScore(+e.hole,+e.strokes);done.add(e.id);ch=true}}
+    if(e.read&&(e.read.slope||e.read.speed||e.read.grain)&&window.__ccGreens?.put){const G=window.__ccGreens,id=String(e.course+'_'+e.hole).replace(/[^\w-]/g,'_');
+      const doc=JSON.parse(JSON.stringify(G.get(id)||{id,course:e.course,courseName:e.courseName,hole:+e.hole,reads:[]}));let r=doc.reads.find(x=>x.date===e.date);
+      if(!r){r={date:e.date,zone:'all',text:''};doc.reads.push(r);doc.reads.sort((a,b)=>a.date.localeCompare(b.date))}
+      const R=e.read;if(R.slope&&!r.slope)r.slope=R.slope;if(R.grain&&!r.grain)r.grain=R.grain;if(R.speed)r.speed=+R.speed||r.speed;
+      const txt=(e.said||'').slice(0,160);if(txt&&!(r.text||'').includes(txt))r.text=r.text?r.text+' · '+txt:txt;
+      G.put(doc);done.add(e.id);ch=true}
+    if(e.strokes==null&&!e.read)done.add(e.id)}
+  if(ch||done.size)LSs('applied',[...done].slice(-1500))}
+
+/* ---------- phone card + desktop panel ---------- */
+function lastLine(list){const e=list[list.length-1];return e?`<p><b>${e.src==='duet'?'You (Duet)':'You'}:</b> ${esc(e.said)}</p>`+(e.reply?`<p class="muted">${esc(e.reply)}</p>`:''):''}
+function tagsHtml(list){const s=new Set();for(const e of list)for(const t of e.tags||[])s.add(t);for(const e of list){if(e.strokes!=null)s.add('score');if(e.read)s.add('read')}
+  return s.size?`<div class="tkTags">${[...s].map(t=>`<span>${esc(TAGS[t]||t)}</span>`).join('')}</div>`:''}
+function phone(){const body=$('#mcBody');if(!body)return;body.querySelector('.mcTk')?.remove();const w=here();if(!w||!body.firstElementChild||body.querySelector('.mcMsg'))return;
+  const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b));if(!now.length)return;
+  const el=document.createElement('div');el.className='mcTk';
+  el.innerHTML=`<div class="h"><span>Caddie talk on ${w.hole} · ${now.length} note${now.length===1?'':'s'}</span><button type="button" data-tkopen>Open</button></div>${lastLine(now)}${tagsHtml(now)}`;
+  body.appendChild(el)}
+function footBtn(){const f=$('.mcFoot');if(!f||$('#mcTalk'))return;const b=document.createElement('button');b.id='mcTalk';b.type='button';b.textContent='Talk';b.setAttribute('data-tkopen','');
+  const more=$('#mcMore');more?more.before(b):f.appendChild(b)}
+function panel(){const side=$('.side');if(!side)return;let box=$('#tkBox');const w=here();
+  if(!box){box=document.createElement('div');box.className='tkBox';box.id='tkBox';const g=$('#gnote');if(g)g.after(box);else side.appendChild(box)}
+  if(!w){box.innerHTML='';return}const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),past=ofHole(w.cid,w.hole).filter(e=>e.date!==today());
+  box.innerHTML=`<div class="tkh"><b>Caddie talk · hole ${w.hole}</b><button class="btn" type="button" data-tkopen style="min-height:36px;padding:4px 14px">Talk</button></div>`+
+    (now.length?lastLine(now)+tagsHtml(now):`<p class="muted">${past.length?`${past.length} note${past.length===1?'':'s'} from earlier rounds here. `:''}Tell the caddie what you see and feel on this hole, here or in Claude Duet. Everything is saved to this round.</p>`)}
+let q=false;const later=()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;footBtn();phone();panel();const w=here();if(w&&(w.hole!==T.lastHole||w.cid!==T.lastC)){T.lastHole=w.hole;T.lastC=w.cid;queueBrief(w.cid!==T.lastBC?1500:4000);T.lastBC=w.cid}})};
+function renderAll(){later();if($('#tkDlg')?.open)dlgRender();card()}
+
+/* ---------- Talk sheet ---------- */
+function dlgOpen(){const w=here();if(!w)return;T.hole=w.hole;T.cid=w.cid;const d=$('#tkDlg');if(!d.open)(d.showModal?d.showModal():d.setAttribute('open',''));
+  dlgRender();duetLine();if(matchMedia('(min-width:901px)').matches)setTimeout(()=>$('#tkIn')?.focus({preventScroll:true}),60)}
+function dlgClose(){const d=$('#tkDlg');stopMic();try{T.tts?.stop?.()}catch(e){}d.close?d.close():d.removeAttribute('open')}
+function dlgHere(){const w=here();if(!w)return null;const c=cc().S.course,h=c.holes?.find(x=>x.n===T.hole);return{...w,hole:T.hole,h}}
+function dlgRender(){const w=dlgHere();if(!w)return;const C=cc(),yds=w.h&&C.teeLen?Math.round(C.teeLen(w.h,w.tee)):null,L=live(w.cid);
+  $('#tkTitle').textContent=`Hole ${w.hole}`+(w.h?` · Par ${w.h.par}`+(yds?`, ${yds} yds`:''):'');
+  $('#tkSub').textContent=`${w.name} · ${w.tee} tees · ${L?'live round '+md(L.date):md(today())}`;
+  $('#tkPrev').disabled=w.hole<=1;$('#tkNext').disabled=w.hole>=w.n;
+  const all=ofHole(w.cid,w.hole),now=all.filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),past=all.filter(e=>e.date!==today()).sort((a,b)=>tms(b)-tms(a));
+  const log=$('#tkLog');const keep=[...log.querySelectorAll('.tkM.wait,.tkM.err')];
+  let h='';
+  if(past.length){const by={};for(const e of past)(by[e.date]=by[e.date]||[]).push(e);
+    h+=`<details class="tkPast"><summary>What you said here before (${Object.keys(by).length} round${Object.keys(by).length===1?'':'s'})</summary>${Object.entries(by).slice(0,4).map(([d,l])=>`<p><b>${md(d)}:</b> ${l.map(e=>esc(e.said)).join(' · ')}</p>`).join('')}</details>`}
+  if(!now.length)h+=`<p class="tkEmpty">Say what you see and how it went: the lie, the wind, the shot you hit, the green. The caddie answers from your game plan and your own shots, and everything is saved to hole ${w.hole} of this round.</p>`;
+  for(const e of now){h+=`<div class="tkM u">${esc(e.said)}</div>`;
+    const meta=[new Date(tms(e)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),e.src==='duet'?'via Duet':'',...(e.tags||[]).filter(t=>!(t==='score'&&e.strokes!=null)).map(t=>TAGS[t]||t),e.strokes!=null?`Score ${e.strokes}`:'',e.club?esc(e.club):''].filter(Boolean);
+    h+=`<div class="tkMeta">${meta.map(m=>`<span>${esc(m)}</span>`).join('·')}</div>`;if(e.reply)h+=`<div class="tkM a">${esc(e.reply)}</div>`}
+  log.innerHTML=h;keep.forEach(k=>log.appendChild(k));log.scrollTop=log.scrollHeight;
+  $('#tkSend').textContent=T.sample?'Ask':'Save';$('#tkNote').hidden=!T.sample;
+  $('#tkIn').placeholder=T.sample?`Tell your caddie about hole ${w.hole}`:`Note for hole ${w.hole}`}
+$('#tkPrev').onclick=()=>{T.hole=Math.max(1,T.hole-1);dlgRender()};
+$('#tkNext').onclick=()=>{const w=dlgHere();T.hole=Math.min(w?.n||18,T.hole+1);dlgRender()};
+$('#tkClose').onclick=dlgClose;
+$('#tkDlg').addEventListener('cancel',e=>{e.preventDefault();dlgClose()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-tkopen]'))dlgOpen()});
+$('#tkForm').addEventListener('submit',e=>{e.preventDefault();send(!!T.sample)});
+$('#tkNote').onclick=()=>send(false);
+$('#tkIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#tkForm').requestSubmit()}});
+$('#tkIn').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px'});
+$('#tkSpeak').checked=LSg('speak',false);$('#tkSpeak').onchange=e=>LSs('speak',e.target.checked);
+
+/* ask Claude (sample capability) with the hole's brief; tool save_details tags the entry */
+const SYS=n=>`You are the golfer's caddie, walking hole ${n} with them. They tell you what they see, feel and hit. Answer like a good caddie: short (under 50 words, it may be read aloud), calm, concrete: a club, a target, a number, one reason from their own data. Start with "Hole ${n}:" only if they mention another hole. If they just report something (a result, a feeling, a score), acknowledge it in a few words and add one useful thought for the next shot or hole. Use get_hole for this hole's plan, yardage, notes and their bag; get_round for how the round is going. Never invent numbers. Always call save_details once with what they said: tags, the club they hit, the result, strokes for the hole if they gave a score, putts, and any green read. Plain text, no markdown.`;
+function holeCtx(n){const b=brief();if(!b)return{note:'No course on screen.'};const h=b.holes.find(x=>x.n===n);let screen=null;
+  try{const o=window.__ccOnb?.hole?.();if(o&&o.hole===n)screen=o}catch(e){}
+  return{course:b.course,hole:h,planReady:b.planReady,onScreenNow:screen,bag:b.bag,today:b.today,talkSoFarThisHole:ofHole(b.course.id,n).filter(e=>e.date===today()).map(e=>({said:e.said,reply:e.reply})),units:'yards; side + right, - left'}}
+function roundCtx(){const b=brief();if(!b)return{};const R=ofRound(b.course.id,today());
+  return{round:b.round,targetPerHole:b.holes.map(h=>({n:h.n,par:h.par,target:h.target,score:h.score})),talk:R.sort((a,c)=>tms(a)-tms(c)).map(e=>({hole:e.hole,said:e.said,strokes:e.strokes??null}))}}
+async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)return;const w=dlgHere();if(!w)return;
+  $('#tkIn').value='';$('#tkIn').style.height='';stopMic();
+  const e=newEntry(w,v,'app');await put(e);if(!ask||!T.sample)return;
+  T.busy=true;$('#tkSend').disabled=true;const log=$('#tkLog'),a=document.createElement('div');a.className='tkM a wait';a.textContent='…';log.appendChild(a);log.scrollTop=log.scrollHeight;
+  const key=w.cid+'_'+w.hole,H=(T.hist[key]=T.hist[key]||[]);H.push({role:'user',content:v});
+  const msgs=H.map((m,i)=>i===0?{role:'user',content:SYS(w.hole)+'\n\nGolfer: '+m.content}:m);
+  const tools=[
+    {name:'get_hole',description:`Hole ${w.hole} at ${w.name}: par, yards, the game plan's clubs and aims, notes, green read, what they said here before, their bag (carry, total, spread, bias), and the shot on screen now.`,execute:async()=>holeCtx(w.hole)},
+    {name:'get_round',description:'Today\'s round so far: target and score per hole, and what they said on each hole.',execute:async()=>roundCtx()},
+    {name:'save_details',description:'Save structured details of what the golfer just said, for the round log.',input_schema:{type:'object',properties:{
+      tags:{type:'array',items:{type:'string',enum:Object.keys(TAGS)}},club:{type:'string',description:'club they hit or are about to hit'},result:{type:'string',description:'what happened, a few words (e.g. pushed right into the trees)'},
+      strokes:{type:'integer',description:'their score on this hole, only if they said it'},putts:{type:'integer'},
+      read:{type:'object',properties:{slope:{type:'string',enum:['btf','ftb','ltr','rtl','flat']},speed:{type:'integer',minimum:1,maximum:4},grain:{type:'string',enum:['tof','tob','tor','tol','none']}},description:'green read relative to walking onto the green from the approach'}}},
+      execute:async x=>{if(x&&typeof x==='object'){if(Array.isArray(x.tags))e.tags=x.tags.filter(t=>TAGS[t]);for(const k of['club','result'])if(x[k])e[k]=String(x[k]).slice(0,80);
+        for(const k of['strokes','putts'])if(Number.isInteger(x[k]))e[k]=x[k];if(x.read&&typeof x.read==='object')e.read={slope:x.read.slope||null,speed:x.read.speed||null,grain:x.read.grain||null}}
+        return{saved:true}}}];
+  try{const r=await T.sample(msgs,{tools,cache:false,onText:({text:t})=>{if(t){a.classList.remove('wait');a.textContent=t;log.scrollTop=log.scrollHeight}}});
+    const out=(r&&r.text||'').trim();H.push({role:'assistant',content:out||'(no answer)'});if(H.length>16)H.splice(0,H.length-16);
+    e.reply=out;a.remove();await put(e);
+    if(out&&T.tts&&$('#tkSpeak').checked)T.tts.speak(out.slice(0,1900)).catch(()=>{})}
+  catch(err){H.pop();a.className='tkM err';const c=err&&err.code;a.textContent=c==='not_granted'?'The caddie needs your OK to use Claude. Your note is saved.':c==='rate_limited'?'Claude is busy. Your note is saved; ask again in a minute.':'No answer (weak signal?). Your note is saved.';
+    if(c==='not_granted'){T.sample=null;dlgRender()}}
+  finally{T.busy=false;$('#tkSend').disabled=false}}
+
+/* dictation (desktop app / Chromium only; on a phone use the keyboard's mic) */
+let micOn=false,base='';
+function stopMic(){if(micOn&&T.dict){micOn=false;T.dict.stop().catch(()=>{})}}
+$('#tkMic').onclick=()=>{if(!T.dict)return;if(micOn){stopMic();return}const inp=$('#tkIn');base=inp.value?inp.value.replace(/\s*$/,' '):'';
+  T.dict.start().catch(err=>{micOn=false;$('#tkMic').setAttribute('aria-pressed','false');if(err?.code==='not_granted'){T.dict=null;$('#tkMic').hidden=true}});micOn=true;$('#tkMic').setAttribute('aria-pressed','true')};
+
+/* ---------- My game: the round, hole by hole ---------- */
+function card(){const p=$('#rvCard')||$('#pCard');if(!p)return;let c=$('#tkCard');
+  if(!c){c=document.createElement('div');c.className='card';c.id='tkCard';c.style.marginTop='16px';c.innerHTML='<h3 style="margin:0">Caddie talk</h3><div id="tkBody"></div>';p.after(c)}
+  const rounds={};for(const e of T.list){const k=e.round||e.date+'_'+e.course;(rounds[k]=rounds[k]||{k,date:e.date,course:e.course,name:e.courseName,tee:e.tee,list:[]}).list.push(e)}
+  const R=Object.values(rounds).sort((a,b)=>b.date.localeCompare(a.date)||String(b.k).localeCompare(a.k)),body=$('#tkBody');c.classList.toggle('is-empty',!R.length);
+  if(!R.length){body.innerHTML='<p class="empty-note">Nothing said yet. On the course, tap <b>Talk</b> on the hole card, or talk to Claude Duet, and tell the caddie what you see and how each shot went. Every note is saved to that hole and round and shows up here.</p>';return}
+  let sel=T.cardRound&&R.find(r=>r.k===T.cardRound)||R[0];
+  const byH={};for(const e of sel.list)(byH[e.hole]=byH[e.hole]||[]).push(e);
+  const L=window.__ccRound?.live,sc=L&&L.id===sel.k?L.scores||{}:{};
+  body.innerHTML=`<div class="tkTop2"><span class="muted">${esc(sel.name||sel.course)} · ${esc(sel.tee||'')} tees · ${md(sel.date)} · ${sel.list.length} note${sel.list.length===1?'':'s'}</span>${R.length>1?`<select id="tkRoundSel" aria-label="Round">${R.map(r=>`<option value="${esc(r.k)}"${r===sel?' selected':''}>${md(r.date)} · ${esc(r.name||r.course)}</option>`).join('')}</select>`:''}</div>`+
+    Object.entries(byH).sort((a,b)=>a[0]-b[0]).map(([n,l])=>{l.sort((a,b)=>tms(a)-tms(b));const s=sc[n]??[...l].reverse().find(e=>e.strokes!=null)?.strokes,par=l.find(e=>e.par)?.par;
+      return`<div class="tkr"><div class="n"><b>${n}</b>${par?`<span>Par ${par}</span>`:''}<button class="btn" data-go-c="${esc(sel.course)}" data-go-h="${n}" style="min-height:32px;padding:2px 10px;margin-top:4px;font-size:13px">Play</button></div><div>${l.map(e=>`<p>“${esc(e.said)}”</p>${e.reply?`<p class="c">${esc(e.reply)}</p>`:''}`).join('')}${tagsHtml(l)}</div><div class="s">${s??''}${s!=null&&par?`<span>${s-par===0?'par':(s-par>0?'+':'')+(s-par)}</span>`:''}</div></div>`}).join('')}
+document.addEventListener('change',e=>{if(e.target.id==='tkRoundSel'){T.cardRound=e.target.value;card()}});
+
+/* ---------- load + keep fresh (Duet writes while the app is open) ---------- */
+async function pull(){if(!T.db)return;try{const s=await col('holetalk').get(),L=s.docs.map(d=>({...d.data(),id:d.id})).filter(e=>e&&e.course&&e.hole!=null&&e.said&&e.id!=='zz_connector_test'&&!e.hidden);
+  const mine=T.list.filter(e=>!L.some(x=>x.id===e.id));/* written here, not synced yet */
+  const sig=JSON.stringify(L.map(e=>e.id+(e.reply||'').length+(e.strokes??''))),changed=sig!==T.sig;T.sig=sig;T.list=L.concat(mine);LSs('list',T.list.slice(-600));T.loaded=true;if(changed){apply();renderAll()}}
+  catch(e){console.warn('hole talk',e)}}
+setInterval(()=>{if(document.visibilityState==='visible'&&($('#play')?.classList.contains('on')||$('#tkDlg')?.open))pull()},30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+new MutationObserver(later).observe($('#hNum')||document.createElement('i'),{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>{const b=$('#mcBody');if(b&&b.firstElementChild&&!b.querySelector('.mcTk'))later()}).observe($('#mcBody')||document.createElement('i'),{childList:true});
+$('#courseSel')?.addEventListener('change',()=>setTimeout(later,50));
+/* the plan gets worked out when you open Game plan or start a round: pass it on */
+setInterval(()=>{const p=planNow(),S=cc().S;if(p&&S?.course&&T.planFor!==S.course.id+'|'+S.tee)writeBrief()},8000);
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='game')card()}));
+window.__ccTalk={get list(){return T.list},brief,writeBrief,pull,open:dlgOpen,put};
+
+(async()=>{try{if(!window.claude?.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(db&&user){const uid=await user.id();if(uid){T.db=db;T.uid=uid;await pull();queueBrief(1500)}}}catch(e){console.warn('caddie talk db',e)}
+  try{T.sample=await claude.use('sample')}catch(e){}
+  try{T.tts=await claude.use('tts');if(T.tts){$('#tkSpeakL').hidden=false;T.tts.onState?.(()=>{})}}catch(e){}
+  try{T.dict=await claude.use('dictation');if(T.dict){$('#tkMic').hidden=false;
+    T.dict.onPartial?.(({text})=>{if(micOn)$('#tkIn').value=base+text});
+    T.dict.onFinal?.(({text})=>{base=(base+text).replace(/\s*$/,' ');$('#tkIn').value=base});
+    T.dict.onState?.(({state})=>{if(state!=='listening'){micOn=false;$('#tkMic').setAttribute('aria-pressed','false')}})}}catch(e){}
+  if($('#tkDlg').open)dlgRender();renderAll()})();
+apply();renderAll();
+})();
