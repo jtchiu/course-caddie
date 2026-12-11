@@ -35,7 +35,10 @@ const css=`
  .mcHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
  .mcClubB{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0;border:0;background:transparent;font-size:clamp(28px,8.6vw,36px);font-weight:500;letter-spacing:-.02em;line-height:1;color:var(--acc);cursor:pointer;text-align:left}
  .mcClubB i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:99px;background:var(--soft)}
- .mcPin{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap;line-height:1.25}.mcPin b{font-size:24px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:4px}.mcPin span{display:block;font-size:13px}
+ .mcCarry{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:end}
+ .mcCarry .mcFb b{font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+ .mcCarry .mcClubB{font-size:clamp(26px,7.6vw,32px);min-height:44px}
+ .mcPin{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:center}.mcPin b{color:var(--ink);font-weight:600;font-size:16px;margin-left:3px}
  body.mc-aimmode .holebar,body.mc-aimmode .mcBar,body.mc-aimmode .mcTools,body.mc-aimmode .viewReset{display:none!important}
  .mcAimBar{display:none;position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top,0px));align-items:center;gap:8px;background:var(--over);border-radius:99px;padding:4px 4px 4px 16px}
  body.mc-aimmode .mcAimBar{display:flex}
@@ -159,10 +162,11 @@ function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),r
   const aim=isTop?(rec.querySelector('.aim')?.textContent||aimFor(top,D)):aimFor(sel,D);
   const note=isTop?(top.manual?(top.e-top.bestE>0.005?`Your own aim costs ${(top.e-top.bestE).toFixed(2)} strokes`:'Your own aim, same as the best'):''):`${esc(top.club.name)} is best by ${(sel.e-top.e).toFixed(2)} strokes`;
   const L=sel.leave;
-  const next=L?`<div class="mcNext"><span class="k">Then</span><b>${lv(L.mid)}</b><i>${rng(L)}</i></div>`:'';
-  const pin=`<div class="mcPin">Pin<b>${esc(Q('#dPin').textContent)}</b>${f!=='–'&&b!=='–'?`<span>${esc(f)} to ${esc(b)}</span>`:''}</div>`;
+  const next=L?`<div class="mcNext"><span class="k">Then</span><b>${lv(L.mid)}</b><i>${rng(L)}</i>PINSLOT</div>`:'<div class="mcNext">PINSLOT</div>';
+  const pin=`<div class="mcPin" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b></div>`;
+  const cc=sel.club,carry=Math.round(cc.fly||cc.carry||0),tot=Math.round(cc.total||0);
   const many=R.filter(r=>!r.manual).length>1;
-  body.innerHTML=`<div class="mcHead"><button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button>${pin}</div><div class="mcAim">${esc(aim)}</div>${note?`<div class="mcNote">${note}</div>`:''}${next}`;
+  body.innerHTML=`<div class="mcCarry"><div class="mcY"><b>${carry||Math.round(D)}</b><div class="mcFb">${carry?`<div>carry</div><div><b>${tot}</b> total</div>`:'<div>yards to the pin</div>'}</div></div><div><button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button><div class="mcAim">${esc(aim)}</div>${note?`<div class="mcNote">${note}</div>`:''}</div></div>${next.replace('PINSLOT',pin)}`;
   if(Q('#mcCmp').open)fillCmp();
 }
 /* compare clubs: the alternatives the "Or hit" row used to show, with aim distance, spread and what's left */

@@ -716,8 +716,7 @@ if(fr.always||sc(wb)<=sc(b)*1.25)b=wb;else b=[b[0],b[1],b[2],b[3]+28];/* room sh
           return`<g class="plate"><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${(s*10).toFixed(1)}" fill="var(--plate)"/><text x="${c[0].toFixed(1)}" y="${(c[1]+f*.36).toFixed(1)}" text-anchor="middle" fill="var(--plateInk)" style="font-size:${f.toFixed(1)}px;font-weight:600;font-variant-numeric:tabular-nums">${t}</text></g>`};
         const pv2=toV(P),off=(c,w)=>Math.abs(c[0]-pv2[0])<w/2+s*10&&c[1]>pv2[1]-s*34&&c[1]<pv2[1]+s*12;/* plate over the flag */
         let Lp=map(0,top+s*20);if(off(Lp,tw('271',f1)))Lp=map(lft-s*30,top+s*8);
-        const aimD=Math.round(c.total>=D-15?D:mid);
-        dlab+=plate(Lp,String(Math.round(hi)))+plate(map(0,bot-s*20),String(Math.round(lo)))+plate(map(lft-(tw(sxP(xl),f1)/2+s*8),mid),sxP(xl))+plate(map(rgt+(tw(sxP(xr),f1)/2+s*8),mid),sxP(xr))+plate(map(0,bot-s*62),String(aimD),true)}
+        dlab+=plate(Lp,String(Math.round(hi)))+plate(map(0,bot-s*20),String(Math.round(lo)))+plate(map(lft-(tw(sxP(xl),f1)/2+s*8),mid),sxP(xl))+plate(map(rgt+(tw(sxP(xr),f1)/2+s*8),mid),sxP(xr))}
       else dlab+=lab(col,'Long '+Math.round(hi),'dm',anc,-fs*1.35)+lab(col,Math.round(mid)+' yds','dt',anc)+lab(col,'Short '+Math.round(lo),'dm',anc,fs*1.35);
       const sx=v=>{const r=Math.round(Math.abs(v));return r===0?'0':r+(v<0?' L':' R')},pl=map(xl,mid),pr=map(xr,mid),lLeft=pl[0]<=pr[0];
       if(!fr)dlab+=lab(lLeft?pl:pr,sx(lLeft?xl:xr),'dm','end',fs*1.6)+lab(lLeft?pr:pl,sx(lLeft?xr:xl),'dm','start',fs*1.6)}}
