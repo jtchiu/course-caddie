@@ -7,7 +7,7 @@
 (()=>{
 const Q=s=>document.querySelector(s),mq=matchMedia('(max-width:900px)');
 const css=`
-.mc,.mcMenu,.mcTop,.mcTools,.mcBar{display:none}
+.mc,.mcMenu,.mcTop,.mcTools,.mcBar,.mcAimBar,.mcCmp{display:none}
 @media(max-width:900px){
  body.mc-play .rail{display:none}
  body.mc-play main{padding-bottom:0}
@@ -32,6 +32,28 @@ const css=`
  .mcTb{background:var(--over)}
  .mcTb.go{background:var(--acc);color:var(--accInk)}.mcTb[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc)}.mcUndo{width:44px;padding:0!important;display:grid;place-items:center;margin-right:auto}
  .mcR{display:flex;gap:8px}
+ .mcHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+ .mcClubB{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0;border:0;background:transparent;font-size:clamp(28px,8.6vw,36px);font-weight:500;letter-spacing:-.02em;line-height:1;color:var(--acc);cursor:pointer;text-align:left}
+ .mcClubB i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:99px;background:var(--soft)}
+ .mcPin{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap;line-height:1.25}.mcPin b{font-size:24px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:4px}.mcPin span{display:block;font-size:13px}
+ body.mc-aimmode .holebar,body.mc-aimmode .mcBar,body.mc-aimmode .mcTools,body.mc-aimmode .viewReset{display:none!important}
+ .mcAimBar{display:none;position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top,0px));align-items:center;gap:8px;background:var(--over);border-radius:99px;padding:4px 4px 4px 16px}
+ body.mc-aimmode .mcAimBar{display:flex}
+ .mcAimBar b{font-weight:600;font-size:16px;margin-right:auto;white-space:nowrap}
+ .mcAimBar button{min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:99px;background:transparent;font-weight:500;font-size:15px;cursor:pointer;color:var(--ink);white-space:nowrap}
+ .mcAimBar button.go{border-color:transparent;background:var(--acc);color:var(--accInk)}
+ .mcCmp[open]{display:block;margin:auto 0 0;width:100%;max-width:100%;max-height:85dvh;border:0;border-radius:22px 22px 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));background:var(--panel);color:var(--ink);overflow:auto}
+ .mcCmp::backdrop{background:#0007}
+ .mcCmpH{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}.mcCmpH h2{margin:0;font-size:20px;font-weight:600}
+ .mcCmpH button{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--soft);font-weight:500;font-size:15px;cursor:pointer;color:var(--ink)}
+ .mcCmpK,.mcCmpL button{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.65fr) minmax(0,1.2fr) minmax(0,.85fr);gap:8px;align-items:center}
+ .mcCmpK{padding:0 12px 6px;font-size:13px;color:var(--mute)}
+ .mcCmpL{display:flex;flex-direction:column;gap:6px}
+ .mcCmpL button{width:100%;min-height:64px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:transparent;text-align:left;cursor:pointer;color:var(--ink);font-size:15px}
+ .mcCmpL button[aria-pressed=true]{border:1.5px solid var(--acc);background:var(--soft)}
+ .mcCmpL b{display:block;font-weight:600;font-size:17px}.mcCmpL small{font-size:13px;color:var(--mute)}
+ .mcCmpL .n{white-space:nowrap;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}.mcCmpL .sp{font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums}
+ .mcCmp p{margin:10px 4px 0;font-size:13px;line-height:1.4;color:var(--mute)}
  .mc{display:block;flex:none;position:relative;z-index:2;margin-top:-18px;background:var(--panel);border-radius:22px 22px 0 0;padding:16px 18px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--line)}
  .mcMain{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:end}
  .mcY b{display:block;font-size:clamp(78px,25vw,108px);font-weight:300;line-height:.78;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin-left:-.04em}
@@ -82,7 +104,7 @@ const st=document.createElement('style');st.textContent=css;document.head.append
 
 const play=Q('#play'),wrap=Q('.mapwrap'),side=Q('.side');if(!play||!wrap||!side)return;
 const ico={menu:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'};
-wrap.insertAdjacentHTML('beforeend',`<div class="mcBar"><button id="mcMenuBtn" aria-label="Menu" aria-haspopup="dialog">${ico.menu}</button></div>
+wrap.insertAdjacentHTML('beforeend',`<div class="mcAimBar" role="toolbar" aria-label="Aim"><b>Choose your aim</b><button id="mcAimBest">Best aim</button><button class="go" id="mcAimDone">Done</button></div><div class="mcBar"><button id="mcMenuBtn" aria-label="Menu" aria-haspopup="dialog">${ico.menu}</button></div>
 <div class="mcTools"><div class="mcSeg" role="group" aria-label="Tap the map to place"><button data-m="Ball" aria-pressed="true">Ball</button><button data-m="Pin" aria-pressed="false">Pin</button><button data-m="Aim" aria-pressed="false">Aim</button></div>
 <button class="mcTb mcUndo" id="mcUndo" aria-label="Undo the last move" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
 <div class="mcR"><button class="mcTb" id="mcAuto" hidden>Best aim</button><button class="mcTb" id="mcYds">Yards</button><button class="mcTb go" id="mcNextBtn">Next shot</button></div></div>`);
@@ -91,6 +113,7 @@ wrap.insertAdjacentHTML('afterend',`<div class="mc" id="mc" aria-live="polite">
 <div id="mcBody"></div>
 <div class="mcFoot"><button id="mcLog">Log this shot</button><button id="mcMore">Details</button></div></div>`);
 side.insertAdjacentHTML('afterbegin','<div class="mcTop"><b>Shot details</b><button class="btn" id="mcDone">Done</button></div>');
+document.body.insertAdjacentHTML('beforeend',`<dialog class="mcCmp" id="mcCmp" aria-labelledby="mcCmpT"><div class="mcCmpH"><h2 id="mcCmpT">Compare clubs</h2><button id="mcCmpX">Done</button></div><div class="mcCmpK" aria-hidden="true"><span>Club</span><span>Aim</span><span>Spread</span><span>Then</span></div><div class="mcCmpL" id="mcCmpL"></div><p>Strokes are the extra shots you'd expect versus the best club, from your own shot pattern. Spread is where 2 of 3 shots finish. Tap a club to see it on the map.</p></dialog>`);
 document.body.insertAdjacentHTML('beforeend',`<dialog class="mcMenu" id="mcMenu" aria-label="Menu"><ul>
 <li><button data-go="course">Course and tees <span id="mcCourseNm"></span></button></li>
 <li><button data-go="cond">Wind and conditions <span id="mcCondNm"></span></button></li>
@@ -121,7 +144,8 @@ function aimFor0(r,D){if(!r.a)return(r.club.total||0)<D-15?'Aim down the flag li
 let busy=false;
 function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),rec=Q('#rec');if(!body||!rec)return;
   ['Ball','Pin','Aim'].forEach(m=>{const b=Q('.mcSeg [data-m='+m+']'),o=Q('#mode'+m);if(b&&o)b.setAttribute('aria-pressed',o.getAttribute('aria-pressed'))});
-  Q('#mcAuto').hidden=!(s&&s.aimAt);
+  Q('#mcAuto').hidden=true;
+  {const am=Q('#modeAim')?.getAttribute('aria-pressed')==='true';if(document.body.classList.contains('mc-aimmode')!==am){document.body.classList.toggle('mc-aimmode',am);if(s?.lastRes)window.__cc?.drawMap?.(s.lastRes)}}
   const cs=Q('#courseSel'),ts=Q('#teeSel');Q('#mcCourseNm').textContent=[cs?.selectedOptions[0]?.textContent,ts?.value].filter(Boolean).join(', ');
   Q('#mcCondNm').textContent=(Q('#condSum')?.textContent||'').replace(/^Conditions:\s*/,'');
   const R=s&&s.lastRes;
@@ -136,11 +160,26 @@ function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),r
   const note=isTop?(top.manual?(top.e-top.bestE>0.005?`Your own aim costs ${(top.e-top.bestE).toFixed(2)} strokes`:'Your own aim, same as the best'):''):`${esc(top.club.name)} is best by ${(sel.e-top.e).toFixed(2)} strokes`;
   const L=sel.leave;
   const next=L?`<div class="mcNext"><span class="k">Then</span><b>${lv(L.mid)}</b><i>${rng(L)}</i></div>`:'';
-  const alts=R.filter(r=>!r.manual).slice(0,5);
-  const chips=alts.length>1?`<div class="mcAlts" role="group" aria-label="Other clubs"><span class="k">Or hit</span>${alts.map(r=>`<button data-c="${esc(r.club.id)}" aria-pressed="${r.club.id===sel.club.id}">${esc(r.club.name)}<small>${r===alts[0]?'best':'+'+(r.e-alts[0].e).toFixed(2)}</small></button>`).join('')}</div>`:'';
-  body.innerHTML=`<div class="mcMain">${yard}<div><div class="mcClub">${esc(sel.club.name)}</div><div class="mcAim">${esc(aim)}</div>${note?`<div class="mcNote">${note}</div>`:''}</div></div>${next}${chips}`;
-  const on=body.querySelector('.mcAlts [aria-pressed=true]');if(on&&on.offsetLeft>body.clientWidth-80)on.scrollIntoView({inline:'center',block:'nearest'});
+  const pin=`<div class="mcPin">Pin<b>${esc(Q('#dPin').textContent)}</b>${f!=='–'&&b!=='–'?`<span>${esc(f)} to ${esc(b)}</span>`:''}</div>`;
+  const many=R.filter(r=>!r.manual).length>1;
+  body.innerHTML=`<div class="mcHead"><button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button>${pin}</div><div class="mcAim">${esc(aim)}</div>${note?`<div class="mcNote">${note}</div>`:''}${next}`;
+  if(Q('#mcCmp').open)fillCmp();
 }
+/* compare clubs: the alternatives the "Or hit" row used to show, with aim distance, spread and what's left */
+const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const qv=(a,k)=>{const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.max(0,Math.round(k*(b.length-1))))]};
+const sdT=v=>{const r=Math.round(Math.abs(v));return r===0?'0':r+(v<0?' L':' R')};
+function fillCmp(){const s=S(),R=s?.lastRes||[],D=+Q('#dPin').textContent||0,alts=R.filter(r=>!r.manual).slice(0,6);if(!alts.length)return;
+  const best=Math.min(...alts.map(r=>r.e)),cur=(R.find(r=>r.club.id===s.sel)||R[0])?.club.id;
+  Q('#mcCmpL').innerHTML=alts.map(r=>{const c=r.club,sh=(c.partial?c.sample:c.shots)||[],T=sh.map(q=>q.total),X=sh.map(q=>q.tside);
+    const aim=Math.round(c.total>=D-15?D:c.total),sp=T.length?`${Math.round(qv(T,1/6))} to ${Math.round(qv(T,5/6))}<br>${sdT(qv(X,1/6))} to ${sdT(qv(X,5/6))}`:'';
+    const d=r.e-best;return`<button data-c="${esc(c.id)}" aria-pressed="${c.id===cur}"><span><b>${esc(c.name)}</b><small>${d<.005?'best':'+'+d.toFixed(2)+' strokes'}</small></span><span class="n">${aim}</span><span class="sp">${sp}</span><span class="n">${r.leave?lv(r.leave.mid):'–'}</span></button>`}).join('')}
+const cmp=Q('#mcCmp');
+Q('#mcBody').addEventListener('click',e=>{if(e.target.closest('#mcClubB:not([disabled])')){fillCmp();cmp.showModal()}});
+Q('#mcCmpX').onclick=()=>cmp.close();
+cmp.addEventListener('click',e=>{if(e.target===cmp){cmp.close();return}const b=e.target.closest('[data-c]');if(!b)return;const tr=[...document.querySelectorAll('#alts tr[data-c]')].find(t=>t.dataset.c===b.dataset.c);if(tr)tr.click();cmp.close()});
+Q('#mcAimBest').onclick=()=>{click('#autoAimBtn');later()};
+Q('#mcAimDone').onclick=()=>{click('#modeBall');later()};
 const later=()=>{if(!busy){busy=true;requestAnimationFrame(sync)}};
 new MutationObserver(later).observe(Q('#rec'),{childList:true,subtree:true,characterData:true});
 new MutationObserver(later).observe(Q('#dPin'),{childList:true,subtree:true,characterData:true});
