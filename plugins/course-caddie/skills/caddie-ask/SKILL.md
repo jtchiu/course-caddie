@@ -17,6 +17,7 @@ Answers come from the golfer's **own** shots and rounds in their Course Caddie c
    - grass-day carries they logged: `db_list` `data/users/<id>/lists/grass` -> `grass.json` (may be empty; range-ball factor is the app's own setting, pass it as `--range-balls 5` if they told you)
    - 18Birdies rounds: `db_list` `data/users/<id>/lists/rounds18b` -> `rounds.json`
    - green-reading notes: `db_list` `data/users/<id>/lists/greens` (one doc per course+hole: `{course, courseName, hole, reads:[{date, slope btf/ftb/ltr/rtl/flat, speed 1-4, grain tof/tob/tor/tol/none, zone, text}]}`; directions are relative to walking onto the green from the approach)
+   - hole fixes by GPS: `db_list` `data/users/<id>/lists/geofix` (one doc per course id: `{id, course, holes:{n:{tee:{lat, lon, acc, n, ts, date, tee}, green:{...}}}}`; a `{cleared, ts}` entry means put back to the original map). The app moves that hole's tee or green centre to the fix and turns the rest of the hole with it.
    - shots logged on the course (finish, miss tags): `db_list` `data/users/<id>/lists/shots` -> `shots.json`, and putts `db_list` `data/users/<id>/lists/putts` -> `putts.json`; pre-round putting warm-ups: `db_list` `data/users/<id>/lists/puttwarm` (one doc per date)
    - swing notes from videos (`caddie-swing`): `db_list` `data/users/<id>/lists/swing` (`{date, club, view, summary, tm, findings[], fix, drill}`)
    - course holes and yardages: `read_file` `data/courses.json` on the slug, plus their own courses in `db_list` `data/users/<id>/lists/courses`
@@ -26,6 +27,8 @@ Answers come from the golfer's **own** shots and rounds in their Course Caddie c
    - `game --rounds rounds.json [--last 20] [--hcp 15]`: strokes gained per 18 against a handicap benchmark, fairway and green miss directions
    - Every command takes `--recent strong|normal|mild|off` (default `normal`, as in the app): recent shots and rounds count more (half-life 60 days for range shots, 90 days for rounds; a club with few recent shots leans on older ones). Use `off` only when they ask for a plain all-time average, and say which you used.
    - `shots --shots shots.json [--putts putts.json] [--base tour|amateur]`: true strokes gained per logged shot by round (tee, approach, short game, putting), the costliest shots, and miss tags (fat, thin, pull, slice...) by club group
+
+Like the app, `bag` and `club` run the club check first (`scripts/club_check.py`, a port of the app's `js/club-check.js`): a shot whose launch angle, spin per mph and ball speed fit another club far better than its tag is left out, because TrackMan keeps the last club picked. Then the mishit filter runs. `bag` says how many it left out per club; mention it when it is more than a couple.
 
 ## Answering
 

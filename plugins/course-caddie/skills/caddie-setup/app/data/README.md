@@ -46,4 +46,5 @@ One document per course and hole, id `<courseId>_<hole>` (a private map copy use
 ## Coaching notes
 
 - Mat sessions hide fat contact. Treat low point and attack angle with that in mind.
+- The app first drops shots logged under the wrong club (js/club-check.js: launch angle, spin per mph and ball speed fit another club far better than the tagged one; the plugin's `club_check.py` is the same test in Python). The rows stay stored as they are.
 - The app drops mishits per club (carry under 60% of the median, or far outside the carry/side spread) before it builds dispersion.
