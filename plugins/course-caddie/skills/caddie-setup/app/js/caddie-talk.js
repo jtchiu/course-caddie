@@ -243,29 +243,50 @@ function holeCtx(n){const b=brief();if(!b)return{note:'No course on screen.'};co
   return{course:b.course,hole:h,planReady:b.planReady,onScreenNow:screen,bag:b.bag,today:b.today,tipFromLastHole:nextTip(b.course.id,n-1)?.text||null,talkSoFarThisHole:ofHole(b.course.id,n).filter(e=>e.date===today()).map(e=>({said:e.said,reply:e.reply})),units:'yards; side + right, - left'}}
 function roundCtx(){const b=brief();if(!b)return{};const R=ofRound(b.course.id,today());
   return{round:b.round,targetPerHole:b.holes.map(h=>({n:h.n,par:h.par,target:h.target,score:h.score})),talk:R.sort((a,c)=>tms(a)-tms(c)).map(e=>({hole:e.hole,said:e.said,strokes:e.strokes??null}))}}
+/* One call, no page tools: the iPhone app can't run page tools (Dec 11: every ask failed there), and one round is
+   also much faster on the course. The hole and round go in the prompt; Claude replies with JSON: the answer + details. */
+const DETAILS=`{"reply": "what you say to the golfer", "tags": ["shot"|"read"|"score"|"plan"|"lie"|"wind"|"feel"|"putt"|"penalty"|"note"], "club": "club they hit or are about to hit, or null", "result": "what happened in a few words, or null", "strokes": their score on this hole as a number only if they said it else null, "putts": number or null, "fairway": "hit"|"left"|"right"|"short"|"long"|null (tee shot on a par 4/5), "gir": true|false|null, "read": {"slope": "btf"|"ftb"|"ltr"|"rtl"|"flat"|null, "speed": 1-4 or null, "grain": "tof"|"tob"|"tor"|"tol"|"none"|null} or null (relative to walking onto the green from the approach)}`;
+function slim(o){return JSON.stringify(o,(k,v)=>v===null||(Array.isArray(v)&&!v.length)?undefined:v)}
+function prompt(w,H){const h=holeCtx(w.hole),r=roundCtx(),b=brief();
+  const hole=h.hole||{},bag=(h.bag||[]).map(c=>`${c.club} ${c.onCourseCarry??c.carry} carry/${c.total} total, spread ${c.carrySpread}, side ${c.sideBias>0?'+':''}${c.sideBias}±${c.sideSpread}`).join('; ');
+  const ctx=[`Course: ${w.name}, ${w.tee} tees. Hole ${w.hole}: par ${hole.par}, ${hole.yds} yds${hole.hcp?`, stroke index ${hole.hcp}`:''}.`,
+    hole.plan?`Game plan for this hole (from their own shots): ${hole.plan.map(x=>`${x.club} from ${x.from}: ${x.aim}${x.leaves!=null?`, leaves ${x.leaves}`:''}`).join(' | ')}. Expected ${hole.expected}.`:'No per-hole game plan worked out yet: use the bag.',
+    hole.target!=null?`Target for this hole today: ${Math.round(hole.target*10)/10}.`:'',
+    hole.note?`Their course notes: ${hole.note}`:'',hole.green?`Their green read here: ${hole.green}`:'',
+    hole.lastTime?.length?`What they said here on earlier rounds: ${hole.lastTime.join(' / ')}`:'',
+    h.tipFromLastHole?`Tip from how the last hole went: ${h.tipFromLastHole}`:'',
+    h.onScreenNow?`On screen now: ${slim(h.onScreenNow)}`:'',
+    `Bag (yards; side + = right, one standard deviation): ${bag||'no shots loaded'}.`,
+    b?.today?`Today: ${b.today}.`:'',
+    r.round?`Round so far: ${slim((r.targetPerHole||[]).filter(x=>x.score!=null).map(x=>({hole:x.n,par:x.par,score:x.score})))}; target ${r.round.target??'none'}.`:''].filter(Boolean).join('\n');
+  const talk=H.map(m=>(m.role==='user'?'Golfer: ':'Caddie: ')+m.content).join('\n');
+  return`You are the golfer's caddie, walking hole ${w.hole} with them. Answer like a good caddie: short (under 50 words, it may be read aloud), calm and concrete: a club, a target, a number, one reason from their own numbers below. If they report something (a result, a feeling, a score), acknowledge it in a few words and add one useful thought for the next shot. If they give their score for the hole, end with one sentence for hole ${w.hole+1}: after a double or worse, don't chase, play the plan; after a tee miss, aim away from that miss; after 3 putts, lag. Plays-like yardage: into wind +1% per mph, helping -0.5% per mph, +1 yd per 3 ft uphill. Aim against their side bias. Never invent numbers. Plain words, no markdown.
+
+${ctx}
+
+Conversation on this hole:
+${talk}
+
+Reply with only this JSON (null where something wasn't said):
+${DETAILS}`}
 async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)return;const w=dlgHere();if(!w)return;
   $('#tkIn').value='';$('#tkIn').style.height='';stopMic();
   const e=newEntry(w,v,'app');await put(e);if(!ask||!T.sample)return;
-  T.busy=true;$('#tkSend').disabled=true;const log=$('#tkLog'),a=document.createElement('div');a.className='tkM a wait';a.textContent='…';log.appendChild(a);log.scrollTop=log.scrollHeight;
-  const key=w.cid+'_'+w.hole,H=(T.hist[key]=T.hist[key]||[]);H.push({role:'user',content:v});
-  const msgs=H.map((m,i)=>i===0?{role:'user',content:SYS(w.hole)+'\n\nGolfer: '+m.content}:m);
-  const tools=[
-    {name:'get_hole',description:`Hole ${w.hole} at ${w.name}: par, yards, the game plan's clubs and aims, notes, green read, what they said here before, their bag (carry, total, spread, bias), and the shot on screen now.`,execute:async()=>holeCtx(w.hole)},
-    {name:'get_round',description:'Today\'s round so far: target and score per hole, and what they said on each hole.',execute:async()=>roundCtx()},
-    {name:'get_hole_outcome',description:`How hole ${w.hole} went so far (score, putts, misses) and the tip for the next hole based on it. Call after save_details.`,execute:async()=>{const l=ofHole(w.cid,w.hole).filter(x=>x.date===today());const tmp=l.some(x=>x.id===e.id)?l:l.concat([e]);T.list=T.list.filter(x=>x.id!==e.id).concat([e]);const t=nextTip(w.cid,w.hole);return{notes:tmp.length,strokes:e.strokes??null,putts:e.putts??null,nextHoleTip:t?.text||null}}},
-    {name:'save_details',description:'Save structured details of what the golfer just said, for the round log.',input_schema:{type:'object',properties:{
-      tags:{type:'array',items:{type:'string',enum:Object.keys(TAGS)}},club:{type:'string',description:'club they hit or are about to hit'},result:{type:'string',description:'what happened, a few words (e.g. pushed right into the trees)'},
-      strokes:{type:'integer',description:'their score on this hole, only if they said it'},putts:{type:'integer'},fairway:{type:'string',enum:['hit','left','right','short','long'],description:'tee shot on a par 4/5'},gir:{type:'boolean',description:'green in regulation, if clear'},
-      read:{type:'object',properties:{slope:{type:'string',enum:['btf','ftb','ltr','rtl','flat']},speed:{type:'integer',minimum:1,maximum:4},grain:{type:'string',enum:['tof','tob','tor','tol','none']}},description:'green read relative to walking onto the green from the approach'}}},
-      execute:async x=>{if(x&&typeof x==='object'){if(Array.isArray(x.tags))e.tags=x.tags.filter(t=>TAGS[t]);for(const k of['club','result'])if(x[k])e[k]=String(x[k]).slice(0,80);
-        for(const k of['strokes','putts'])if(Number.isInteger(x[k]))e[k]=x[k];if(FW[x.fairway])e.fairway=x.fairway;if(typeof x.gir==='boolean')e.gir=x.gir;if(x.read&&typeof x.read==='object')e.read={slope:x.read.slope||null,speed:x.read.speed||null,grain:x.read.grain||null}}
-        return{saved:true}}}];
-  try{const r=await T.sample(msgs,{tools,cache:false,onText:({text:t})=>{if(t){a.classList.remove('wait');a.textContent=t;log.scrollTop=log.scrollHeight}}});
-    const out=(r&&r.text||'').trim();H.push({role:'assistant',content:out||'(no answer)'});if(H.length>16)H.splice(0,H.length-16);
+  T.busy=true;$('#tkSend').disabled=true;const log=$('#tkLog'),a=document.createElement('div');a.className='tkM a wait';a.textContent='Thinking…';log.appendChild(a);log.scrollTop=log.scrollHeight;
+  const key=w.cid+'_'+w.hole,H=(T.hist[key]=T.hist[key]||ofHole(w.cid,w.hole).filter(x=>x.date===today()&&x.id!==e.id).sort((p,q)=>tms(p)-tms(q)).flatMap(x=>[{role:'user',content:x.said},...(x.reply?[{role:'assistant',content:x.reply}]:[])]));
+  H.push({role:'user',content:v});if(H.length>16)H.splice(0,H.length-16);
+  try{const x=await T.sample.json(prompt(w,H),{cache:false,modelTier:'quick',onText:({text:t})=>{const m=/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(t);if(m&&m[1]){a.classList.remove('wait');try{a.textContent=JSON.parse('"'+m[1].replace(/\\$/,'')+'"')}catch(_){a.textContent=m[1]}log.scrollTop=log.scrollHeight}}});
+    const out=String(x&&typeof x==='object'?x.reply||'':typeof x==='string'?x:'').trim();
+    if(x&&typeof x==='object'){if(Array.isArray(x.tags))e.tags=x.tags.filter(t=>TAGS[t]);for(const k of['club','result'])if(x[k])e[k]=String(x[k]).slice(0,80);
+      for(const k of['strokes','putts'])if(Number.isInteger(+x[k])&&x[k]!==null&&x[k]!=='')e[k]=+x[k];if(FW[x.fairway])e.fairway=x.fairway;if(typeof x.gir==='boolean')e.gir=x.gir;
+      if(x.read&&typeof x.read==='object'&&(x.read.slope||x.read.speed||x.read.grain))e.read={slope:x.read.slope||null,speed:+x.read.speed||null,grain:x.read.grain||null}}
+    H.push({role:'assistant',content:out||'(no answer)'});
     e.reply=out;a.remove();await put(e);
     if(out&&T.tts&&$('#tkSpeak').checked)T.tts.speak(out.slice(0,1900)).catch(()=>{})}
-  catch(err){H.pop();a.className='tkM err';const c=err&&err.code;a.textContent=c==='not_granted'?'The caddie needs your OK to use Claude. Your note is saved.':c==='rate_limited'?'Claude is busy. Your note is saved; ask again in a minute.':'No answer (weak signal?). Your note is saved.';
-    if(c==='not_granted'){T.sample=null;dlgRender()}}
+  catch(err){H.pop();const c=err&&err.code;
+    if(c==='invalid_json'&&err.text&&!/^\s*[{[]/.test(err.text)){e.reply=err.text.trim().slice(0,600);a.remove();await put(e)}/* it answered in plain words: keep that */
+    else{a.className='tkM err';a.textContent=c==='not_granted'?'The caddie needs your OK to use Claude. Your note is saved.':c==='rate_limited'?'Claude is busy. Your note is saved; ask again in a minute.':c==='session_expired'?'Sign in to Claude again to get answers. Your note is saved.':c==='sampling_disabled'||c==='capability_disabled'?'Claude answers aren\'t available in this view. Your note is saved.':`No answer this time${c?` (${c})`:''}. Your note is saved; tap Ask to try again.`;
+      console.warn('caddie ask',err);if(['not_granted','sampling_disabled','capability_disabled','not_declared'].includes(c)){T.sample=null;dlgRender()}}}
   finally{T.busy=false;$('#tkSend').disabled=false}}
 
 /* dictation (desktop app / Chromium only; on a phone use the keyboard's mic) */
