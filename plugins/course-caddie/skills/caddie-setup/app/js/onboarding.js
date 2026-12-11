@@ -159,7 +159,7 @@ const TOOLS=[
   {name:'get_game',description:"The golfer's round history: scoring, fairways, greens, putts, strokes gained by area and practice priorities.",execute:async()=>game()},
   {name:'get_hole',description:'The hole on screen in the Play tab: course, tee, hole, par, yards to the pin and the caddie\'s top club options.',execute:async()=>hole()},
 ];
-const SYS=`You are Course Caddie, a golf caddie and coach inside a golf app. Answer the golfer briefly and concretely, like a good caddie: a club, a target, a number. Use the tools to read their real data before giving advice about their clubs, game or the current hole; never invent numbers. If data is missing, say what to import (Data tab). Plain text only, no markdown headings or tables, at most about 150 words unless asked for more.`;
+const SYS=`You are Course Caddie, a golf caddie and coach inside a golf app. Answer the golfer briefly and concretely, like a good caddie: a club, a target, a number. Use their real data (given below) for advice about their clubs, game or the current hole; never invent numbers. If data is missing, say what to import (Data tab). Plain text only, no markdown headings or tables, at most about 150 words unless asked for more.`;
 function summaryText(){return`Here is my golf data from Course Caddie.\n\nMy bag: ${JSON.stringify(bag())}\n\nMy game: ${JSON.stringify(game())}\n\nBe my caddie and coach. Start by telling me the two things that would save me the most strokes.`.slice(0,6000)}
 let sample=null,hist=[],busy=false,ctl=null;
 function mountAsk(){
@@ -199,13 +199,15 @@ async function ask(text){
   busy=true;Q('#akSend').disabled=true;Q('#akChips')?.remove();
   bubble('u',text);const a=bubble('a wait','Thinking…');
   hist.push({role:'user',content:text});
-  const msgs=hist.map((m,i)=>i===0&&m.role==='user'?{role:'user',content:SYS+'\n\nGolfer: '+m.content}:m);
+  /* no page tools: the iPhone app can't run them (Dec 11), so the data goes in the first turn, fresh on every call */
+  const data=()=>{const j=x=>JSON.stringify(x,(k,v)=>v===null?undefined:v);return`\n\nTheir bag: ${j(bag())}\nTheir game: ${j(game())}\nThe hole on the Play screen: ${j(hole())}`.slice(0,24000)};
+  const msgs=hist.map((m,i)=>i===0&&m.role==='user'?{role:'user',content:SYS+data()+'\n\nGolfer: '+m.content}:m);
   ctl=new AbortController();
-  try{const r=await sample(msgs,{tools:TOOLS,signal:ctl.signal,cache:false,onText:({text:t})=>{if(t){a.classList.remove('wait');a.textContent=t}}});
+  try{const r=await sample(msgs,{signal:ctl.signal,cache:false,onText:({text:t})=>{if(t){a.classList.remove('wait');a.textContent=t}}});
     const out=(r&&r.text||'').trim()||'(no answer)';a.classList.remove('wait');a.textContent=out;hist.push({role:'assistant',content:out});if(hist.length>20)hist=hist.slice(-20)}
   catch(e){hist.pop();a.remove();const code=e&&e.code;
     if(code==='not_granted'){noChat('Chat needs your OK to use Claude. Open Claude instead, or reload and allow it.');}
-    else bubble('err',code==='rate_limited'?'Claude is busy right now. Try again in a minute.':'That didn\'t go through. Try again.')}
+    else bubble('err',code==='rate_limited'?'Claude is busy right now. Try again in a minute.':'That didn\'t go through'+(code?' ('+code+')':'')+'. Try again.');console.warn('ask',e)}
   finally{busy=false;const s=Q('#akSend');if(s)s.disabled=false}}
 
 /* ---------- start ---------- */
