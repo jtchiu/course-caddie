@@ -103,8 +103,8 @@ const SRC=[
     <p style="margin:6px 0 0">Just one session? Export it as CSV from TrackMan and drop it here.</p>`},
   {k:'courserounds',t:'TrackMan course rounds',u:['round','rounds'],how:`<p style="margin:4px 0 0">The same bookmark brings these in with your range sessions. Run it again after new rounds: rounds you already have are matched, not doubled.</p>`},
   {k:'rounds18b',t:'18Birdies round history',u:['round','rounds'],how:`<ol>
-    <li>Ask 18Birdies for a copy of your data, from the privacy options in the app's settings or through their support.</li>
-    <li>They send a link to an archive. Download it, then drop the <i>.json</i> file (or the whole .zip) on this page.</li></ol>
+    <li>Go to <a href="https://18birdies.com/download-account-data/" target="_blank" rel="noopener">18birdies.com/download-account-data</a> and sign in with your 18Birdies account.</li>
+    <li>Download your account data, then drop the <i>.json</i> file (or the whole .zip) on this page.</li></ol>
     <p style="margin:6px 0 0">Get a newer archive any time: only new rounds are added.</p>`},
 ];
 let uid=null,db=null;

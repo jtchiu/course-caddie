@@ -23,7 +23,7 @@ The **Claude Artifacts** connector (tools such as `list_artifacts`, `publish_fil
 5. **Profile.** Ask for the name they want shown (optional). Read `data/users/<id>/prefs` with `db_get`; write it back with `db_write` `merge` `{ "name": "<name>" }` (pass `ifVersion` if it exists).
 6. **Hand over.** Give the app's URL. Tell them:
    - Open it on their phone at the course; it is private to them unless they share it.
-   - Load their data from the app's Data tab: *Load your data* lists TrackMan range sessions, TrackMan rounds and 18Birdies with a count for each. *Get all your TrackMan data* is a bookmark they run once on portal.trackmangolf.com (signed in) that saves every range session and round in one zip; they drop it on the page. 18Birdies: they ask 18Birdies for a copy of their data and drop the .json. Or they can send files here: use the `caddie-import` skill.
+   - Load their data from the app's Data tab: *Load your data* lists TrackMan range sessions, TrackMan rounds and 18Birdies with a count for each. *Get all your TrackMan data* is a bookmark they run once on portal.trackmangolf.com (signed in) that saves every range session and round in one zip; they drop it on the page. 18Birdies: they download their account data at https://18birdies.com/download-account-data/ and drop the .json. Or they can send files here: use the `caddie-import` skill.
    - The app's Ask tab is a chat with Claude that reads their bag, rounds and the hole on screen.
    - Ask questions any time ("what club from 155 into the wind?", "where am I losing strokes?"): the `caddie-ask` skill.
 
