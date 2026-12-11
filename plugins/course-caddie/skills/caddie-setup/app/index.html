@@ -17,7 +17,7 @@
 --bg:light-dark(#F3F0E8,#121815);--panel:light-dark(#FBFAF6,#1A231E);--ink:light-dark(#1E1D1A,#ECE8DE);--mute:light-dark(#6B675E,#9AA59C);--line:light-dark(#DDD7CA,#2A352F);
 --acc:light-dark(#24412F,#F4B393);--accInk:light-dark(#F3F0E8,#121815);--soft:light-dark(#EAEEE0,#F4B3931A);--over:light-dark(#FBFAF6EB,#121815E6);
 --rough:light-dark(#A9B98F,#1E2E25);--fw:light-dark(#C4D2A2,#2B4133);--gr:light-dark(#D8E6B4,#3A5A43);--sand:light-dark(#F0E6CC,#5E594A);--water:light-dark(#9CBCC8,#1C3542);--trees:light-dark(#7F9772,#16231C);--tee:light-dark(#BBCA97,#283D30);
---shot:light-dark(#1E1D1A,#F4B393);--shotFill:light-dark(rgba(30,29,26,.09),rgba(244,179,147,.15));--dot:light-dark(#FFFFFF,#ECE8DE);--dotS:light-dark(#1E1D1A,#121815);--pole:light-dark(#1E1D1A,#ECE8DE);--flag:light-dark(#D9553B,#F4B393);--bad:light-dark(#9E3B2E,#F08C7A);--arc:light-dark(rgba(30,29,26,.35),rgba(236,232,222,.35))}
+--shot:light-dark(#1E1D1A,#F4B393);--shotFill:light-dark(rgba(30,29,26,.09),rgba(244,179,147,.15));--dot:light-dark(#FFFFFF,#ECE8DE);--dotS:light-dark(#1E1D1A,#121815);--pole:light-dark(#1E1D1A,#ECE8DE);--flag:light-dark(#D9553B,#F4B393);--bad:light-dark(#9E3B2E,#F08C7A);--plate:light-dark(#1E1D1A,#F4B393);--plateInk:light-dark(#FBFAF6,#121815);--arc:light-dark(rgba(30,29,26,.35),rgba(236,232,222,.35))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -43,7 +43,7 @@ main>section{display:none}main>section.on{display:block}
 #map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .holebar{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:2px;background:var(--over);border-radius:99px;padding:4px}
 .viewReset{position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:99px;background:var(--over);color:var(--ink);font:inherit;font-weight:500;font-size:15px;cursor:pointer}.viewReset[hidden]{display:none}
-@media(max-width:900px){body.mc-play .viewReset{right:10px;top:auto;bottom:86px}}
+@media(max-width:900px){body.mc-play .viewReset{right:10px;top:auto;bottom:86px;width:44px;padding:0;justify-content:center}body.mc-play .viewReset span{display:none}}
 .holebar button{width:44px;height:44px;border:0;border-radius:99px;background:transparent;display:grid;place-items:center;cursor:pointer}
 .holebar button:hover{background:var(--soft)}
 .hole{padding:0 8px;font-size:15px;white-space:nowrap}
@@ -209,7 +209,7 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
       <span class="hole"><b>Hole <span id="hNum">1</span></b> <span id="hPar">Par 4</span>, <span id="hYds">0 yds</span> <small id="hHcp"></small></span>
       <button id="nextH" aria-label="Next hole"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
-    <button class="viewReset" id="viewReset" hidden aria-label="Reset the map view to this shot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>Reset view</button>
+    <button class="viewReset" id="viewReset" hidden aria-label="Reset the map view to this shot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg><span>Reset view</span></button>
     <div class="mapfoot">
       <div class="tools">
         <button class="btn" id="modeBall" aria-pressed="true">Ball</button>
@@ -654,16 +654,18 @@ window.__ccMV=MV;
 function isPhoneMap(){return document.body.classList.contains('mc-play')&&matchMedia('(max-width:900px)').matches}
 function shotFrame(results,H){
   if(!isPhoneMap()||S.mode==='pin'||!VIEW)return null;
-  const B=S.ball,P=S.pin,D=dist(B,P),sel=results&&(results.find(r=>r.club.id===S.sel)||results[0]),pts=[toV(B)];let min=36;
+  const B=S.ball,P=S.pin,D=dist(B,P),sel=results&&(results.find(r=>r.club.id===S.sel)||results[0]),pts=[];let min=36,wide=0,always=true;
   const addGreen=()=>{pts.push(toV(P));for(const F of H.f.green)if(F.p.some(p=>dist(p,P)<45))for(const p of F.p)pts.push(toV(p))};
   if(!sel||sel.putt||!sel.club?.ell){addGreen();min=D<12?26:36}
   else{const f=sel.f,r=[f[1],-f[0]],c=sel.club,map=(sd,dd)=>toV([B[0]+f[0]*dd+r[0]*sd,B[1]+f[1]*dd+r[1]*sd]);
     for(const q of ellPts(c.ell,2.448))pts.push(map(q[0],q[1]));pts.push(map(0,c.total>=D-15?D:c.total));
-    if(c.total>=D-40||S.mode==='aim')addGreen();min=Math.max(40,Math.min(70,c.total*.3))}
+    if(c.total>=D-40)addGreen();min=Math.max(40,Math.min(70,c.total*.3));
+    /* full shots: the landing area fills the screen (about 100 yds across); the ball joins only when that costs little zoom */
+    if(c.total>=110){wide=100;always=false}}
   let[x0,y0,x1,y1]=bbox(pts);
-  if(x1-x0<min){const m=(x0+x1)/2;x0=m-min/2;x1=m+min/2}
+  if(x1-x0<Math.max(min,wide)){const m=(x0+x1)/2,w=Math.max(min,wide);x0=m-w/2;x1=m+w/2}
   if(y1-y0<min){const m=(y0+y1)/2;y0=m-min/2;y1=m+min/2}
-  return[x0,y0,x1,y1]}
+  return{box:[x0,y0,x1,y1],ball:toV(B),always}}
 function viewBtn(){const b=$('#viewReset');if(b)b.hidden=MV.k===1&&!MV.dx&&!MV.dy}
 function drawMap(results){
   const svg=$('#map'),H=holeData(),h=H.h,tee=h.tees[S.tee]||Object.values(h.tees)[0];
@@ -671,7 +673,10 @@ function drawMap(results){
   VIEW={B0:tee,u,r:[u[1],-u[0]]};
   const W=svg.clientWidth||400,Hh=svg.clientHeight||600,[tp,bp]=mapPad(svg),fr=shotFrame(results,H);let s,cx,cy;
   if(fr){/* phone: the current shot fills the view (start point + landing pattern), with room for the labels and the flag */
-    const[x0,y0,x1,y1]=fr,pl=Math.min(64,W*.16),pt=40,pb=22;s=Math.max((x1-x0)/Math.max(W-2*pl,120),(y1-y0)/Math.max(Hh-tp-bp-pt-pb,140));cx=(x0+x1)/2;cy=(y0+y1)/2+(Hh/2-(tp+pt+Hh-bp-pb)/2)*s}
+    const pl=Math.min(74,W*.19),pt=36,pb=22,aw=Math.max(W-2*pl,120),ah=Math.max(Hh-tp-bp-pt-pb,140),sc=b=>Math.max((b[2]-b[0])/aw,(b[3]-b[1])/ah);
+    let b=fr.box;const wb=bbox([[b[0],b[1]],[b[2],b[3]],fr.ball,[fr.ball[0],fr.ball[1]+12]]);
+if(fr.always||sc(wb)<=sc(b)*1.25)b=wb;else b=[b[0],b[1],b[2],b[3]+28];/* room short of the pattern, and for the ball chip */
+    const[x0,y0,x1,y1]=b;s=sc(b);cx=(x0+x1)/2;cy=(y0+y1)/2+(Hh/2-(tp+pt+Hh-bp-pb)/2)*s}
   else{const pts=[...Object.values(h.tees),...h.line,S.ball,S.pin].map(toV);
     for(const k of['green','fairway'])for(const F of H.f[k])for(const p of F.p)pts.push(toV(p));
     let[x0,y0,x1,y1]=bbox(pts);x0-=20;x1+=20;y0-=25;y1+=15;
@@ -703,15 +708,28 @@ function drawMap(results){
       o+=seg(map(xl,mid),map(xr,mid),lw*1.1)+seg(map(xl,mid-cap),map(xl,mid+cap),lw*1.3)+seg(map(xr,mid-cap),map(xr,mid+cap),lw*1.3);
       /* label column just past the right-hand edge of the pattern, read top to bottom like the card */
       const ex=Math.max(...E.map(q=>q[0]),xr)+s*10,en=Math.min(...E.map(q=>q[0]),xl)-s*10,R=map(ex,mid),Lf=map(en,mid),tw=fs*5.6,fitR=v=>v[0]+tw<vb[0]+vb[2]-s*6,fitL=v=>v[0]-tw>vb[0]+s*6;let right=R[0]>=Lf[0];if(right&&!fitR(R)&&fitL(Lf))right=false;else if(!right&&!fitL(Lf)&&fitR(R))right=true;const col=right?R:Lf,anc=right?'start':'end';
-      dlab+=lab(col,'Long '+Math.round(hi),'dm',anc,-fs*1.35)+lab(col,Math.round(mid)+' yds','dt',anc)+lab(col,'Short '+Math.round(lo),'dm',anc,fs*1.35);
+      if(fr){/* phone: dark number plates around the pattern (long, short, left, right) and the aim distance under it */
+        const ys=E.map(q=>q[1]),xs=E.map(q=>q[0]),top=Math.max(...ys),bot=Math.min(...ys),lft=Math.min(...xs,xl),rgt=Math.max(...xs,xr),ph=s*28,f1=s*18;
+        const tw=(t,f)=>t.length*f*.58+s*18;
+        const sxP=v=>{const r=Math.round(Math.abs(v));return r===0?'0':r+(v<0?' L':' R')};
+        const plate=(c,t,big)=>{const f=big?s*30:f1,w=tw(t,f)+(big?s*8:0),h=big?s*44:ph;const x=c[0]-w/2,y=c[1]-h/2;
+          return`<g class="plate"><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${(s*10).toFixed(1)}" fill="var(--plate)"/><text x="${c[0].toFixed(1)}" y="${(c[1]+f*.36).toFixed(1)}" text-anchor="middle" fill="var(--plateInk)" style="font-size:${f.toFixed(1)}px;font-weight:600;font-variant-numeric:tabular-nums">${t}</text></g>`};
+        const pv2=toV(P),off=(c,w)=>Math.abs(c[0]-pv2[0])<w/2+s*10&&c[1]>pv2[1]-s*34&&c[1]<pv2[1]+s*12;/* plate over the flag */
+        let Lp=map(0,top+s*20);if(off(Lp,tw('271',f1)))Lp=map(lft-s*30,top+s*8);
+        dlab+=plate(Lp,String(Math.round(hi)))+plate(map(0,bot-s*20),String(Math.round(lo)))+plate(map(lft-(tw(sxP(xl),f1)/2+s*8),mid),sxP(xl))+plate(map(rgt+(tw(sxP(xr),f1)/2+s*8),mid),sxP(xr))}
+      else dlab+=lab(col,'Long '+Math.round(hi),'dm',anc,-fs*1.35)+lab(col,Math.round(mid)+' yds','dt',anc)+lab(col,'Short '+Math.round(lo),'dm',anc,fs*1.35);
       const sx=v=>{const r=Math.round(Math.abs(v));return r===0?'0':r+(v<0?' L':' R')},pl=map(xl,mid),pr=map(xr,mid),lLeft=pl[0]<=pr[0];
-      dlab+=lab(lLeft?pl:pr,sx(lLeft?xl:xr),'dm','end',fs*1.6)+lab(lLeft?pr:pl,sx(lLeft?xr:xl),'dm','start',fs*1.6)}}
+      if(!fr)dlab+=lab(lLeft?pl:pr,sx(lLeft?xl:xr),'dm','end',fs*1.6)+lab(lLeft?pr:pl,sx(lLeft?xr:xl),'dm','start',fs*1.6)}}
     for(const ep of sel.ends){const v=toV(ep);o+=`<circle cx="${v[0].toFixed(1)}" cy="${v[1].toFixed(1)}" r="${s*2.6}" fill="var(--dot)" fill-opacity=".9" stroke="var(--dotS)" stroke-width="${s*0.6}"/>`}
     o+=dlab;o+=`<circle cx="${aimP[0]}" cy="${aimP[1]}" r="${s*7}" fill="none" stroke="var(--shot)" stroke-width="${lw*1.6}"/><circle cx="${aimP[0]}" cy="${aimP[1]}" r="${s*2}" fill="var(--shot)"/></g>`;
   }
   /* pin + ball */
   o+=`<line x1="${pv[0]}" y1="${pv[1]}" x2="${pv[0]}" y2="${pv[1]-s*26}" stroke="var(--pole)" stroke-width="${lw*1.3}"/><path d="M${pv[0]} ${pv[1]-s*26}l${s*14} ${s*5}l${-s*14} ${s*5}z" fill="var(--flag)"/><circle cx="${pv[0]}" cy="${pv[1]}" r="${s*2.5}" fill="#111"/>`;
   o+=`<circle cx="${bv[0]}" cy="${bv[1]}" r="${s*7}" fill="#fff" stroke="var(--dotS)" stroke-width="${lw*1.5}"/>`;
+  if(fr){/* ball below the framed area: a chip at the bottom edge says how far back it is */
+    const yb=vb[1]+vb[3]-(bp+30)*s;if(bv[1]>yb+s*8||bv[0]<vb[0]||bv[0]>vb[0]+vb[2]){
+      const t=`Your ball, ${Math.round(sel&&!sel.putt?Math.min(sel.club.total,D):D)} yds back`,fz=s*15,w=t.length*fz*.55+s*44,cx2=Math.min(Math.max(bv[0],vb[0]+w/2+s*10),vb[0]+vb[2]-w/2-s*10),x=cx2-w/2;
+      o+=`<g class="ballChip"><rect x="${x.toFixed(1)}" y="${(yb-s*17).toFixed(1)}" width="${w.toFixed(1)}" height="${(s*34).toFixed(1)}" rx="${(s*17).toFixed(1)}" fill="var(--panel)" stroke="var(--line)" stroke-width="${s}"/><circle cx="${(x+s*18).toFixed(1)}" cy="${yb.toFixed(1)}" r="${s*7}" fill="#fff" stroke="var(--dotS)" stroke-width="${lw*1.5}"/><text x="${(x+s*32).toFixed(1)}" y="${(yb+fz*.36).toFixed(1)}" fill="var(--ink)" style="font-size:${fz.toFixed(1)}px;font-weight:500">${t}</text></g>`}}
   svg.innerHTML=o;
 }
 
@@ -945,7 +963,7 @@ $('#ncSave').onclick=async()=>{const T=JSON.parse($('#ncGrid').dataset.tees),nam
   const c={id:'u-'+Date.now().toString(36),name,user:true,teeSets:T.map(t=>({name:t})),holes};
   S.userCourses.push(c);await saveDoc('courses',c.id,c);LS.set('courses',S.userCourses);mergeCourses();setCourse(c.id);setHole(1);$('#ncSave').hidden=true;$('#ncGrid').innerHTML='<div class="msg">Saved. It is selected on the Play tab.</div>'};
 function mergeCourses(){S.courses=[...S.base,...S.userCourses];renderCourses()}
-window.__cc=Object.assign(window.__cc||{},{S,LS,saveDoc,mergeCourses,setCourse,setHole,synth});/* for js/course-editor.js (merged with round-review's) */
+window.__cc=Object.assign(window.__cc||{},{S,LS,saveDoc,mergeCourses,setCourse,setHole,synth,drawMap});/* for js/course-editor.js (merged with round-review's) */
 /* links from My game back to a hole in Play: course by id, or by name (18Birdies and TrackMan names differ from ours) */
 const STOPW=new Set(['golf','club','course','the','gc','cc','country','links','state','park','at','of','and','g','c','farms','resort']);
 const toks=x=>String(x||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!STOPW.has(w));
