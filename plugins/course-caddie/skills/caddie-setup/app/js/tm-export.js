@@ -41,7 +41,7 @@ function tmExport(opts){return (async()=>{
     if(Me)addC('me',Qy.f.me.name,Me);
     if(Qy)for(const k of Object.keys(Qy.f)){const x=Qy.f[k];if(/^(my)?activit/i.test(k)&&['OBJECT','INTERFACE','UNION'].includes(x.kind))cands.push({root:'',owner:'Query',k,x})}
     /* Me fields with a skip/take segment count too: keep only candidates that turn out to be lists or segments */
-    if(!cands.length)throw new Error('no activity list on this account');
+    if(!cands.length){const e=new Error('no activity list on this account');e.diag=diag.join('\n');throw e}
     const MF=[['clubSpeed','Club Speed (mph)','v'],['ballSpeed','Ball Speed (mph)','v'],['smashFactor','Smash Factor',''],['attackAngle','Attack Angle (°)',''],['clubPath','Club Path (°)',''],['faceAngle','Face Angle (°)',''],['faceToPath','Face To Path (°)',''],['dynamicLoft','Dynamic Loft (°)',''],['launchAngle','Launch Angle (°)',''],['launchDirection','Launch Direction (°)',''],['spinRate','Spin Rate (rpm)',''],['spinAxis','Spin Axis',''],['spinLoft','Spin Loft',''],['carry','Carry (yds)','d'],['total','Total (yds)','d'],['carrySide','Carry Side (yds)','d'],['totalSide','Total Side (yds)','d'],['curve','Curve (yds)','d'],['maxHeight','Max Height (yds)','d'],['landingAngle','Landing Angle (°)',''],['hangTime','Hang Time (s)','']];
     const measOf=async S=>{if(S.f.carry)return{mk:null,M:S};
       for(const k of ['measurement','measurements','ballData','normalizedMeasurement',...Object.keys(S.f)]){const x=S.f[k];if(!x||x.kind!=='OBJECT'||x.list)continue;const M=await ty(x.name);if(M&&M.f.carry)return{mk:k,M}}
@@ -250,7 +250,9 @@ function tmExport(opts){return (async()=>{
   let csv=null,name=null;
   if(rows.length){csv=[cols,...rows].map(r=>r.map(q).join(',')).join('\n')+'\n';name=`TrackMan_course_rounds_${stamp}.csv`;files.push({name,text:csv})}
   files.push(...range.files);
-  const out=files.length===1?{name:files[0].name,blob:new Blob([files[0].text],{type:'text/csv'})}:{name:`TrackMan_all_${stamp}.zip`,blob:zipStore(files)};
+  /* no practice sessions: ship a names-only details file in the zip, so the import card can show why */
+  if(!range.files.length)files.push({name:'TrackMan_export_details.txt',text:'TrackMan export details (names only, no shot data)\nversion: all-2\nresult: '+(range.err?range.err.message:'no practice sessions had ball data')+'\n'+(opts.diag||'')+'\n'});
+  const out={name:`TrackMan_all_${stamp}.zip`,blob:zipStore(files)};
   if(doc&&!opts.noDownload){const a=doc.createElement('a');a.href=URL.createObjectURL(out.blob);a.download=out.name;doc.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
   const parts=[];if(rows.length)parts.push(`${nRounds} round${nRounds>1?'s':''} (${rows.length} shots)`);else if(roundsErr)parts.push('no rounds ('+roundsErr.message+')');
   if(range.files.length)parts.push(`${range.files.length} practice session${range.files.length>1?'s':''} (${range.shots} shots)`);else parts.push('no practice sessions ('+(range.err?range.err.message:'none had ball data')+')');
@@ -279,9 +281,9 @@ function mount(){
   (out||card.lastElementChild).insertAdjacentHTML(out?'afterend':'beforebegin',`<details id="tmxBox"><summary><b>Get all your TrackMan data</b> <span class="muted">(range sessions and rounds, one tap)</span></summary>
     <p class="muted" style="margin:6px 0 0">A one-time bookmark pulls every range session and every finished course round from your TrackMan account into one file. Run it again any time; sessions and rounds you already imported are matched, not doubled.</p>
     <ol>
-      <li><b>Computer:</b> drag <a id="tmxLink" href="#" title="Drag me to your bookmarks bar">TrackMan → Caddie</a> to your bookmarks bar. <b>iPhone:</b> bookmark any page in Safari, then edit that bookmark and paste the link from <i>Copy bookmark</i> as its address.</li>
+      <li><b>Computer:</b> drag <a id="tmxLink" href="#" title="Drag me to your bookmarks bar">All TrackMan → Caddie</a> to your bookmarks bar. <b>iPhone:</b> bookmark any page in Safari, then edit that bookmark and paste the link from <i>Copy bookmark</i> as its address.</li>
       <li>Open <b>portal.trackmangolf.com</b> and sign in (the same account as the TrackMan app).</li>
-      <li>Tap the bookmark. It saves <i>TrackMan_all_&lt;date&gt;.zip</i> to Downloads (or one .csv if you only have rounds or only sessions).</li>
+      <li>Tap the bookmark. It saves <i>TrackMan_all_&lt;date&gt;.zip</i> to Downloads. If you get a <i>TrackMan_course_rounds</i> .csv instead, that's an older bookmark: delete it and drag this one again.</li>
       <li>Drop that file here, or pick it with <i>Choose files</i>.</li>
     </ol>
     <div class="row"><button class="btn" id="tmxCopy" type="button">Copy bookmark</button><button class="btn" id="tmxCopySrc" type="button">Copy as script</button><span id="tmxMsg" class="muted" aria-live="polite"></span></div>
