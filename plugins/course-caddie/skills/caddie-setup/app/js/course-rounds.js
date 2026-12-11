@@ -137,5 +137,5 @@ document.addEventListener('click',async e=>{const id=e.target.dataset?.trdel;if(
   for(const x of T.list)if(!ids.has(x.id)){remote.push(x);try{await col().doc(x.id).set(x)}catch(e){}}/* push browser-only rounds up */
   T.list=remote;saveLocal();render();pushBlend()}catch(e){console.warn('course rounds db unavailable',e)}})();
 render();pushBlend();
-window.__ccCourseRounds={parseRounds,scoreRound,BASE,courseShots};
+window.__ccCourseRounds={parseRounds,scoreRound,BASE,courseShots,rounds:()=>T.list};
 })();

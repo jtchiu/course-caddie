@@ -553,15 +553,18 @@ function play(club,B,f,H,P,shots){
   left.sort((a,b)=>a-b);const q=k=>left[Math.min(left.length-1,Math.max(0,Math.round(k*(left.length-1))))];
   const n=shots.length;return{e:tot/n,green:gr/n,trouble:tr/n,pen:pn/n,fw:fwy/n,dbl:db/n,ends,leave:{mid:q(.5),lo:q(1/6),hi:q(5/6)}}
 }
+/* Tampa run: only the tee you play from (or one behind it) counts as a tee; forward tees sit where drives land */
+function atTee(B,h){const T=h.tees[S.tee]||Object.values(h.tees)[0],P=h.pin;if(dist(T,B)<12)return true;return Object.values(h.tees).some(t=>dist(t,B)<12&&dist(t,P)>=dist(T,P)-5)}
 function optimize(){
   const H=holeData(),B=S.ball,P=S.pin,D=dist(B,P);
   if(!S.clubs?.length)return[];
   if(lieAt(B,H)==='green')return[{club:{name:'Putter',short:'Putt'},putt:true,e:E('green',D),D}];
-  const u=[(P[0]-B[0])/D,(P[1]-B[1])/D],onTee=H.typed?S.typed.lie==='tee':Object.values(H.h.tees).some(t=>dist(t,B)<12);
+  const u=[(P[0]-B[0])/D,(P[1]-B[1])/D],onTee=H.typed?S.typed.lie==='tee':atTee(B,H.h);
   const CL=condClubs(),FC=CL.full;let opts=FC.filter(c=>c.id!=='Driver'||onTee).filter(c=>c.carry<D+40||c===FC[FC.length-1]);
   opts.push(...CL.part.filter(c=>c.carry<D+30&&c.total>D*.6));/* X4: real half and three-quarter wedge swings */
   const wedges=FC.some(c=>isWedge(c.id))?FC.filter(c=>isWedge(c.id)):FC.slice(-2);/* partial swings with shortest clubs */
-  for(const w of wedges)if(D<w.total*0.92&&D>12&&!CL.part.some(p=>p.base===w.id&&Math.abs(p.total-D)<=8)){const k=D/w.total;opts.push({...w,id:w.id+'p',name:w.name+' partial',short:w.short+' ~'+Math.round(w.carry*k),partial:true,sample:w.sample.map(s=>{const ca=Math.max(1,w.carry*k+(s.carry-w.carry)*Math.max(k,.85));return{carry:ca,total:ca+Math.max(0,s.total-s.carry)*k,side:s.side*k,tside:s.tside*k}}),ell:scaleE(w.ell,k)});/* a feel partial keeps most of the full swing's distance spread: real half swings showed it */const L=opts[opts.length-1];if(L.partial)L.ell=ellipse(L.sample.map(s=>s.tside),L.sample.map(s=>s.total))}
+  const loft=wedges.reduce((a,w)=>w.total<a.total?w:a,wedges[0]);/* only the most lofted wedge is choked below about two thirds of its full shot */
+  for(const w of wedges)if(D<w.total*0.92&&D>12&&(w===loft||D>=w.total*0.65)&&!CL.part.some(p=>p.base===w.id&&Math.abs(p.total-D)<=8)){const k=D/w.total;opts.push({...w,id:w.id+'p',name:w.name+' partial',fly:Math.round(w.carry*k),short:w.short+' ~'+Math.round(w.carry*k),partial:true,sample:w.sample.map(s=>{const ca=Math.max(1,w.carry*k+(s.carry-w.carry)*Math.max(k,.85));return{carry:ca,total:ca+Math.max(0,s.total-s.carry)*k,side:s.side*k,tside:s.tside*k}}),ell:scaleE(w.ell,k)});/* a feel partial keeps most of the full swing's distance spread: real half swings showed it */const L=opts[opts.length-1];if(L.partial)L.ell=ellipse(L.sample.map(s=>s.tside),L.sample.map(s=>s.total))}
   const LIE=H.typed?{rough:[.94,1.15],sand:[.88,1.25],trees:[.75,1.4]}[S.typed.lie]:null;/* typed lie: shorter and wider from rough, bunker, trees */
   if(LIE){const sc=s=>({carry:s.carry*LIE[0],total:s.total*LIE[0],side:s.side*LIE[1],tside:s.tside*LIE[1]});opts=opts.map(c=>({...c,total:c.total*LIE[0],carry:c.carry*LIE[0],sample:c.sample.map(sc),shots:c.shots?.map(sc),ell:{...c.ell,mx:c.ell.mx*LIE[1],my:c.ell.my*LIE[0],r1:c.ell.r1*LIE[1],r2:c.ell.r2*LIE[1]}}))}
   const A=D>230?40:D>120?24:14,step=D>120?2:1,res=[];
@@ -585,18 +588,20 @@ function leaveHtml(o){if(!o.leave)return'';const L=o.leave;
    and return the fairway stretch nearest the aim, so tee and lay-up aims read against the fairway you can see, not a drawn centre line */
 function fwRun(R,aimA,D){const H=holeData(),F=H.f.fairway;if(H.generic||!F.length)return null;const B=S.ball,P=S.pin,u=[(P[0]-B[0])/D,(P[1]-B[1])/D],runs=[];let st=null;
   for(let a=-80;a<=81;a++){const f=rot(u,-a*Math.PI/180),q=[B[0]+f[0]*R,B[1]+f[1]*R],ins=a<=80&&F.some(G=>inPoly(q,G));if(ins&&st===null)st=a;if(!ins&&st!==null){runs.push([st,a-1]);st=null}}
-  if(!runs.length)return null;const gap=r=>aimA<r[0]?r[0]-aimA:aimA>r[1]?aimA-r[1]:0;runs.sort((x,y)=>gap(x)-gap(y));const r=runs[0];if(gap(r)>25)return null;
+  if(!runs.length)return null;const gap=r=>aimA<r[0]?r[0]-aimA:aimA>r[1]?aimA-r[1]:0;runs.sort((x,y)=>gap(x)-gap(y));const r=runs[0];if(gap(r)>25||R*Math.sin(gap(r)*Math.PI/180)>20)return null;/* Tampa run: more than 20 yds off a fairway, read against the flag line instead */
   const rad=Math.PI/180,c=(r[0]+r[1])/2;return{off:Math.round(R*Math.sin((aimA-c)*rad)),half:Math.max(4,R*Math.sin((r[1]-r[0])*rad/2)),inside:gap(r)===0}}
 function aimOff(o){const c=o.club,reach=c.total>=o.D-15,H=holeData();
   if(!reach&&H.h?.par===3)return{ref:'flag',p3:1,off:Math.round(Math.tan(o.a*Math.PI/180)*c.total)};/* par 3 lay-up: read against the flag and green, never a fairway */
   if(!reach){const fw=fwRun(c.total,o.a,o.D);if(fw)return{ref:'fw',off:fw.off,fw}}
-  if(!reach&&H.line.length>2&&Object.values(H.h.tees).some(x=>dist(x,S.ball)<15)){
-    let d=c.total,L=H.line,cp=L[L.length-1];for(let i=1;i<L.length;i++){const s=dist(L[i-1],L[i]);if(d<=s){const k=d/s;cp=[L[i-1][0]+(L[i][0]-L[i-1][0])*k,L[i-1][1]+(L[i][1]-L[i-1][1])*k];break}d-=s}
+  if(!reach&&H.line.length>2&&atTee(S.ball,H.h)){
+    let L=H.line,cp=L[L.length-1],s0=dist(L[0],L[1]),d=c.total+Math.max(0,((S.ball[0]-L[0][0])*(L[1][0]-L[0][0])+(S.ball[1]-L[0][1])*(L[1][1]-L[0][1]))/(s0||1));/* measure from the tee in use, not the back tee */for(let i=1;i<L.length;i++){const s=dist(L[i-1],L[i]);if(d<=s){const k=d/s;cp=[L[i-1][0]+(L[i][0]-L[i-1][0])*k,L[i-1][1]+(L[i][1]-L[i-1][1])*k];break}d-=s}
     const ap=[S.ball[0]+o.f[0]*c.total,S.ball[1]+o.f[1]*c.total],v=[cp[0]-S.ball[0],cp[1]-S.ball[1]],w=[ap[0]-cp[0],ap[1]-cp[1]],side=v[0]*w[1]-v[1]*w[0],off=Math.round(Math.hypot(...w));
     return{ref:'line',off:side>0?-off:off}}
   return{ref:reach?'pin':'flag',off:Math.round(Math.tan(o.a*Math.PI/180)*(reach?o.D:c.total))}}
 function aimShort(o){const a=aimOff(o),z=a.ref==='line'||a.ref==='fw'?4:2;return Math.abs(a.off)<z?({pin:'Pin',flag:'Flag',line:'Line',fw:'Middle'}[a.ref]):Math.abs(a.off)+(a.off>0?' R':' L')}
-function aimText(o){const c=o.club,reach=c.total>=o.D-15,a=aimOff(o),out=`, about ${Math.round(c.total)} yds out`,side=a.off>0?'right':'left',n=Math.abs(a.off);
+function aimText(o){return flyTxt(o.club)+aimText0(o)}
+function flyTxt(c){const f=c?.fly||(c?.swing&&c.swing!=='full'?Math.round(c.carry):0);return f?`Fly it about ${f} yds. `:''}
+function aimText0(o){const c=o.club,reach=c.total>=o.D-15,a=aimOff(o),out=`, about ${Math.round(c.total)} yds out`,side=a.off>0?'right':'left',n=Math.abs(a.off);
   if(a.ref==='fw'){const w=a.fw;if(n<4)return'Aim down the middle of the fairway'+out;
     if(w.inside&&n<=w.half-4)return`Aim at the ${side} half of the fairway, ${n} yds ${side} of the middle`+out;
     if(w.inside)return`Aim at the ${side} edge of the fairway`+out;
@@ -697,7 +702,7 @@ function safeHtml(top,D){if(!top||top.putt||D<40||top.club.total<D-15)return'';c
   const side=Math.abs(s.L-s.R)>=4?(s.L>s.R?'left':'right'):'',dep=s.F<=6&&s.Bk>s.F+4?'past the pin':s.Bk<=6&&s.F>s.Bk+4?'short':'',miss=[dep,side].filter(Boolean).join(' and ');if(!miss)return'';
   const P=S.pin,B=S.ball,r=[(P[1]-B[1])/D,-(P[0]-B[0])/D],E=top.ends||[],off=E.length?Math.round(E.reduce((a,e)=>a+(e[0]-P[0])*r[0]+(e[1]-P[1])*r[1],0)/E.length):0,lean=Math.abs(off)>=2&&side===(off>0?'right':'left')?`${Math.abs(off)} yds ${off>0?'right':'left'} of the pin`:'';
   return`<div class="tips"><div class="tt">Safe side</div><ul><li><b>Miss ${miss}.</b> The pin is ${s.L} yds from the left edge, ${s.R} from the right, ${s.F} on from the front and ${s.Bk} from the back.${lean?` With this aim your shots centre ${lean}, on the fat side.`:''} Short-sided chips and putts from past the hole are scored as harder, so leaves favour an uphill putt.</li></ul></div>`}
-function teeHtml(res,H){if(H.h.par<4||!res.length||res[0].putt)return'';const onTee=H.typed?S.typed.lie==='tee':Object.values(H.h.tees).some(t=>dist(t,S.ball)<12);if(!onTee)return'';
+function teeHtml(res,H){if(H.h.par<4||!res.length||res[0].putt)return'';const onTee=H.typed?S.typed.lie==='tee':atTee(S.ball,H.h);if(!onTee)return'';
   const full=res.filter(r=>!r.club.partial&&r.dbl!=null),dr=full.find(r=>r.club.id==='Driver');if(!dr)return'';
   const alt=full.filter(r=>r.club.id!=='Driver').slice(0,2);if(!alt.length)return'';
   const rows=[dr,...alt].sort((a,b)=>a.e-b.e),pc=x=>Math.round(x*100)+'%',safe=alt.reduce((a,b)=>b.dbl<a.dbl?b:a);let w;
@@ -867,7 +872,7 @@ $('#ncSave').onclick=async()=>{const T=JSON.parse($('#ncGrid').dataset.tees),nam
 function mergeCourses(){S.courses=[...S.base,...S.userCourses];renderCourses()}
 window.__cc=Object.assign(window.__cc||{},{S,LS,saveDoc,mergeCourses,setCourse,setHole,synth});/* for js/course-editor.js (merged with round-review's) */
 /* links from My game back to a hole in Play: course by id, or by name (18Birdies and TrackMan names differ from ours) */
-const STOPW=new Set(['golf','club','course','the','gc','cc','country','links','state','park','at','of','and','g','c']);
+const STOPW=new Set(['golf','club','course','the','gc','cc','country','links','state','park','at','of','and','g','c','farms','resort']);
 const toks=x=>String(x||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!STOPW.has(w));
 function findCourse(key){if(!key)return null;const id=S.courses.find(c=>c.id===key);if(id)return id;const kt=new Set(toks(key));let best=null,bs=0;
   for(const c of S.courses){if(c.demo)continue;const ct=toks(c.name);if(!ct.length||!ct.every(w=>kt.has(w)))continue;if(ct.length>bs){bs=ct.length;best=c}}return best}
@@ -911,14 +916,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 $('#pname').value=LS.get('pname','');$('#pname').addEventListener('change',savePrefs);
 /* ---------- game plan card: tee-to-green plan per hole from the golfer's own dispersion ---------- */
 const GP={half:0,cache:{},notes:{}};
-function gpAim(o){return aimText(o).replace(/, about \d+ yds out$/,'').replace(/^Aim /,'')}
+function gpAim(o){return aimText0(o).replace(/, about \d+ yds out$/,'').replace(/^Aim /,'')}
 function gpHole(n){
   const h=S.course.holes[n-1];S.hole=n;S.cache=null;S.ball=[...(h.tees[S.tee]||Object.values(h.tees)[0])];S.pin=[...h.pin];S.aimAt=null;S.sel=null;
   const shots=[];let exp=null;
   for(let k=0;k<Math.max(1,h.par-2);k++){
     const top=optimize().filter(r=>k===0||r.club.id!=='Driver')[0];if(!top)break;if(exp===null)exp=top.e;if(top.putt)break;
     const D=dist(S.ball,S.pin),c=top.club;
-    shots.push({club:c.partial?c.name.replace(/ partial$/,''):c.name,partial:c.partial,aim:gpAim(top),D:Math.round(D),leave:top.leave?Math.round(top.leave.mid):null});
+    shots.push({club:c.partial?c.name.replace(/ partial$/,''):c.name,partial:c.partial,fly:c.fly||(c.swing&&c.swing!=='full'?Math.round(c.carry):0),aim:gpAim(top),D:Math.round(D),leave:top.leave?Math.round(top.leave.mid):null});
     if(c.total>=D-15||!top.ends?.length)break;
     const E=top.ends,m=[mean(E.map(p=>p[0])),mean(E.map(p=>p[1]))];let best=E[0],bd=1e9;for(const p of E){const d=dist(p,m);if(d<bd){bd=d;best=p}}S.ball=[...best];
   }
@@ -943,7 +948,7 @@ function gpRender(){
   const big=[...S.clubs].filter(k=>Math.abs(k.bias)>=5).sort((a,b)=>Math.abs(b.bias)-Math.abs(a.bias)).slice(0,3).map(k=>`${k.name} ${Math.round(Math.abs(k.bias))} ${k.bias<0?'L':'R'}`);
   const keys=[...(N?.keys||[])];if(big.length)keys.push(`Biggest average misses in your bag: ${big.join(', ')}. The aims below already allow for them.`);
   if(!c.features)keys.push('No hazards mapped on this course yet: clubs come from yardages and your dispersion only.');
-  const shotTxt=s=>`<b>${esc(s.club)}</b>${s.partial?' (partial)':''}`;
+  const shotTxt=s=>`<b>${esc(s.club)}</b>${s.fly?` (fly it ${s.fly})`:s.partial?' (partial)':''}`;
   card.innerHTML=`<div class="gph"><div><div class="gpk">Game plan${half===2?'':half===0?' · front 9':' · back 9'}</div><h3 id="gpTitle">${esc(c.name)}</h3><div class="muted">${esc(S.tee)} tees · ${yds.toLocaleString()} yds · par ${par}</div></div><div class="gpx"><b>${exp.toFixed(1)}</b><span>expected</span></div></div>`+
    (keys.length?`<ul class="gpkeys">${keys.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:'')+
    `<ol class="gpl">${rows.map(p=>{const[a,...rest]=p.shots,note=N?.holes?.[p.n];
@@ -954,7 +959,7 @@ async function gpOpen(){const d=$('#gpDlg');GP.half=S.hole>9&&S.course.holes.len
   $('#gpCard').innerHTML='<p class="gp">Working out your plan…</p>';if(!d.open)(d.showModal?d.showModal():d.setAttribute('open',''));
   await gpLoadNotes(S.course.id);setTimeout(()=>{gpRender();d.scrollTop=0},20)}
 $('#planBtn').onclick=gpOpen;$('#planBtn2').onclick=gpOpen;
-window.__cc=Object.assign(window.__cc||{},{gpPlan,gpLoadNotes,gpOpen,GP,teeLen,LS});/* for js/round-plan.js */
+window.__cc=Object.assign(window.__cc||{},{gpPlan,gpLoadNotes,gpOpen,GP,teeLen,LS,atTee,flyTxt});/* for js/round-plan.js */
 $('#gpClose').onclick=()=>{const d=$('#gpDlg');d.close?d.close():d.removeAttribute('open');render()};
 $('#gpSeg').addEventListener('click',e=>{const b=e.target.closest('[data-half]');if(!b)return;GP.half=+b.dataset.half;gpRender();$('#gpDlg').scrollTop=0});
 /* ---------- boot ---------- */
@@ -1122,6 +1127,7 @@ render();
 <script src="js/grass-day.js"></script>
 <script src="js/shot-track.js"></script>
 <script src="js/swing-notes.js"></script>
+<script src="js/data-import.js"></script>
 <script src="js/layout.js"></script>
 </body>
 </html>
