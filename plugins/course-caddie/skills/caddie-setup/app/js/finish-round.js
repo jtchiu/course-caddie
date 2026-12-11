@@ -23,6 +23,16 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .fr{flex:1;overflow:auto;padding:22px 18px 14px;padding-top:max(22px,env(safe-area-inset-top))}
 .fr .frK{font-size:13px;color:var(--mute)}
 .fr .frBig{font-size:56px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:2px}
+.fr .frTop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.fr .frTopR{text-align:right}.fr .frTopR .d{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.fr .frCard{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;margin-top:10px;font-size:12px;text-align:center;color:var(--mute)}
+.fr .frCard div{border:1px solid var(--line);border-radius:7px;padding:3px 0 4px;line-height:1.2}
+.fr .frCard b{display:block;font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.fr .frCard .up{border-color:var(--bad)}.fr .frCard .up b{color:var(--bad)}
+.fr .frCard .dn{border-color:var(--acc);background:var(--soft)}.fr .frCard .dn b{color:var(--acc)}
+.fr .frCard .hot{outline:2px solid var(--bad);outline-offset:1px}
+.fr .frCard .no b{color:var(--mute);font-weight:400}
+.fr .frCardK{font-size:13px;color:var(--mute);margin-top:6px}
 .fr .frVs{font-size:16px;margin-top:4px}.fr .frVs b{font-weight:600}
 .fr .frBad{color:var(--bad)}.fr .frGood{color:var(--acc)}
 .fr .frSec{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
@@ -69,9 +79,14 @@ function render(){const L=R,st=sum(L),day=new Date(L.date+'T12:00').toLocaleDate
   const d=st.score-Math.round(st.tgt),tp=st.score-st.par,thru=st.all?'':` through ${st.done.length}`;
   let o=`<div class="frK" id="frTitle">${esc(day)} · ${esc(L.courseName||L.course)}${L.tee?`, ${esc(L.tee)} tees`:''}${L.holes.length===9?(L.holes[0].n===1?' · front 9':L.holes[0].n===10?' · back 9':' · 9 holes'):''}</div>`;
   if(!st.done.length){o+=`<div class="frBig">–</div><p class="frVs">No scores yet, so there is nothing to sum up. Tap a score on the Play tab after each hole.</p>`;Q('#frBody').innerHTML=o;return}
-  o+=`<div class="frBig">${st.score}</div><div class="frVs"><b class="${d>0?'frBad':'frGood'}">${over(d)} your target${st.all?` of ${L.target}`:` for those holes (${Math.round(st.tgt)})`}</b> · ${tp>0?'+':tp<0?'−':''}${tp?Math.abs(tp):'even'}${tp?' to par':' par'}${thru}</div>`;
+  const c=costly(L,st.done),hot=new Set(c.bad.map(x=>x.h.n));
+  o+=`<div class="frTop"><div class="frBig">${st.score}</div><div class="frTopR"><div class="frK">vs target ${st.all?L.target:Math.round(st.tgt)}</div><div class="d ${d>0?'frBad':'frGood'}">${d>0?'+'+d:d<0?'−'+(-d):'±0'}</div></div></div>`;
+  const rows=[];for(let i=0;i<L.holes.length;i+=9)rows.push(L.holes.slice(i,i+9));
+  o+=rows.map(r=>`<div class="frCard">${r.map(h=>{const v=L.scores[h.n],t=Math.round(h.t),cl=v==null?'no':v>t?'up':v<t?'dn':'';return`<div class="${cl}${hot.has(h.n)?' hot':''}">${h.n}<b>${v??'·'}</b></div>`}).join('')}</div>`).join('');
+  const half=a=>a.filter(h=>L.scores[h.n]!=null).reduce((x,h)=>x+L.scores[h.n],0),F=L.holes.filter(h=>h.n<=9),B=L.holes.filter(h=>h.n>9);
+  o+=`<div class="frCardK">${F.length&&B.length?`Front ${half(F)||'–'} · back ${half(B)||'–'} · `:''}red over target, green under, ringed cost the most</div>`;
+  o+=`<div class="frVs" style="margin-top:12px"><b class="${d>0?'frBad':'frGood'}">${over(d)} your target${st.all?` of ${L.target}`:` for those holes (${Math.round(st.tgt)})`}</b> · ${tp>0?'+':tp<0?'−':''}${tp?Math.abs(tp):'even'}${tp?' to par':' par'}${thru}</div>`;
   if(!st.all&&isLive())o+=`<p class="frNote">${L.holes.length-st.done.length} hole${L.holes.length-st.done.length>1?'s':''} still to play. Finish round saves it as a ${st.done.length}-hole round, so My game won't count it as a full ${L.holes.length}.</p>`;
-  const c=costly(L,st.done);
   o+=`<div class="frSec"><h3>Where it went</h3>`;
   if(!c.bad.length)o+=`<p class="frNote" style="margin:0">No hole went over its target. That's the plan working.</p>`;
   else{o+=c.bad.map(x=>`<div class="frHl"><span><b>Hole ${x.h.n}</b> · par ${x.h.par}${x.h.yds?`, ${Math.round(x.h.yds)} yds`:''}</span><span class="r frBad">${x.s} vs ${x.t} target</span></div>`).join('');
