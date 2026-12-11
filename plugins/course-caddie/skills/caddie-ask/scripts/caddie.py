@@ -17,7 +17,10 @@ Commands
 Inputs are what db_list / db_get return: a JSON list of documents (each the document itself or
 {"id","data"}), or one JSON object per line. Missing files are fine where optional.
 """
-import json, math, random, statistics as st, sys, datetime
+import json, math, os, random, statistics as st, sys, datetime
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # works under python3 -I too
+from club_check import tag_check  # the app's js/club-check.js: drop shots logged under the wrong club
 
 
 def load(path):
@@ -174,10 +177,10 @@ def blend_oc(oc, gs, mats):
 def clubs(sessions, prefs=None, days=0, oncourse=None, grass=None, rb=0.0):
     off = (prefs or {}).get('off') or {}
     cut = (datetime.date.today() - datetime.timedelta(days=days)).isoformat() if days else ''
-    by = {}
-    for s in sessions or []:
-        s = unwrap(s)
-        if off.get(s.get('id')): continue
+    by, wrong = {}, {}
+    live = [unwrap(s) for s in sessions or [] if not off.get(unwrap(s).get('id'))]
+    tag_ok = tag_check(live)  # fitted on every switched-on session, before the date cut, as the app does
+    for s in live:
         if cut and str(s.get('date', '')) < cut: continue
         cols = s.get('columns')
         ix = {c: i for i, c in enumerate(cols)}
@@ -185,6 +188,8 @@ def clubs(sessions, prefs=None, days=0, oncourse=None, grass=None, rb=0.0):
             g = lambda k: r[ix[k]] if k in ix and ix[k] < len(r) else None
             carry = g('carry')
             if not carry or carry <= 0: continue
+            if not tag_ok(g('club'), carry, g('ballSpeed'), g('launchAngle'), g('spinRate')):
+                wrong[str(g('club'))] = wrong.get(str(g('club')), 0) + 1; continue
             side = g('carrySide') or 0
             tside = g('totalSide')
             by.setdefault(str(g('club')), []).append(dict(carry=carry, total=g('total') if (g('total') or 0) > 0 else carry,
@@ -215,7 +220,7 @@ def clubs(sessions, prefs=None, days=0, oncourse=None, grass=None, rb=0.0):
         sh = rw_sample([dict(carry=x['carry'] * kc, total=x['total'] * kt, side=x['side'], tside=x['tside'], w=x['w']) for x in keep], len(keep))
         recent = sum(1 for x in keep if (age_days(x.get('d')) or 999) <= 60)
         C = [x['carry'] for x in sh]; T = [x['total'] for x in sh]; X = [x['tside'] for x in sh]
-        out[c] = dict(club=c, name=name(c), n=len(allx), kept=len(keep), mishits=len(allx) - len(keep), shots=sh,
+        out[c] = dict(club=c, name=name(c), n=len(allx), kept=len(keep), mishits=len(allx) - len(keep), wrong_club=wrong.get(c, 0), shots=sh,
                       carry=med(C), total=med(T), p10=q(C, .1), p90=q(C, .9), carry_sd=st.pstdev(C), bias=st.mean(X),
                       side_sd=st.pstdev(X), left10=sum(x < -10 for x in X) / len(X), right10=sum(x > 10 for x in X) / len(X),
                       oncourse=bool(o.get('carry')), recent60=recent, ess=round(ess(keep)), source=o.get('why') or ('course' if o.get('carry') else 'mat'), mat=mat, surfaces=sorted({x['surface'] for x in keep if x['surface']}))
@@ -235,6 +240,9 @@ def bag(a):
               + (f" ({c['source']}, mat {c['mat']:.0f})" if c['oncourse'] else '') + (f"  gap {prev - c['carry']:.0f}" if prev else ''))
         prev = c['carry']
     print('\nCarry and total in yards; side: negative = left, positive = right (right-handed view). Mishits dropped per club.')
+    wr = {c['name']: c['wrong_club'] for c in cl.values() if c['wrong_club']}
+    if wr: print('Club check left out shots whose launch, spin and ball speed fit another club (TrackMan was still on the last club picked): '
+                 + ', '.join(f'{k} {v}' for k, v in wr.items()) + '.')
     print(f"Recent shots count more (half-life {HL['range']} days; a club with few recent shots leans on older ones). --recent off for a plain average." if HL['range'] else 'Every session counts the same (--recent off).')
     surf = sorted({s for c in cl.values() for s in c['surfaces']})
     if surf: print('Surfaces:', ', '.join(surf), '(mat totals overstate roll for irons and wedges on real turf)')

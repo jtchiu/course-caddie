@@ -22,7 +22,8 @@ One CSV per session, exported from TrackMan (Range, Performance Studio or the ap
 1. Read what is stored: `db_list` collection `data/users/<id>/lists/sessions` (page through `nextCursor`). Save the documents as a JSON list to `existing.json` (skip if empty).
 2. `python3 -I scripts/trackman_to_docs.py FILE1.csv FILE2.csv --existing existing.json --out docs.json`
    Shots already stored are skipped (same rule as the app), so re-sending a file is safe.
-3. Write each document. Report per file: shots added, date, surface (Mat or Grass), clubs.
+   It also runs the app's club check over old and new sessions together and prints how many new shots look like a different club than the one tagged (launch, spin and ball speed fit another club, usually because TrackMan was still on the last club picked). They are stored as they are; the caddie just leaves them out of distances.
+3. Write each document. Report per file: shots added, date, surface (Mat or Grass), clubs, and the club-check count if there is one.
 4. Tip to pass on: mat sessions overstate roll for irons and wedges; the app's My bag tab lets them enter on-course carries.
 
 Each document: `{id, date, file, surface, columns, rows}`, 28 columns (date, session, club, shot, clubSpeed, ballSpeed, smash, attackAngle, clubPath, faceAngle, faceToPath, dynamicLoft, launchAngle, launchDir, spinRate, spinAxis, spinLoft, carry, total, carrySide, totalSide, curve, maxHeight, landingAngle, hangTime, lowPoint, impactHeight, impactOffset), null where missing. A CSV over ~1,000 shots is too big for one document: split it.
