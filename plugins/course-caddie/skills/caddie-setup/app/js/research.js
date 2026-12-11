@@ -14,7 +14,7 @@ const f1=x=>(Math.round(x*10)/10).toFixed(1),sgn=x=>(x>0?'+':x<0?'−':'')+f1(Ma
 const W_REAL=.75;
 
 const css=`
-#rsBar,#rsHoles,#rsBrief,#rsSim,#rsHole{display:none}
+#rsBar,#rsHoles,#rsBrief,#rsSim,#rsHole,#rsNow,#rsMine{display:none}
 @media(min-width:901px){
  body.rs #play.on{display:grid;grid-template-columns:232px minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr);height:100%}
  body.rs #rsBar{display:flex;grid-column:1/-1;align-items:center;gap:14px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
@@ -27,18 +27,45 @@ const css=`
  #rsBar .rsTg{font-size:14px;padding:8px 12px;border-radius:12px;background:var(--soft);white-space:nowrap}
  body.rs .mapwrap{grid-column:2;grid-row:2}
  body.rs .side{grid-column:3;grid-row:2}
- body.rs.rs-hole #rsHoles{display:flex;grid-column:1;grid-row:2;flex-direction:column;gap:2px;padding:12px 10px;border-right:1px solid var(--line);background:var(--panel);overflow:auto}
+ /* Hole by hole (Justin, Dec 11): reading 40% | map 40% | hole list 20% */
+ body.rs.rs-hole #play.on{grid-template-columns:minmax(400px,2fr) minmax(0,2fr) minmax(210px,1fr)}
+ body.rs.rs-hole .side{grid-column:1;grid-row:2;width:auto;padding:30px clamp(24px,2.8vw,48px) 48px;border-right:1px solid var(--line);gap:8px}
+ body.rs.rs-hole .side>*{width:100%;max-width:720px}
+ body.rs.rs-hole .mapwrap{grid-column:2;grid-row:2}
+ body.rs.rs-hole #rsHoles{display:flex;grid-column:3;grid-row:2;flex-direction:column;padding:22px 14px 16px;border-left:1px solid var(--line);background:var(--panel);overflow:auto}
+ body.rs.rs-hole #histNote,body.rs.rs-hole #rpStrip,body.rs.rs-hole #plog{display:none}
+ body.rs.rs-hole #condBox{margin-top:14px}
+ body.rs.rs-hole #rsNow,body.rs.rs-hole #rsMine{display:block}
+ body.rs.rs-hole #rsMine{order:30;margin-top:18px;padding-top:20px;border-top:1px solid var(--line)}
+ .rsHd h2{font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+ .rsHd p{margin:6px 0 0;color:var(--mute);font-size:15px}
+ .rsKs{display:flex;flex-wrap:wrap;gap:6px 28px;margin:18px 0 0;padding:0}
+ .rsKs div{display:flex;flex-direction:column}.rsKs dt{font-size:13px;color:var(--mute)}.rsKs dd{margin:0;font-size:26px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1.2}
+ .rsKs .tag{align-self:flex-end;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid currentColor}
+ .rsKs .tag.d{color:var(--bad)}.rsKs .tag.g{color:var(--acc)}
+ .rsSec{margin-top:26px}
+ .rsSec h3,#rsNow h3,#rsMine h3{font-size:17px;font-weight:600;margin:0 0 10px;letter-spacing:-.01em}
+ .rsPlan{list-style:none;margin:0;padding:0;counter-reset:sh;display:flex;flex-direction:column;gap:12px}
+ .rsPlan li{counter-increment:sh;display:grid;grid-template-columns:30px 1fr;font-size:17px;line-height:1.5}
+ .rsPlan li::before{content:counter(sh);width:22px;height:22px;border-radius:50%;border:1.5px solid var(--acc);color:var(--acc);font-size:12px;font-weight:600;display:grid;place-items:center;margin-top:3px}
+ .rsPlan small{display:block;font-size:14px;color:var(--mute)}
+ .rsKnow{margin:0;padding-left:18px;font-size:15px;line-height:1.55;display:flex;flex-direction:column;gap:4px}
+ #rsNow{margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}#rsNow p{margin:0;font-size:14px;color:var(--mute)}
+ #rsMine label{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}#rsMine select{width:100%}
+ #rsMine textarea{width:100%;min-height:84px;font:inherit;font-size:15px;line-height:1.5;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);resize:vertical}
+ .rsHt{font-size:17px;font-weight:600;margin:0 8px 2px}.rsHs{font-size:13px;color:var(--mute);margin:0 8px 14px}
  body.rs:not(.rs-hole) .mapwrap,body.rs:not(.rs-hole) .side{display:none}
  body.rs.rs-brief #rsBrief,body.rs.rs-sim #rsSim{display:block;grid-column:1/-1;grid-row:2;overflow:auto;padding:18px 20px 28px}
  body.rs.rs-hole .side .dist,body.rs.rs-hole .side .lab,body.rs.rs-hole #typedF,body.rs.rs-hole #gpsBtn,body.rs.rs-hole #rdyBtn,body.rs .side .picks,body.rs #planBtn2{display:none}
- body.rs.rs-hole #rsHole{display:flex;flex-direction:column;gap:10px;margin:4px 0 8px}
+ body.rs.rs-hole #rsHole{display:block}
  body.rs.rs-hole .side .rec .club{font-size:30px}
- .rsH{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer;width:100%}
+ .rsH{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:40px;border-radius:10px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;width:100%}
  .rsH:hover{background:var(--soft)}.rsH[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--acc)}
- .rsH b{width:20px;font-weight:600}.rsH .p{flex:1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .rsH b{width:22px;font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}.rsH .p{flex:1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .rsH .e{font-variant-numeric:tabular-nums}.rsH i{width:8px;height:8px;border-radius:50%;flex:none;background:transparent;border:1.5px solid var(--line)}
  .rsH i.k{background:var(--flag);border-color:var(--flag)}.rsH i.ok{background:var(--acc);border-color:var(--acc)}
- .rsHh{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:0 8px 6px}
+ .rsHh{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:0 10px 6px}
+ .rsSub{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:6px 10px 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}.rsSub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
  .rsHf{margin-top:auto;font-size:12px;color:var(--mute);padding:10px 8px 0;line-height:1.45}
  .rsC{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
  .rsC h3{font-size:16px;font-weight:600;margin:0 0 6px}
@@ -103,7 +130,7 @@ const play=Q('#play');if(!play)return;
 const TABS=[['brief','Round brief'],['hole','Hole by hole'],['sim','Simulate']];
 play.insertAdjacentHTML('afterbegin',`<div id="rsBar"><div class="rsT" role="tablist" aria-label="Research">${TABS.map(t=>`<button role="tab" data-rs="${t[0]}" aria-selected="false">${t[1]}</button>`).join('')}</div><span class="rsK" title="On a computer, Play is for planning. Your phone is the on-course caddie.">Plan the round</span><div class="rsP"><select id="rsCourse" aria-label="Course"></select><select id="rsTee" aria-label="Tee box"></select><span class="rsTg" id="rsTg"></span></div></div><nav id="rsHoles" aria-label="Holes"></nav>`);
 play.insertAdjacentHTML('beforeend','<div id="rsBrief" aria-live="polite"></div><div id="rsSim"></div>');
-Q('.side')?.insertAdjacentHTML('afterbegin','<div id="rsHole"></div>');
+Q('.side')?.insertAdjacentHTML('afterbegin','<div id="rsHole"></div>');Q('.side')?.insertAdjacentHTML('beforeend','<div id="rsMine"></div>');Q('#rec')?.insertAdjacentHTML('beforebegin','<div id="rsNow"><h3>From where the ball sits</h3><p>Click the map to move the ball. Next shot plays the plan to its likely finish.</p></div>');
 
 /* ---------- state ---------- */
 let TAB=LSg('rsTab','brief');
@@ -143,19 +170,25 @@ function b18(n){const s=S();return window.__ccB18Hole?.(s.course.id,n)||null}
 
 /* ---------- Hole by hole ---------- */
 function holes(){const s=S(),P=plan(),sh=sheet(),K=keyMap(sh),D=docFor(s.course.id),box=Q('#rsHoles');
-  const exp=P.reduce((a,p)=>a+(p.exp||p.par),0);
-  box.innerHTML=`<div class="rsHh"><span>Hole · plan</span><span>exp</span></div>`+P.map(p=>`<button class="rsH" data-n="${p.n}" aria-current="${p.n===s.hole}"><b>${p.n}</b><span class="p">${esc(p.shots.map(x=>short(x.club)).join(' · ')||'–')}</span><span class="e">${p.exp?f1(p.exp):''}</span><i class="${K[p.n]?'k':D.seen[p.n]?'ok':''}" title="${K[p.n]==='danger'?'Danger hole':K[p.n]==='chance'?'Best chance':D.seen[p.n]?'Reviewed':'Not reviewed yet'}"></i></button>`).join('')+
-   `<div class="rsHf">Plan ${f1(exp)}${sh?` · target ${sh.target}`:''}. Red dot: a hole that decides the round. Green: you've reviewed it.</div>`}
+  const sum=L=>L.reduce((a,p)=>a+(p.exp||p.par),0),exp=sum(P),row=p=>`<button class="rsH" data-n="${p.n}" aria-current="${p.n===s.hole}"><b>${p.n}</b><span class="p">${esc(p.shots.map(x=>short(x.club)).join(' · ')||'–')}</span><span class="e">${p.exp?f1(p.exp):''}</span><i class="${K[p.n]?'k':D.seen[p.n]?'ok':''}" title="${K[p.n]==='danger'?'Danger hole':K[p.n]==='chance'?'Best chance':D.seen[p.n]?'Reviewed':'Not reviewed yet'}"></i></button>`;
+  const nine=P.length===18,F=nine?P.slice(0,9):P,B=nine?P.slice(9):[],sub=(l,L)=>`<div class="rsSub"><span>${l}</span><span>par ${L.reduce((a,p)=>a+p.par,0)} · <b>${f1(sum(L))}</b></span></div>`;
+  box.innerHTML=`<p class="rsHt">Holes</p><p class="rsHs">Plan ${f1(exp)}${sh?`, target ${sh.target}`:''}</p><div class="rsHh"><span>Hole and clubs</span><span>Plan</span></div>`+F.map(row).join('')+(nine?sub('Out',F)+B.map(row).join('')+sub('In',B):'')+
+   `<div class="rsHf">Red dot: a hole that decides the round. Green: you've looked at it.</div>`}
 Q('#rsHoles').onclick=e=>{const b=e.target.closest('[data-n]');if(b)goHole(+b.dataset.n)};
 function holePanel(){const s=S(),n=s.hole,p=plan().find(x=>x.n===n),box=Q('#rsHole');if(!p||!box)return;const D=docFor(s.course.id),sh=sheet(),K=keyMap(sh),th=sh?.holes.find(h=>h.n===n);
   if(!D.seen[n]){D.seen[n]=1;saveDoc();const i=Q(`#rsHoles [data-n="${n}"] i`);if(i&&!i.classList.contains('k'))i.classList.add('ok')}
   const N=C().GP?.notes?.[s.course.id],note=N?.holes?.[n],h=b18(n),tees=teeOpts(n);
-  const steps=p.shots.map((x,i)=>`<b class="n">${i+1}</b><span><b>${esc(x.club)}</b>${x.fly?` (fly it ${x.fly})`:''} ${i?`from ${x.D}, `:''}${esc(x.aim)}${x.leave!=null&&i===p.shots.length-1?`, leaves ${x.leave<20?Math.round(x.leave*3)+' ft':x.leave+' yds'}`:''}</span>`).join('');
-  const res=[];if(note)res.push(esc(note));if(h)res.push(`18Birdies here: you average ${f1(h.avg)} on this par ${p.par}${h.hot?', one of your 3 most up-and-down holes':''}.`);
-  if(th)res.push(`Target for this hole ${f1(th.t)} (plan ${f1(th.exp)}).`);if(K[n]==='danger')res.push('One of the two hardest holes on your numbers: bogey is on target.');if(K[n]==='chance')res.push('Your best scoring chance on the plan: commit to the club.');
-  box.innerHTML=`<div class="rsC"><h3>Hole ${n} plan · expected ${p.exp?f1(p.exp):'–'}</h3><div class="rsS">${steps||'<span></span><span>No plan yet: import your shots.</span>'}</div>${res.length?`<ul>${res.map(r=>`<li>${r}</li>`).join('')}</ul>`:''}</div>`+
-   `<div class="rsC"><h3>My plan for this hole</h3>${tees.length>1?`<label class="rsM" for="rsTeeClub">Tee club for “My plan” in Simulate</label><select id="rsTeeClub" style="width:100%;margin:4px 0 10px"><option value="">Caddie's pick${tees[0]?' ('+esc(tees[0].name)+')':''}</option>${tees.map(c=>`<option value="${esc(c.id)}"${D.tee[n]===c.id?' selected':''}>${esc(c.name)} · ${c.e.toFixed(2)} strokes</option>`).join('')}</select>`:''}<label class="rsM" for="rsNote">Note for hole ${n}</label><textarea id="rsNote" placeholder="What you want to remember on the tee">${esc(D.notes[n]||'')}</textarea></div>`+
-   `<p class="rsM" style="margin:0">Below: the caddie's pick from where the ball sits. Click the map to move the ball, or Next shot to play the plan's likely finish.</p>`;
+  const lv=x=>x<20?Math.round(x*3)+' ft':Math.round(x)+' yds';
+  const steps=p.shots.map((x,i)=>`<li><span><b>${esc(x.club)}</b>${x.fly?`, fly it ${x.fly}`:''}${i?` from ${x.D}`:''}<small>${esc(x.aim.charAt(0).toUpperCase()+x.aim.slice(1))}${x.leave!=null&&i===p.shots.length-1?`. Leaves ${lv(x.leave)}.`:'.'}</small></span></li>`).join('');
+  const res=[];if(note)res.push(esc(note));if(h)res.push(`In 18Birdies you average ${f1(h.avg)} on this hole${h.hot?', one of your three most up-and-down holes':''}.`);
+  if(K[n]==='danger')res.push('One of the two hardest holes on your numbers. Bogey keeps you on target.');if(K[n]==='chance')res.push('Your best scoring chance on the plan. Commit to the club.');
+  const tee=s.tee,tag=K[n]==='danger'?'<span class="tag d">Danger hole</span>':K[n]==='chance'?'<span class="tag g">Best chance</span>':'';
+  box.innerHTML=`<header class="rsHd"><h2>Hole ${n}</h2><p>Par ${p.par}, ${p.yds} yds from the ${esc(tee)} tees${p.hcp?`. Stroke index ${p.hcp}`:''}.</p>
+   <dl class="rsKs"><div><dt>Plan</dt><dd>${p.exp?f1(p.exp):'–'}</dd></div>${th?`<div><dt>Target</dt><dd>${f1(th.t)}</dd></div>`:''}${h?`<div><dt>Your average</dt><dd>${f1(h.avg)}</dd></div>`:''}${tag}</dl></header>
+   <section class="rsSec"><h3>The plan</h3>${steps?`<ol class="rsPlan">${steps}</ol>`:'<p class="rsM">Import your shots and the caddie plans every shot here.</p>'}</section>
+   ${res.length?`<section class="rsSec"><h3>What you know about this hole</h3><ul class="rsKnow">${res.map(r=>`<li>${r}</li>`).join('')}</ul></section>`:''}`;
+  const mine=Q('#rsMine');
+  mine.innerHTML=`<h3>My plan for hole ${n}</h3>${tees.length>1?`<label for="rsTeeClub">Tee club when Simulate plays “My plan”</label><select id="rsTeeClub"><option value="">Caddie's pick${tees[0]?' ('+esc(tees[0].name)+')':''}</option>${tees.map(c=>`<option value="${esc(c.id)}"${D.tee[n]===c.id?' selected':''}>${esc(c.name)}, ${c.e.toFixed(2)} strokes</option>`).join('')}</select>`:''}<label for="rsNote">Note for the tee</label><textarea id="rsNote" placeholder="What you want to remember when you get here">${esc(D.notes[n]||'')}</textarea>`;
   Q('#rsNote').oninput=e=>{D.notes[n]=e.target.value.slice(0,600);if(!D.notes[n])delete D.notes[n];saveDoc()};
   const tc=Q('#rsTeeClub');if(tc)tc.onchange=e=>{if(e.target.value)D.tee[n]=e.target.value;else delete D.tee[n];saveDoc();SIM.res=null}}
 const TO={};
