@@ -12,7 +12,9 @@ function tmExport(opts){return (async()=>{
   let box=null;
   const say=(m,done)=>{if(opts.log)opts.log(m);if(!doc)return;
     if(!box){box=doc.createElement('div');box.style.cssText='position:fixed;z-index:2147483647;top:16px;right:16px;max-width:360px;padding:14px 16px;border-radius:12px;background:#10241a;color:#fff;font:14px/1.45 -apple-system,system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)';doc.body.appendChild(box)}
-    box.textContent=m;if(done){const x=doc.createElement('div');x.textContent='Close';x.style.cssText='margin-top:8px;text-decoration:underline;cursor:pointer';x.onclick=()=>box.remove();box.appendChild(x)}};
+    box.textContent=m;if(done&&opts.diag){const c=doc.createElement('div');c.textContent='Copy details for Claude';c.style.cssText='margin-top:8px;text-decoration:underline;cursor:pointer';
+      c.onclick=async()=>{const t='TrackMan export details (names only, no shot data):\n'+opts.diag;try{await navigator.clipboard.writeText(t);c.textContent='Copied. Paste it to Claude.'}catch(e){const ta=doc.createElement('textarea');ta.value=t;ta.style.cssText='width:100%;height:120px;margin-top:6px;color:#000';box.appendChild(ta);ta.select();c.textContent='Select all and copy this:'}};box.appendChild(c)}
+    if(done){const x=doc.createElement('div');x.textContent='Close';x.style.cssText='margin-top:8px;text-decoration:underline;cursor:pointer';x.onclick=()=>box.remove();box.appendChild(x)}};
   /* ---------- range / practice sessions ---------- */
   async function tmRange(gql,say,opts){
     const K={};
@@ -22,37 +24,60 @@ function tmExport(opts){return (async()=>{
       const f={};for(const x of t.fields||[]){let y=x.type,list=false;while(y.ofType){if(y.kind==='LIST')list=true;y=y.ofType}f[x.name]={kind:y.kind,name:y.name,list,args:(x.args||[]).map(a=>a.name)}}
       return K[n]={kind:t.kind,poss:(t.possibleTypes||[]).map(p=>p.name),f}};
     const sc=(F,names)=>F?names.filter(n=>F.f[n]&&(F.f[n].kind==='SCALAR'||F.f[n].kind==='ENUM')):[];
-    const Qy=await ty('Query');const Me=Qy&&Qy.f.me&&await ty(Qy.f.me.name);if(!Me)throw new Error('no account data');
-    const ks=Object.keys(Me.f);
-    const actK=ks.find(k=>/^activities$/i.test(k))||ks.find(k=>/activit/i.test(k)&&Me.f[k].kind!=='SCALAR');
-    if(!actK)throw new Error('no activity list on this account');
-    const AF=Me.f[actK];let A=await ty(AF.name),seg=false,itemName=AF.name;
-    if(A&&A.f&&A.f.items){seg=true;itemName=A.f.items.name;A=await ty(itemName)}
-    if(!A)throw new Error('activity list unreadable');
+    const Qy=await ty('Query');const Me=Qy&&Qy.f.me&&await ty(Qy.f.me.name);
+    const diag=['Query: '+(Qy?Object.keys(Qy.f).join(', '):'none'),'Me: '+(Me?Object.keys(Me.f).join(', '):'none')];
+    /* argument literals: skip/take page; a required enum (or list of enums) such as activity kinds gets every value */
+    const argInfo=async(owner,key)=>{const j=await gql('query($n:String!){__type(name:$n){fields{name args{name type{kind name ofType{kind name ofType{kind name ofType{kind name}}}}}}}}',{n:owner});
+      const f=((j.data&&j.data.__type&&j.data.__type.fields)||[]).find(x=>x.name===key);return f?f.args:[]};
+    const lits=async(args)=>{const out=[];let paged=false,ok=true;
+      for(const a of args){let t=a.type,req=t.kind==='NON_NULL',list=false;while(t.ofType){if(t.kind==='LIST')list=true;t=t.ofType}
+        if(a.name==='skip'||a.name==='take'){paged=true;continue}
+        if(t.kind==='ENUM'&&(req||/kind|type/i.test(a.name))){const e=await gql('query($n:String!){__type(name:$n){enumValues{name}}}',{n:t.name});const v=((e.data&&e.data.__type&&e.data.__type.enumValues)||[]).map(x=>x.name);
+          if(v.length){out.push(`${a.name}:${list?'['+v.join(',')+']':v[0]}`);diag.push(`  arg ${a.name}: ${v.join(', ')}`);continue}}
+        if(req){ok=false;diag.push(`  needs ${a.name} (${t.kind} ${t.name})`)}}
+      return{str:out.join(','),paged,ok}};
+    const cands=[];
+    const addC=(root,owner,F)=>{for(const k of Object.keys(F.f)){const x=F.f[k];if(/activit|session|practice|range/i.test(k)&&['OBJECT','INTERFACE','UNION'].includes(x.kind)&&(x.list||root))cands.push({root,owner,k,x})}};
+    if(Me)addC('me',Qy.f.me.name,Me);
+    if(Qy)for(const k of Object.keys(Qy.f)){const x=Qy.f[k];if(/^(my)?activit/i.test(k)&&['OBJECT','INTERFACE','UNION'].includes(x.kind))cands.push({root:'',owner:'Query',k,x})}
+    /* Me fields with a skip/take segment count too: keep only candidates that turn out to be lists or segments */
+    if(!cands.length)throw new Error('no activity list on this account');
     const MF=[['clubSpeed','Club Speed (mph)','v'],['ballSpeed','Ball Speed (mph)','v'],['smashFactor','Smash Factor',''],['attackAngle','Attack Angle (°)',''],['clubPath','Club Path (°)',''],['faceAngle','Face Angle (°)',''],['faceToPath','Face To Path (°)',''],['dynamicLoft','Dynamic Loft (°)',''],['launchAngle','Launch Angle (°)',''],['launchDirection','Launch Direction (°)',''],['spinRate','Spin Rate (rpm)',''],['spinAxis','Spin Axis',''],['spinLoft','Spin Loft',''],['carry','Carry (yds)','d'],['total','Total (yds)','d'],['carrySide','Carry Side (yds)','d'],['totalSide','Total Side (yds)','d'],['curve','Curve (yds)','d'],['maxHeight','Max Height (yds)','d'],['landingAngle','Landing Angle (°)',''],['hangTime','Hang Time (s)','']];
-    const measOf=async S=>{if(S.f.measurement&&S.f.measurement.kind==='OBJECT'){const M=await ty(S.f.measurement.name);if(M&&M.f.carry)return{mk:'measurement',M}}
-      if(S.f.carry)return{mk:null,M:S};return null};
+    const measOf=async S=>{if(S.f.carry)return{mk:null,M:S};
+      for(const k of ['measurement','measurements','ballData','normalizedMeasurement',...Object.keys(S.f)]){const x=S.f[k];if(!x||x.kind!=='OBJECT'||x.list)continue;const M=await ty(x.name);if(M&&M.f.carry)return{mk:k,M}}
+      return null};
     const clubSel=async F=>{if(!F||!F.f.club)return'';if(F.f.club.kind!=='OBJECT')return'club';const C=await ty(F.f.club.name);const c=sc(C,['clubType','kind','type','name','displayName']);return c.length?`club{${c.join(' ')}}`:''};
     const strokesOf=async(T,depth)=>{
       for(const k of Object.keys(T.f)){const x=T.f[k];if(!x.list||x.kind!=='OBJECT'||!/stroke|shot/i.test(k))continue;const S=await ty(x.name);if(!S)continue;const m=await measOf(S);if(m)return{path:[k],S,...m}}
       if(depth<1)for(const k of Object.keys(T.f)){const x=T.f[k];if(!x.list||x.kind!=='OBJECT')continue;const G=await ty(x.name);if(!G)continue;const r=await strokesOf(G,depth+1);if(r)return{...r,path:[k,...r.path],G}}
       return null};
-    const types=(A.poss.length?A.poss:[itemName]).filter(t=>!/course|scorecard|round|hole/i.test(t));
-    const frags=[];
-    for(const t of types){const T=await ty(t);if(!T)continue;const st=await strokesOf(T,0);if(!st)continue;
-      const mq=sc(st.M,MF.map(m=>m[0]));if(!mq.includes('carry'))continue;
-      const sq=[...sc(st.S,['time','timestamp','createdAt','strokeNumber','shotNumber','isDeleted','isValid']),await clubSel(st.S),st.mk?`${st.mk}{${mq.join(' ')}}`:mq.join(' ')].filter(Boolean).join(' ');
-      const inner=st.path.length===2?`${st.path[0]}{${await clubSel(st.G)} ${st.path[1]}{${sq}}}`:`${st.path[0]}{${sq}}`;
-      const af=[...sc(T,['id','time','createdAt','startedAt','date','kind','hittingSurface','surface']),inner].join(' ');
-      frags.push({t,q:A.poss.length?`... on ${t}{${af}}`:af,st})}
-    if(!frags.length)throw new Error('no range activities with ball data');
-    const paged=AF.args.includes('skip')&&AF.args.includes('take');
+    let C=null,frags=[],seg=false,A=null,L=null;
+    for(const c of cands){
+      let T=await ty(c.x.name),s=false,item=c.x.name;if(!T)continue;
+      if(T.f&&T.f.items){s=true;item=T.f.items.name;T=await ty(item)}else if(!c.x.list)continue;
+      if(!T)continue;
+      const types=(T.poss.length?T.poss:[item]);
+      diag.push(`${c.root?c.root+'.':''}${c.k} -> ${item} (${T.kind})${T.poss.length?': '+types.join(', '):''}`);
+      const fr=[];
+      for(const t of types.filter(t=>!/course|scorecard|round|hole/i.test(t))){const TT=await ty(t);if(!TT)continue;const st=await strokesOf(TT,0);
+        if(!st){diag.push(`  ${t}: no strokes with carry (fields: ${Object.keys(TT.f).join(', ')})`);continue}
+        const mq=sc(st.M,MF.map(m=>m[0]));
+        const sq=[...sc(st.S,['time','timestamp','createdAt','strokeNumber','shotNumber','isDeleted','isValid']),await clubSel(st.S),st.mk?`${st.mk}{${mq.join(' ')}}`:mq.join(' ')].filter(Boolean).join(' ');
+        const inner=st.path.length===2?`${st.path[0]}{${await clubSel(st.G)} ${st.path[1]}{${sq}}}`:`${st.path[0]}{${sq}}`;
+        const af=[...sc(TT,['id','time','createdAt','startedAt','date','kind','hittingSurface','surface']),inner].join(' ');
+        diag.push(`  ${t}: ${st.path.join('.')}${st.mk?'.'+st.mk:''}`);
+        fr.push({t,q:T.poss.length?`... on ${t}{${af}}`:af,st})}
+      if(fr.length){const l=await lits(await argInfo(c.owner,c.k));if(!l.ok)continue;C=c;frags=fr;seg=s;L=l;break}}
+    if(!frags.length){const e=new Error('no practice activities with ball data were found');e.diag=diag.join('\n');throw e}
+    const actK=C.k,paged=L.paged,args=[paged?'skip:$s,take:$t':'',L.str].filter(Boolean).join(',');
     const acts=[];
     for(let skip=0;skip<5000;skip+=25){
       const body=`__typename ${frags.map(f=>f.q).join(' ')}`;
-      const q=`query${paged?'($s:Int,$t:Int)':''}{me{${actK}${paged?'(skip:$s,take:$t)':''}{${seg?`items{${body}} totalCount`:body}}}}`;
-      const j=await gql(q,paged?{s:skip,t:25}:{});const r=j.data.me[actK];const items=seg?r.items:r;
-      acts.push(...(items||[]));say(`Reading your TrackMan range sessions… ${acts.length}`);
+      const inner=`${actK}${args?'('+args+')':''}{${seg?`items{${body}} totalCount`:body}}`;
+      const q=`query${paged?'($s:Int,$t:Int)':''}{${C.root==='me'?`me{${inner}}`:inner}}`;
+      const j=await gql(q,paged?{s:skip,t:25}:{});if(!j.data){const e=new Error((j.errors&&j.errors[0]&&j.errors[0].message)||'TrackMan refused the activity query');e.diag=diag.join('\n')+'\n'+q;throw e}
+      const r=C.root==='me'?j.data.me[actK]:j.data[actK];const items=seg?r.items:r;
+      acts.push(...(items||[]));say(`Reading your TrackMan practice sessions… ${acts.length}`);
       if(!paged||!items||items.length<25||(seg&&r.totalCount<=acts.length))break}
     /* units: the API is metric; ball speed decides */
     const fr=Object.fromEntries(frags.map(f=>[f.t,f.st]));const one=frags[0].st;
@@ -83,7 +108,7 @@ function tmExport(opts){return (async()=>{
       const text=(surf?`Hitting Surface: ${String(surf).replace(/[^\w ]/g,'')}\n`:'')+[hdr,...rowsR].map(r=>r.join(',')).join('\n')+'\n';
       used[date]=(used[date]||0)+1;
       files.push({name:`TrackMan_range_${date}${used[date]>1?'_'+used[date]:''}.csv`,text});shots+=ss.length}
-    return{files,shots,err:null}}
+    return{files,shots,err:null,diag:diag.join('\n')}}
 
   /* ---------- a plain (stored) zip, so many files come down as one ---------- */
   function zipStore(files){
@@ -102,7 +127,7 @@ function tmExport(opts){return (async()=>{
   const host=opts.host||(typeof location!=='undefined'?location.hostname:'');
   if(!opts.fetch&&!/(^|\.)trackmangolf\.com$/.test(host)){say('Open portal.trackmangolf.com, sign in, then tap this bookmark again.',1);return null}
   const F=opts.fetch||fetch.bind(globalThis);
-  say('Reading your TrackMan activities…');
+  say('Reading your TrackMan activities (rounds and practice sessions)…');
   const me=await (await F('/api/account/me',{credentials:'include'})).json();
   if(!me||!me.accessToken){say('You are not signed in to the TrackMan portal. Sign in, then tap this bookmark again.',1);return null}
   const api=opts.api||'https://api.trackmangolf.com/graphql';
@@ -217,6 +242,7 @@ function tmExport(opts){return (async()=>{
   /* range and practice sessions: same signed-in session, every activity that has strokes with ball data */
   let range={files:[],shots:0,err:null};
   if(!opts.roundsOnly)try{range=await tmRange(gql,say,opts)}catch(e){range={files:[],shots:0,err:e}}
+  if(range.err||!range.files.length)opts.diag=(range.err&&range.err.diag)||range.diag||(range.err?String(range.err.message):'');
   if(!rows.length&&!range.files.length){say('Nothing to export: '+(roundsErr?'rounds: '+roundsErr.message+'. ':'no finished rounds with shot data. ')+(range.err?'Range: '+range.err.message+'.':'No range sessions with shot data.'),1);return null}
   const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const now=new Date(),stamp=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -227,7 +253,7 @@ function tmExport(opts){return (async()=>{
   const out=files.length===1?{name:files[0].name,blob:new Blob([files[0].text],{type:'text/csv'})}:{name:`TrackMan_all_${stamp}.zip`,blob:zipStore(files)};
   if(doc&&!opts.noDownload){const a=doc.createElement('a');a.href=URL.createObjectURL(out.blob);a.download=out.name;doc.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
   const parts=[];if(rows.length)parts.push(`${nRounds} round${nRounds>1?'s':''} (${rows.length} shots)`);else if(roundsErr)parts.push('no rounds ('+roundsErr.message+')');
-  if(range.files.length)parts.push(`${range.files.length} range session${range.files.length>1?'s':''} (${range.shots} shots)`);else if(range.err)parts.push('no range sessions ('+range.err.message+')');
+  if(range.files.length)parts.push(`${range.files.length} practice session${range.files.length>1?'s':''} (${range.shots} shots)`);else parts.push('no practice sessions ('+(range.err?range.err.message:'none had ball data')+')');
   say(`Saved ${out.name}: ${parts.join(', ')}. Now open Course Caddie, Data tab, and drop this file on it.`,1);
   return{csv,name,file:out.name,files:files.map(f=>f.name),rounds:nRounds,rows:rows.length,pin:pinOK,range:range.files.length,rangeShots:range.shots,rangeErr:range.err&&range.err.message,roundsErr:roundsErr&&roundsErr.message}
   }catch(e){say('TrackMan export stopped: '+(e&&e.message||e),1);if(opts.throw)throw e;return null}
