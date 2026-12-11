@@ -77,6 +77,13 @@ const css=`
  .mcAlts button[aria-pressed=true]{border-color:var(--acc);background:var(--soft)}
  .mcAlts button small{font-size:12px;color:var(--mute);font-weight:400;margin-left:6px;font-variant-numeric:tabular-nums}
  .mcFoot{display:flex;gap:8px;margin-top:10px}
+ /* pinned bottom bar (Dec 11): the card scrolls on its own, the button row stays at the bottom, clear of the rounded corners */
+ body.mc-play #play.on{position:fixed;inset:0;height:auto;overflow:hidden}
+ .mc{flex:0 1 auto;min-height:0;max-height:60%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:0}
+ .mc::-webkit-scrollbar{display:none}
+ .mc:has(>.mcFoot[hidden]),body.mc-p3 .mc{padding-bottom:max(34px,calc(12px + env(safe-area-inset-bottom,0px)))}
+ .mcFoot{position:sticky;bottom:0;z-index:3;margin:10px -20px 0;padding:10px 20px max(34px,calc(12px + env(safe-area-inset-bottom,0px)));background:var(--panel)}
+ .mc.mcMore .mcFoot{box-shadow:0 -1px 0 var(--line),0 -10px 14px -10px #0006}
  .mcFoot button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:14px;background:transparent;font-weight:500;font-size:15px;cursor:pointer;color:var(--ink)}
  .mcTy{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-bottom:14px}
  .mcTy input,.mcTy select{width:100%;min-height:48px;font-size:18px;background:transparent}
@@ -227,5 +234,10 @@ menu.addEventListener('click',e=>{if(e.target===menu){menu.close();return}const 
 const mn=Q('#mapNote');let mnLast='',mnT=0,gpsTap=0;
 document.addEventListener('click',e=>{if(e.target.closest?.('#gpsBtn,[data-go="gps"]'))gpsTap=Date.now()},true);
 new MutationObserver(()=>{if(!mq.matches)return;let t=mn.textContent;if(/Simulate/.test(t)){t=t.replace(/Press Simulate again/,'Tap Next shot again').replace(/Simulate/g,'Next shot');mn.textContent=t}if(t===mnLast)return;mnLast=t;if(!(Date.now()-gpsTap<20000||/^Import/.test(t)))return;mn.classList.add('mcShow');clearTimeout(mnT);mnT=setTimeout(()=>mn.classList.remove('mcShow'),t.length>90?6500:4000)}).observe(mn,{childList:true,characterData:true,subtree:true});
+/* pinned bottom bar: shade the bar while more of the card sits under it; new hole starts at the top */
+{const mc=Q('#mc');if(mc){const more=()=>mc.classList.toggle('mcMore',mc.scrollHeight-mc.scrollTop-mc.clientHeight>4);
+ mc.addEventListener('scroll',more,{passive:true});new MutationObserver(()=>requestAnimationFrame(more)).observe(mc,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']});
+ if(window.ResizeObserver)new ResizeObserver(more).observe(mc);
+ const hn=Q('#hNum');let hLast=hn&&hn.textContent;if(hn)new MutationObserver(()=>{if(hn.textContent===hLast)return;hLast=hn.textContent;mc.scrollTop=0;more()}).observe(hn,{childList:true,characterData:true,subtree:true});more()}}
 later();
 })();
