@@ -121,9 +121,16 @@ function render(){const box=$('#trBody');if(!box)return;$('#trBase').value=T.bas
   o+=`<p class="muted" style="margin-bottom:0">Short game is every shot from inside 30 yds that is not on the green, so chips and bunker shots; approach is every other shot not from a par 4 or 5 tee, so par 3 tee shots count as approaches. Penalty strokes are charged to the shot that caused them. When the CSV has no hole length (${est} hole${est===1?'':'s'} here), the start is the drive plus what was left, which can be a few yards long on doglegs. In My bag, an on-course swing counts only when it carried within 15% of that club's usual carry (so partial wedges and mishits stay out), and course shots count up to three times each so a handful of them still move a club's pattern. The PGA Tour baseline follows Mark Broadie's published tables; the average amateur is the table the caddie uses on the Play tab.</p>`;
   box.innerHTML=o}
 
+/* the same round imported twice (say, read by hand first, then from the TrackMan export) has the same day, holes and strokes,
+   even if the name differs; keep the first one's name (it may have been corrected) and take the new shots */
+const strokesOf=R=>{const c=R.columns,ix=k=>c.indexOf(k);let n=0;const hs=new Set();for(const r of R.rows){hs.add(r[ix('hole')]);const cl=(r[ix('club')]||'').toLowerCase(),a=parseFloat(r[ix('auto_finish')]);n+=cl==='auto'?(a||0):cl==='penalty'?(a||1):1}return n+'/'+hs.size};
+function sameRound(r){const k=strokesOf(r);return T.list.find(x=>x.date===r.date&&x.id!==r.id&&strokesOf(x)===k&&!T.list.some(y=>y!==x&&y.id===r.id))}
 $('#trIn')?.addEventListener('change',async e=>{const msgs=[];
   for(const f of e.target.files){try{const rs=parseRounds(await f.text());let add=0,upd=0;
-      for(const r of rs){if(T.list.some(x=>x.id===r.id))upd++;else add++;r.file=f.name;await put(r)}
+      for(const r of rs){const same=T.list.find(x=>x.id===r.id)||sameRound(r);
+        if(same){upd++;if(same.id!==r.id){r.id=same.id;r.course=same.course;r.round=same.round;
+          const ci=r.columns.indexOf('course'),ri=r.columns.indexOf('round');r.rows.forEach(w=>{if(ci>=0)w[ci]=same.course;if(ri>=0)w[ri]=same.round})}}
+        else add++;r.file=f.name;await put(r)}
       msgs.push(`${f.name}: ${add} round${add===1?'':'s'} added`+(upd?`, ${upd} updated`:''))}
     catch(err){msgs.push(`${f.name}: couldn't read (${err.message})`)}}
   e.target.value='';$('#trMsg').innerHTML=msgs.map(m=>`<div class="msg">${esc(m)}</div>`).join('');render();pushBlend()});

@@ -47,7 +47,7 @@ if(host&&!Q('#dimCard'))host.insertAdjacentHTML('afterbegin',`<div class="card" 
   <div id="dimOut" aria-live="polite"></div>
   <details id="dimHelp"><summary>Which files to grab</summary><ul>
     <li><b>TrackMan range sessions:</b> the CSV you export for each practice session (TrackMan names them like <i>ShotData_2026-08-11.csv</i>). Pick all of them at once. Rows marked Average are skipped.</li>
-    <li><b>TrackMan course rounds:</b> a shot-by-shot CSV of your rounds (columns round, course, hole, par, shot, club, distance, lie and distance left). Claude can build it for you from your TrackMan rounds.</li>
+    <li><b>TrackMan course rounds:</b> a shot-by-shot CSV of your rounds (columns round, course, hole, par, shot, club, distance, lie and distance left). Get it in one tap with <i>Get your TrackMan rounds</i> above.</li>
     <li><b>18Birdies:</b> the .json file from your 18Birdies data archive. Import a newer archive any time: only new rounds are added.</li>
     <li>A .zip of any of these works too, so you can drop one bundle.</li>
   </ul></details>
@@ -114,15 +114,16 @@ async function importAll(list){
   finally{busy=false}}
 
 function render(res,skipped){
-  const items=[];let shots=0,tr=0,b18=0;
+  const items=[];let shots=0,tr=0,b18=0,trU=0;
   for(const[k,ms]of res)for(const m of ms){const i=m.indexOf(': ');const f=i>0?m.slice(0,i):'',r=i>0?m.slice(i+2):m;
     if(k==='tm'){const x=r.match(/^(\d+) shots added/);if(x)shots+=+x[1]}
-    if(k==='tr'){const x=r.match(/^(\d+) rounds? added/);if(x)tr+=+x[1]}
+    if(k==='tr'){const x=r.match(/^(\d+) rounds? added/);if(x)tr+=+x[1];const u=r.match(/(\d+) updated/);if(u)trU+=+u[1]}
     if(k==='b18'){const x=r.match(/^(\d+) new round/);if(x)b18+=+x[1]}
     items.push(`<li><span class="pill">${KIND[k]}</span><span class="f">${esc(f||'')}</span><span class="r">${esc(r)}</span></li>`)}
   for(const[f,why]of skipped)items.push(`<li><span class="pill">Skipped</span><span class="f">${esc(f)}</span><span class="r">${esc(why)}</span></li>`);
   const parts=[];if(shots)parts.push(`${shots} TrackMan shots`);if(tr)parts.push(`${tr} course round${tr>1?'s':''}`);if(b18)parts.push(`${b18} 18Birdies round${b18>1?'s':''}`);
-  const sum=parts.length?`Added ${parts.join(', ').replace(/, ([^,]*)$/,' and $1')}.`:res.length?'Nothing new: everything in these files was already imported.':'No TrackMan or 18Birdies data found in these files.';
+  const upd=trU?` Updated ${trU} course round${trU>1?'s':''} you had already.`:'';
+  const sum=parts.length?`Added ${parts.join(', ').replace(/, ([^,]*)$/,' and $1')}.${upd}`:res.length?(trU?`Updated ${trU} course round${trU>1?'s':''} you had already; nothing new.`:'Nothing new: everything in these files was already imported.'):'No TrackMan or 18Birdies data found in these files.';
   const next=[];if(shots||res.some(r=>r[0]==='tm'))next.push('<button type="button" class="btn" data-dim-go="bag">See my bag</button>');if(tr||b18||res.some(r=>r[0]!=='tm'))next.push('<button type="button" class="btn" data-dim-go="game">See my game</button>');
   if(res.length)next.push('<button type="button" class="btn" data-dim-go="play">Go play</button>');
   const list=`<ul class="dimList">${items.join('')}</ul>`;
