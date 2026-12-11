@@ -7,7 +7,7 @@ description: Add a golfer's own data to their Course Caddie app from chat - Trac
 
 Everything goes into the golfer's **own** Course Caddie copy, under `data/users/<id>/`, which only they can read. The app picks it up the next time it opens.
 
-The golfer can also do this themselves in one step: in the app, Data tab, **Import your data** takes TrackMan session CSVs, TrackMan course-round CSVs, the 18Birdies .json archive and a .zip of any of them together (or a drop anywhere on the page), recognises each file by its contents and skips what is already stored. Point them there when they would rather not send files through chat.
+The golfer can also do this themselves in one step: in the app, Data tab, **Import your data** takes TrackMan session CSVs, TrackMan course-round CSVs (from the app's own TrackMan export bookmark, below), the 18Birdies .json archive and a .zip of any of them together (or a drop anywhere on the page), recognises each file by its contents and skips what is already stored. Point them there when they would rather not send files through chat.
 
 ## 0. Find their app
 
@@ -26,6 +26,16 @@ One CSV per session, exported from TrackMan (Range, Performance Studio or the ap
 4. Tip to pass on: mat sessions overstate roll for irons and wedges; the app's My bag tab lets them enter on-course carries.
 
 Each document: `{id, date, file, surface, columns, rows}`, 28 columns (date, session, club, shot, clubSpeed, ballSpeed, smash, attackAngle, clubPath, faceAngle, faceToPath, dynamicLoft, launchAngle, launchDir, spinRate, spinAxis, spinLoft, carry, total, carrySide, totalSide, curve, maxHeight, landingAngle, hangTime, lowPoint, impactHeight, impactOffset), null where missing. A CSV over ~1,000 shots is too big for one document: split it.
+
+## TrackMan course rounds (shot by shot)
+
+Rounds played in the TrackMan app (simulator or course play) are in the golfer's TrackMan account, not in a file. The app has a one-tap export for them: Data tab, **Get your TrackMan rounds**.
+
+1. The golfer adds the **TrackMan → Caddie** bookmark once (drag it to the bookmarks bar; on iPhone, paste *Copy bookmark* as the address of a Safari bookmark).
+2. They open `portal.trackmangolf.com`, sign in with the TrackMan app's account and tap the bookmark. It reads their finished rounds through their own signed-in page (it asks TrackMan's API which fields exist first, so it keeps working if fields are added) and downloads `TrackMan_course_rounds_<date>.csv`. Nothing leaves their device except the requests to TrackMan.
+3. They drop that file on the Data tab. Rounds already imported (same day, holes and strokes, even under a different course name) are updated in place and keep their name, so re-running it after every session is safe.
+
+Columns: `round, course, tee, hole, par, hole_yds, shot, club, dist_yds, result_lie, to_hole_after, auto_finish, ball_speed, carry, carry_side_ft, launch_dir, smash, spin_axis`. Putts TrackMan finished for the player are one `auto` row with the count in `auto_finish`; penalties are a `penalty` row. Do not run the export yourself with the golfer's TrackMan session: point them to the bookmark. If they send the CSV in chat, they can drop it in the app themselves, or you can hand it to them as is.
 
 ## 18Birdies history (archive JSON)
 
