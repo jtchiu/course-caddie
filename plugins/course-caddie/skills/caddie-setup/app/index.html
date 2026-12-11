@@ -42,6 +42,8 @@ main>section{display:none}main>section.on{display:block}
 .mapwrap{flex:1;position:relative;background:var(--rough);overflow:hidden;touch-action:manipulation}
 #map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .holebar{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:2px;background:var(--over);border-radius:99px;padding:4px}
+.viewReset{position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;border-radius:99px;background:var(--over);color:var(--ink);font:inherit;font-weight:500;font-size:15px;cursor:pointer}.viewReset[hidden]{display:none}
+@media(max-width:900px){body.mc-play .viewReset{right:10px;top:auto;bottom:86px}}
 .holebar button{width:44px;height:44px;border:0;border-radius:99px;background:transparent;display:grid;place-items:center;cursor:pointer}
 .holebar button:hover{background:var(--soft)}
 .hole{padding:0 8px;font-size:15px;white-space:nowrap}
@@ -207,6 +209,7 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
       <span class="hole"><b>Hole <span id="hNum">1</span></b> <span id="hPar">Par 4</span>, <span id="hYds">0 yds</span> <small id="hHcp"></small></span>
       <button id="nextH" aria-label="Next hole"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
+    <button class="viewReset" id="viewReset" hidden aria-label="Reset the map view to this shot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>Reset view</button>
     <div class="mapfoot">
       <div class="tools">
         <button class="btn" id="modeBall" aria-pressed="true">Ball</button>
@@ -644,15 +647,40 @@ function mapPad(svg){const mr=svg.getBoundingClientRect();if(!mr.height)return[7
   const hb=$('.holebar')?.getBoundingClientRect(),tp=hb&&hb.height?Math.max(40,hb.bottom-mr.top+14):76;
   const ph=document.body.classList.contains('mc-play')&&matchMedia('(max-width:900px)').matches,bo=$(ph?'.mcTools':'.mapfoot'),br=bo?.getBoundingClientRect();
   const bp=br&&br.height?Math.max(24,mr.bottom-br.top+14):28;return[tp,bp]}
+/* phone framing: the ball and where this shot lands (2-in-3 pattern + aim). Pin mode shows the whole hole;
+   on the green, short of it, or with the green in reach, the pin and green are framed too. Never tighter than min yds. */
+const MV={key:'',k:1,dx:0,dy:0};
+window.__ccMV=MV;
+function isPhoneMap(){return document.body.classList.contains('mc-play')&&matchMedia('(max-width:900px)').matches}
+function shotFrame(results,H){
+  if(!isPhoneMap()||S.mode==='pin'||!VIEW)return null;
+  const B=S.ball,P=S.pin,D=dist(B,P),sel=results&&(results.find(r=>r.club.id===S.sel)||results[0]),pts=[toV(B)];let min=36;
+  const addGreen=()=>{pts.push(toV(P));for(const F of H.f.green)if(F.p.some(p=>dist(p,P)<45))for(const p of F.p)pts.push(toV(p))};
+  if(!sel||sel.putt||!sel.club?.ell){addGreen();min=D<12?26:36}
+  else{const f=sel.f,r=[f[1],-f[0]],c=sel.club,map=(sd,dd)=>toV([B[0]+f[0]*dd+r[0]*sd,B[1]+f[1]*dd+r[1]*sd]);
+    for(const q of ellPts(c.ell,2.448))pts.push(map(q[0],q[1]));pts.push(map(0,c.total>=D-15?D:c.total));
+    if(c.total>=D-40||S.mode==='aim')addGreen();min=Math.max(40,Math.min(70,c.total*.3))}
+  let[x0,y0,x1,y1]=bbox(pts);
+  if(x1-x0<min){const m=(x0+x1)/2;x0=m-min/2;x1=m+min/2}
+  if(y1-y0<min){const m=(y0+y1)/2;y0=m-min/2;y1=m+min/2}
+  return[x0,y0,x1,y1]}
+function viewBtn(){const b=$('#viewReset');if(b)b.hidden=MV.k===1&&!MV.dx&&!MV.dy}
 function drawMap(results){
   const svg=$('#map'),H=holeData(),h=H.h,tee=h.tees[S.tee]||Object.values(h.tees)[0];
   const g=h.pin,u0=[g[0]-tee[0],g[1]-tee[1]],L=Math.hypot(...u0),u=[u0[0]/L,u0[1]/L];
   VIEW={B0:tee,u,r:[u[1],-u[0]]};
-  const pts=[...Object.values(h.tees),...h.line,S.ball,S.pin].map(toV);
-  for(const k of['green','fairway'])for(const F of H.f[k])for(const p of F.p)pts.push(toV(p));
-  let[x0,y0,x1,y1]=bbox(pts);x0-=20;x1+=20;y0-=25;y1+=15;
-  const W=svg.clientWidth||400,Hh=svg.clientHeight||600,[tp,bp]=mapPad(svg),s=Math.max((x1-x0)/Math.max(W-40,120),(y1-y0)/Math.max(Hh-tp-bp,160)),cx=(x0+x1)/2,cy=(y0+y1)/2+(bp-tp)*s/2;
-  const vb=[cx-W*s/2,cy-Hh*s/2,W*s,Hh*s];svg.setAttribute('viewBox',vb.join(' '));S.scale=s;
+  const W=svg.clientWidth||400,Hh=svg.clientHeight||600,[tp,bp]=mapPad(svg),fr=shotFrame(results,H);let s,cx,cy;
+  if(fr){/* phone: the current shot fills the view (start point + landing pattern), with room for the labels and the flag */
+    const[x0,y0,x1,y1]=fr,pl=Math.min(64,W*.16),pt=40,pb=22;s=Math.max((x1-x0)/Math.max(W-2*pl,120),(y1-y0)/Math.max(Hh-tp-bp-pt-pb,140));cx=(x0+x1)/2;cy=(y0+y1)/2+(Hh/2-(tp+pt+Hh-bp-pb)/2)*s}
+  else{const pts=[...Object.values(h.tees),...h.line,S.ball,S.pin].map(toV);
+    for(const k of['green','fairway'])for(const F of H.f[k])for(const p of F.p)pts.push(toV(p));
+    let[x0,y0,x1,y1]=bbox(pts);x0-=20;x1+=20;y0-=25;y1+=15;
+    s=Math.max((x1-x0)/Math.max(W-40,120),(y1-y0)/Math.max(Hh-tp-bp,160));cx=(x0+x1)/2;cy=(y0+y1)/2+(bp-tp)*s/2}
+  /* drag / pinch / wheel sit on top of the auto frame until the shot changes */
+  const mk=[S.course?.id,S.hole,S.tee,S.ball.join(),S.pin.join(),S.sel,S.mode,S.typed?S.typed.D+S.typed.lie:'',!!fr].join('|');
+  if(MV.key!==mk)Object.assign(MV,{key:mk,k:1,dx:0,dy:0});MV.cx0=cx;MV.cy0=cy;MV.s0=s;
+  s/=MV.k;cx+=MV.dx;cy+=MV.dy;MV.W=W;MV.H=Hh;
+  const vb=[cx-W*s/2,cy-Hh*s/2,W*s,Hh*s];svg.setAttribute('viewBox',vb.join(' '));S.scale=s;viewBtn();
   const sty={trees:'fill:var(--trees)',fairway:'fill:var(--fw)',tee:'fill:var(--tee)',green:'fill:var(--gr)',sand:'fill:var(--sand)',water:'fill:var(--water)'};
   let o=`<rect x="${vb[0]-500}" y="${vb[1]-500}" width="${vb[2]+1000}" height="${vb[3]+1000}" fill="var(--rough)"/>`;
   for(const k of['trees','fairway','tee','green','sand','water'])for(const F of H.f[k])o+=`<path d="${path(F.p)}" style="${sty[k]}"/>`;
@@ -788,6 +816,23 @@ $('#modeBall').onclick=()=>setMode('ball');$('#modePin').onclick=()=>setMode('pi
 $('#map').addEventListener('click',e=>{const svg=$('#map'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const m=svg.getScreenCTM();if(!m||!VIEW)return;const v=pt.matrixTransform(m.inverse()),w=fromV(v.x,v.y);
   if(S.mode==='aim'){S.aimAt=w;render();return}
   pushHist();if(S.mode==='ball')S.ball=w;else S.pin=w;S.sel=null;S.aimAt=null;render()});
+/* drag to pan, pinch (or wheel) to zoom. A drag never places anything: the click that follows it is swallowed. */
+{const svg=$('#map'),P=new Map();let st=null,moved=false,supp=0,wt=0;svg.style.touchAction='none';
+  const cen=a=>({x:a.reduce((t,p)=>t+p.x,0)/a.length,y:a.reduce((t,p)=>t+p.y,0)/a.length}),spr=a=>a.length<2?0:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+  const begin=()=>{const a=[...P.values()],vb=svg.viewBox.baseVal;st=a.length&&vb&&vb.width?{vb:[vb.x,vb.y,vb.width,vb.height],c:cen(a),d:spr(a),k:MV.k}:null};
+  const apply=(k,wx,wy,px,py,rect)=>{k=Math.min(12,Math.max(.3,k));const u=MV.s0/k,x=wx-(px-rect.left)*u,y=wy-(py-rect.top)*u,w=MV.W*u,h=MV.H*u;
+    svg.setAttribute('viewBox',[x,y,w,h].join(' '));MV.k=k;MV.dx=x+w/2-MV.cx0;MV.dy=y+h/2-MV.cy0;S.scale=u;viewBtn()};
+  svg.addEventListener('pointerdown',e=>{if(e.button>0||!MV.s0)return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size>1)moved=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}begin()});
+  svg.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!st)return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});const a=[...P.values()],c=cen(a);
+    if(!moved&&Math.hypot(c.x-st.c.x,c.y-st.c.y)<9)return;moved=true;e.preventDefault();
+    const rect=svg.getBoundingClientRect(),u0=st.vb[2]/rect.width,wx=st.vb[0]+(st.c.x-rect.left)*u0,wy=st.vb[1]+(st.c.y-rect.top)*u0,z=a.length>1&&st.d>10?spr(a)/st.d:1;
+    apply(st.k*z,wx,wy,c.x,c.y,rect)});
+  const end=e=>{if(!P.delete(e.pointerId))return;if(P.size){begin();return}st=null;if(moved){supp=Date.now();moved=false;if(S.lastRes)drawMap(S.lastRes)}};
+  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  window.addEventListener('click',e=>{if(Date.now()-supp<450&&svg.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}},true);
+  svg.addEventListener('wheel',e=>{const vb=svg.viewBox.baseVal;if(!vb||!vb.width||!MV.s0)return;e.preventDefault();const rect=svg.getBoundingClientRect(),u=vb.width/rect.width,wx=vb.x+(e.clientX-rect.left)*u,wy=vb.y+(e.clientY-rect.top)*u;
+    apply(MV.k*Math.exp(-e.deltaY*.0015),wx,wy,e.clientX,e.clientY,rect);clearTimeout(wt);wt=setTimeout(()=>S.lastRes&&drawMap(S.lastRes),180)},{passive:false});
+  $('#viewReset').onclick=()=>{MV.k=1;MV.dx=0;MV.dy=0;if(S.lastRes)drawMap(S.lastRes)}}
 function pushHist(){(S.hist||(S.hist=[])).push({ball:[...S.ball],pin:[...S.pin]});if(S.hist.length>30)S.hist.shift();$('#undoBtn').hidden=false}
 $('#undoBtn').onclick=()=>{const h=S.hist?.pop();if(!h)return;S.ball=h.ball;S.pin=h.pin;S.sel=null;S.aimAt=null;S.cache=null;$('#undoBtn').hidden=!S.hist.length;render();$('#mapNote').textContent='Moved back.'};
 $('#alts').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;S.sel=tr.dataset.c;render()});
@@ -796,14 +841,17 @@ $('#alts').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)r
 /* GPS: the Claude viewer usually blocks location; fall back to tapping */
 $('#gpsBtn').onclick=()=>{
   const c=S.course;
-  if(!c.origin||c.demo){S.gps='GPS needs a mapped course; tap where your ball is. ';render();return}
+  if(!c.origin||c.demo){S.gps=c.demo?'GPS needs a real course; tap where your ball is. ':`${c.name} has no GPS coordinates yet (traced from a course plan), so tap where your ball is. Menu > Check GPS shows whether location works. `;render();return}
   if(!navigator.geolocation){S.gps='This viewer has no GPS. Tap to place your ball. ';render();return}
   S.gps='Finding you… ';render();
   navigator.geolocation.getCurrentPosition(p=>{
     const[lat0,lon0]=c.origin,y=(p.coords.latitude-lat0)*110574*1.09361,x=(p.coords.longitude-lon0)*111320*Math.cos(lat0*Math.PI/180)*1.09361;
-    const pin=S.pin,far=dist([x,y],pin);
-    if(far>1200){S.gps=`GPS says you're ${Math.round(far)} yds from this green. Tap to place your ball. `}else{S.ball=[x,y];S.gps=`GPS fix ±${Math.round(p.coords.accuracy*1.09)} yds. `}render()},
-   ()=>{S.gps='Location is blocked in this viewer. Tap where your ball is. ';render()},{enableHighAccuracy:true,timeout:9000,maximumAge:5000})};
+    const pin=S.pin,far=dist([x,y],pin),L=window.__ccGps?.locate(c,p.coords.latitude,p.coords.longitude),acc=Math.round(p.coords.accuracy*1.09);
+    if(far>1200||(L&&L.off>=60)){S.gps=`GPS says you're ${far>3520?(far/1760).toFixed(1)+' miles':Math.round(far)+' yds'} from this green. Tap to place your ball. `}
+    else if(L&&L.hole!==S.hole&&holeOff(L.p)>60){S.gps=`GPS puts you on hole ${L.hole} (±${acc} yds), not hole ${S.hole}. Change holes with the arrows, or tap to place your ball. `}
+    else{pushHist();S.ball=[x,y];S.sel=null;S.aimAt=null;S.gps=`GPS fix ±${acc} yds. `}render()},
+   e=>{S.gps=e.code===1?'Location was refused: the Claude viewer may not pass it to this page, or it is off for Claude in iPhone Settings. Menu > Check GPS has details. Tap where your ball is. ':e.code===3?'GPS timed out (indoors?). Tap where your ball is, or try again outside. ':'No GPS position yet. Tap where your ball is. ';render()},{enableHighAccuracy:true,timeout:12000,maximumAge:5000})};
+function holeOff(p){const h=S.course.holes[S.hole-1];return window.__ccGps?(()=>{const L=h.line?.length>1?h.line:[Object.values(h.tees)[0],h.pin];let d=1e9;for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));d=Math.min(d,Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy))}return d})():0}
 
 /* ---------- bag ---------- */
 function renderBag(){
@@ -1163,6 +1211,7 @@ render();
 <script src="js/sg-combined.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/club-check.js"></script>
+<script src="js/gps-check.js"></script>
 <script src="js/layout.js"></script>
 </body>
 </html>
