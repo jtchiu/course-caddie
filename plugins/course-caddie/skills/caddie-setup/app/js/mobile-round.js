@@ -35,8 +35,9 @@ const css=`
  .mcHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
  .mcClubB{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0;border:0;background:transparent;font-size:clamp(28px,8.6vw,36px);font-weight:500;letter-spacing:-.02em;line-height:1;color:var(--acc);cursor:pointer;text-align:left}
  .mcClubB i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:99px;background:var(--soft)}
+ .mcCredit{font-size:11.5px;color:var(--mute);padding:10px 16px 4px;line-height:1.35}
  .mcCarry{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:end}
- .mcCarry .mcFb b{font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+ .mcDist{display:flex;gap:16px;align-items:flex-end}.mcDist div{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);white-space:nowrap}.mcDist b{color:var(--ink);font-weight:400;font-variant-numeric:tabular-nums;line-height:.9;letter-spacing:-.03em}.mcDist .c b{font-size:clamp(44px,13vw,54px)}.mcDist .t b{font-size:26px;color:var(--mute)}
  .mcCarry .mcClubB{font-size:clamp(26px,7.6vw,32px);min-height:44px}
  .mcPin{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:center}.mcPin b{color:var(--ink);font-weight:600;font-size:16px;margin-left:3px}
  body.mc-aimmode .holebar,body.mc-aimmode .mcBar,body.mc-aimmode .mcTools,body.mc-aimmode .viewReset{display:none!important}
@@ -127,6 +128,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog class="mcMenu" id="mcMenu"
 <li><button data-go="bag">My bag</button></li>
 <li><button data-go="game">My game</button></li>
 <li><button data-go="data">Data and courses</button></li>
+<li class="mcCredit">Map data © OpenStreetMap contributors (ODbL) where the course is mapped there</li>
 </ul></dialog>`);
 
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -166,7 +168,7 @@ function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),r
   const pin=`<div class="mcPin" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b></div>`;
   const cc=sel.club,carry=Math.round(cc.fly||cc.carry||0),tot=Math.round(cc.total||0);
   const many=R.filter(r=>!r.manual).length>1;
-  body.innerHTML=`<div class="mcCarry"><div class="mcY"><b>${carry||Math.round(D)}</b><div class="mcFb">${carry?`<div>carry</div><div><b>${tot}</b> total</div>`:'<div>yards to the pin</div>'}</div></div><div><button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button><div class="mcAim">${esc(aim)}</div>${note?`<div class="mcNote">${note}</div>`:''}</div></div>${next.replace('PINSLOT',pin)}`;
+  body.innerHTML=`<div class="mcCarry">${carry?`<div class="mcDist"><div class="c">Carry<b>${carry}</b></div>${tot?`<div class="t">Total<b>${tot}</b></div>`:''}</div>`:`<div class="mcDist"><div class="c">To the pin<b>${Math.round(D)}</b></div></div>`}<div><button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button><div class="mcAim">${esc(aim)}</div>${note?`<div class="mcNote">${note}</div>`:''}</div></div>${next.replace('PINSLOT',pin)}`;
   if(Q('#mcCmp').open)fillCmp();
 }
 /* compare clubs: the alternatives the "Or hit" row used to show, with aim distance, spread and what's left */
@@ -218,7 +220,9 @@ menu.addEventListener('click',e=>{if(e.target===menu){menu.close();return}const 
 /* when the course or tee changes inside the sheet, go straight back to the map */
 ['#courseSel','#teeSel'].forEach(s=>Q(s)?.addEventListener('change',()=>{if(mq.matches&&document.body.classList.contains('mc-side')&&Q('.mcTop b').textContent==='Course and tees')setTimeout(closeSide,50)}));
 /* map note: show it as a short toast when it changes, so it doesn't sit over the green */
-const mn=Q('#mapNote');let mnLast='',mnT=0;
-new MutationObserver(()=>{if(!mq.matches)return;let t=mn.textContent;if(/Simulate/.test(t)){t=t.replace(/Press Simulate again/,'Tap Next shot again').replace(/Simulate/g,'Next shot');mn.textContent=t}if(t===mnLast)return;mnLast=t;mn.classList.add('mcShow');clearTimeout(mnT);mnT=setTimeout(()=>mn.classList.remove('mcShow'),t.length>90?6500:4000)}).observe(mn,{childList:true,characterData:true,subtree:true});
+/* Justin: the note took too much room on the phone. Show it only for a GPS answer or a missing-data warning. */
+const mn=Q('#mapNote');let mnLast='',mnT=0,gpsTap=0;
+document.addEventListener('click',e=>{if(e.target.closest?.('#gpsBtn,[data-go="gps"]'))gpsTap=Date.now()},true);
+new MutationObserver(()=>{if(!mq.matches)return;let t=mn.textContent;if(/Simulate/.test(t)){t=t.replace(/Press Simulate again/,'Tap Next shot again').replace(/Simulate/g,'Next shot');mn.textContent=t}if(t===mnLast)return;mnLast=t;if(!(Date.now()-gpsTap<20000||/^Import/.test(t)))return;mn.classList.add('mcShow');clearTimeout(mnT);mnT=setTimeout(()=>mn.classList.remove('mcShow'),t.length>90?6500:4000)}).observe(mn,{childList:true,characterData:true,subtree:true});
 later();
 })();
