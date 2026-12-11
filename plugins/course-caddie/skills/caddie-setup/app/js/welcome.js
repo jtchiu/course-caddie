@@ -126,7 +126,7 @@ function fallbackItems(){const s=S(),off=window.__ccOff,w=off?.state?.warmed,tod
 function paintReady(){const box=Q('#wsReady'),rd=window.__ccReady;
   if(rd&&!readyUnsub&&rd.onChange){readyUnsub=rd.onChange(()=>{if(!el.hidden)paintReady()})||true}
   const items=rd?.items?rd.items():fallbackItems();
-  box.innerHTML=items.map((x,i)=>`<button type="button" class="wsRow" data-i="${i}"${x.fix?'':' disabled'}><i class="${x.ok===true?'y':x.ok===false?'n':''}" aria-hidden="true"></i><span>${esc(x.label)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</span><em>${x.ok===true?'Done':x.fix?'Open':''}</em></button>`).join('');
+  box.innerHTML=items.map((x,i)=>`<button type="button" class="wsRow" data-i="${i}"${x.fix?'':' disabled'}><i class="${x.ok===true?'y':x.ok===false?'n':''}" aria-hidden="true"></i><span>${esc(x.label)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</span><em>${x.ok===true?'Done':x.fix?esc(x.fixLabel||'Open'):''}</em></button>`).join('');
   box._items=items;Q('#wsReadyC').hidden=!items.length}
 Q('#wsReady').addEventListener('click',e=>{const b=e.target.closest('.wsRow');if(!b)return;const x=Q('#wsReady')._items?.[+b.dataset.i];if(x?.fix)x.fix()});
 
