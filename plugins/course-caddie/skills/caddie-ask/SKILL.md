@@ -13,6 +13,7 @@ Answers come from the golfer's **own** shots and rounds in their Course Caddie c
 2. Pull only what the question needs and save each as a JSON list of documents in a working folder:
    - shots: `db_list` `data/users/<id>/lists/sessions` (page through `nextCursor`) -> `sessions.json`
    - switched-off sessions: `db_get` `data/users/<id>/prefs` -> `prefs.json` (its `off` map lists session ids the golfer excluded)
+   - handicap and goal: `db_get` `data/users/<id>/profile` (`handicap.official`, `handicap.trackman`, `handicap.use`, `goal.target`, `goal.by`, `homeCourse`). Real-round index (official, else the 18Birdies estimate) drives score predictions; the TrackMan handicap is simulator potential.
    - on-course carries they entered: `db_get` `data/users/<id>/oncourse` -> `oncourse.json` (may not exist)
    - grass-day carries they logged: `db_list` `data/users/<id>/lists/grass` -> `grass.json` (may be empty; range-ball factor is the app's own setting, pass it as `--range-balls 5` if they told you)
    - 18Birdies rounds: `db_list` `data/users/<id>/lists/rounds18b` -> `rounds.json`

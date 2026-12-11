@@ -118,7 +118,7 @@ function setCheckin(k,v){const cur=CK&&CK.date===iso()?CK:{feel:'normal',miss:'n
   if(LIVE&&!LIVE.done&&LIVE.date===iso()){LIVE.checkin={feel:CK.feel,miss:CK.miss};save()}
   const s=S();if(s)s.cache=null;window.__ccRefresh?.()}
 function startRound(P){P=P||sheet();if(!P)return null;
-  LIVE={id:iso()+'_'+P.course,date:iso(),course:P.course,courseName:P.courseName,tee:P.tee,par:P.par,exp:P.exp,target:P.target,hist:P.hist,keys:P.keys,holes:P.holes.map(({n,par,yds,t,exp,a})=>({n,par,yds,t,exp,a})),scores:{},checkin:CK&&CK.date===iso()?{feel:CK.feel,miss:CK.miss}:null,hcp:window.__ccPlan?.ix??null,ts:Date.now()};
+  LIVE={id:iso()+'_'+P.course,date:iso(),course:P.course,courseName:P.courseName,tee:P.tee,par:P.par,exp:P.exp,target:P.target,hist:P.hist,keys:P.keys,holes:P.holes.map(({n,par,yds,t,exp,a})=>({n,par,yds,t,exp,a})),scores:{},checkin:CK&&CK.date===iso()?{feel:CK.feel,miss:CK.miss}:null,hcp:window.__ccProfile?.hcp()??window.__ccPlan?.ix??null,ts:Date.now()};
   save();strip();return P}
 function endRound(){if(!LIVE)return null;LIVE.done=true;LIVE.ts=Date.now();save();const d=LIVE;LIVE=null;LSs('live',null);strip();return d}
 async function open(){const s=S();if(!s)return;Q('#rpBody').innerHTML='<p class="gp">Working out today…</p>';Q('#rpBar').innerHTML='';if(!dlg.open)dlg.showModal?dlg.showModal():dlg.setAttribute('open','');
@@ -142,7 +142,7 @@ function pace(){const L=LIVE,st=status(),n=L.holes.length,rem=L.holes.filter(h=>
   const Hv=L.hist?.v??null,gap=Hv!=null?(Hv-L.exp)/n:0,base=h=>useB?B[h.n]:h.exp+gap,avg=L.holes.reduce((a,h)=>a+base(h),0);
   const k=st.done.length,form=k?(st.tot-st.done.reduce((a,h)=>a+base(h),0))/k:0,w=k/(k+12);
   const proj=st.tot+rem.reduce((a,h)=>a+base(h),0)+w*form*rem.length,sd=.95*Math.sqrt(rem.length);
-  const ix=L.hcp??window.__ccPlan?.ix??null,yd=L.holes.reduce((a,h)=>a+(+h.yds||0),0),hf=n/18,ch=ix!=null?Math.max(0,Math.round(ix*1.1*hf+(yd?(yd-6500*hf)/220:0))):null;/* course handicap without a rating: slope ~125, rating moves ~1 a stroke per 220 yds from 6500 */
+  const ix=L.hcp??window.__ccProfile?.hcp()??window.__ccPlan?.ix??null,yd=L.holes.reduce((a,h)=>a+(+h.yds||0),0),hf=n/18,ch=ix!=null?Math.max(0,Math.round(ix*1.1*hf+(yd?(yd-6500*hf)/220:0))):null;/* course handicap without a rating: slope ~125, rating moves ~1 a stroke per 220 yds from 6500 */
   return{proj,P:Math.round(proj),lo:Math.round(proj-1.28*sd),hi:Math.round(proj+1.28*sd),avg:Hv!=null||useB?avg:null,ch,ix,form,k,rem:rem.length,useB}}
 const vs=(a,b)=>{const d=Math.round(a)-Math.round(b);return`<em class="${d>0?'up':d<0?'dn':''}">${sg(d)}</em>`};
 function paceLine(p,fin){if(!p||(fin&&p.avg==null))return'';const L=LIVE;

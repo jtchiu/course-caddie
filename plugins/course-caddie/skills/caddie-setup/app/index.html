@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A golf caddie app that opens on a welcome screen to pick a course and tee, check in and start a round; then pick a hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Golfers load their TrackMan sessions, TrackMan rounds and 18Birdies history into a private profile, or try a sample golfer; My bag shows carries and misses per club, My game shows strokes gained and what to practice, and an Ask tab chats with Claude about your own data. Looks like a calm digital yardage book: paper and pine by day, deep greens at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="js/offline.js"></script>
+<script src="js/profile.js"></script>
 <style>
 /* VOICE: a calm, precise caddie; numbers first, no chatter.
    IDEA: a quiet yardage book: the hole fills the screen, the caddie speaks from the margin.
@@ -1157,10 +1158,10 @@ window.addEventListener('cc:rw',()=>render());
 function render(){
   const has=G.rounds.some(B18.usable);$('#gEmpty').hidden=has;$('#gBody').hidden=!has;$('#gWinL').hidden=!has;$('#gCmpL').hidden=!has;
   if(!has){$('#gSub').textContent='Import your 18Birdies round history to see which part of your game costs the most strokes.';return}
-  const ix=index();if(G.cmp==null)G.cmp=ix==null?15:Math.max(0,Math.min(25,Math.floor(ix/5)*5));
+  const ixE=index(),ix=window.__ccProfile?window.__ccProfile.hcp(ixE):ixE;if(G.cmp==null)G.cmp=ix==null?15:Math.max(0,Math.min(25,Math.floor(ix/5)*5));
   $('#gWin').value=G.win;$('#gCmp').value=G.cmp;
   const W=B18.window(G.rounds,G.win),A=B18.avg(W),b=B18.bench(G.cmp),sg=B18.sg(A,b),all=G.rounds.filter(B18.usable).sort((x,y)=>x.ts-y.ts);
-  $('#gSub').textContent=`${G.rounds.length} rounds imported, ${all[0].date} to ${all[all.length-1].date}.`+(ix!=null?` Estimated handicap from your round differentials: ${f1(ix)}.`:'')+` Showing ${A.rounds} round${A.rounds===1?'':'s'}, 9-hole rounds counted as half.`+(A.rw?' '+window.__ccRW.txt('round'):'');
+  $('#gSub').textContent=`${G.rounds.length} rounds imported, ${all[0].date} to ${all[all.length-1].date}.`+(ixE!=null?` Estimated handicap from your round differentials: ${f1(ixE)}.`:'')+(ix!=null&&ix!==ixE?` Using your ${window.__ccProfile.source(ixE)==='trackman'?'TrackMan handicap':'official index'}, ${f1(ix)}.`:'')+` Showing ${A.rounds} round${A.rounds===1?'':'s'}, 9-hole rounds counted as half.`+(A.rw?' '+window.__ccRW.txt('round'):'');
   const tile=(lab,v,bv,better)=>`<div class="kpi"><div class="kl">${lab}</div><div class="kv num">${v}</div><div class="kb">${b.h===0?'Scratch':b.h+' hcp'} ${bv}</div></div>`;
   $('#gKpi').innerHTML=tile('Over par /18','+'+f1(A.toPar),'+'+f1(b.toPar))+tile('Fairways',Math.round(A.fir*100)+'%',Math.round(b.fir*100)+'%')+tile('Greens /18',f1(A.gir),f1(b.gir))+tile('Putts /18',f1(A.putts),f1(b.putts))+tile('Doubles+ /18',f1(A.dbl),f1(b.dbl));
   /* diverging bars, centred on zero */
@@ -1170,7 +1171,7 @@ function render(){
   $('#gSgNote').textContent=`Against a ${b.h===0?'scratch golfer':b.h+' handicap'}: plus means you gain strokes, minus means you lose them.`+(A.putts>37?' Putts count only strokes on the green, so the putting number is real putting, not chips from the fringe.':'');
   const P=B18.plan(A,sg,b);
   $('#gPlan').innerHTML=P.length?P.map(i=>`<li><div class="pt"><b>${esc(i.t)}</b><span class="pill num">≈ ${f1(i.save)} strokes</span></div><div class="muted">${esc(i.d)}</div></li>`).join(''):'<li class="muted">Nothing stands out against this benchmark. Try comparing with a lower handicap.</li>';
-  miss(A);trend(all);courses();window.__ccPlan={A,sg,b,P,ix:index()};window.dispatchEvent(new CustomEvent('cc:plan',{detail:window.__ccPlan}));
+  miss(A);trend(all);courses();window.__ccPlan={A,sg,b,P,ix,ixEst:ixE,ixSrc:window.__ccProfile?.source(ixE)??null};window.dispatchEvent(new CustomEvent('cc:plan',{detail:window.__ccPlan}));
 }
 function miss(A){const f=A.fw,g=A.gm,p=(x,t)=>t?Math.round(x/t*100):0;
   const seg=(parts,t)=>`<div class="stack">${parts.filter(x=>x[1]).map(([l,v])=>`<span style="flex:${v}" title="${l}: ${v} (${p(v,t)}%)"><i>${l}</i> <b class="num">${p(v,t)}%</b></span>`).join('')}</div>`;
