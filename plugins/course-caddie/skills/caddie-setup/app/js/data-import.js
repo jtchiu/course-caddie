@@ -46,8 +46,9 @@ if(host&&!Q('#dimCard'))host.insertAdjacentHTML('afterbegin',`<div class="card" 
   </label>
   <div id="dimOut" aria-live="polite"></div>
   <details id="dimHelp"><summary>Which files to grab</summary><ul>
-    <li><b>TrackMan range sessions:</b> the CSV you export for each practice session (TrackMan names them like <i>ShotData_2026-08-11.csv</i>). Pick all of them at once. Rows marked Average are skipped.</li>
-    <li><b>TrackMan course rounds:</b> a shot-by-shot CSV of your rounds (columns round, course, hole, par, shot, club, distance, lie and distance left). Get it in one tap with <i>Get your TrackMan rounds</i> above.</li>
+    <li><b>TrackMan, everything at once:</b> the <i>TrackMan_all_&lt;date&gt;.zip</i> that <i>Get all your TrackMan data</i> below saves: every range session and every course round.</li>
+    <li><b>TrackMan range sessions, one at a time:</b> the CSV you export for a single practice session (TrackMan names them like <i>ShotData_2026-08-11.csv</i>). Pick all of them at once. Rows marked Average are skipped.</li>
+    <li><b>TrackMan course rounds:</b> a shot-by-shot CSV of your rounds (columns round, course, hole, par, shot, club, distance, lie and distance left).</li>
     <li><b>18Birdies:</b> the .json file from your 18Birdies data archive. Import a newer archive any time: only new rounds are added.</li>
     <li>A .zip of any of these works too, so you can drop one bundle.</li>
   </ul></details>
@@ -85,8 +86,21 @@ async function classify(f){
 const msgs=sel=>[...document.querySelectorAll(sel+' .msg')].map(m=>m.textContent.trim());
 function waitMsg(sel,ms=60000){const el=Q(sel);if(!el)return Promise.resolve();return new Promise(res=>{const done=()=>{ob.disconnect();clearTimeout(t);res()};const ob=new MutationObserver(done);ob.observe(el,{childList:true,subtree:true,characterData:true});const t=setTimeout(done,ms)})}
 function setFiles(inp,files){const dt=new DataTransfer();for(const f of files)dt.items.add(f);inp.files=dt.files}
+/* range sessions pulled by the TrackMan bookmark are converted from TrackMan's metric data, so a session already imported
+   from TrackMan's own CSV can differ by a tenth of a yard: match those by date, club and carry within 0.6 yd instead */
+async function rangeDup(f){
+  if(!/^TrackMan_range_/i.test(f.name))return null;const S=window.__cc&&window.__cc.S;if(!S||!S.imported||!S.imported.length)return null;
+  const L=(await f.text()).split(/\r?\n/),hi=L.findIndex(l=>/(^|,)Club(,|$)/.test(l)&&/Carry/.test(l));if(hi<0)return null;
+  const h=L[hi].split(','),ci=h.indexOf('Club'),ca=h.findIndex(x=>/^Carry/.test(x)),di=h.indexOf('Date');
+  const rows=L.slice(hi+1).filter(Boolean).map(l=>l.split(','));if(!rows.length)return null;const date=rows[0][di];
+  for(const s of S.imported){if(s.date!==date)continue;const pool=s.shots.map(r=>[r[0],r[1]]);let hit=0;
+    for(const r of rows){const k=pool.findIndex(p=>p[0]===r[ci]&&Math.abs(p[1]-(+r[ca]))<=0.6);if(k>=0){hit++;pool.splice(k,1)}}
+    if(hit>=rows.length*0.8)return s.file||s.date}
+  return null}
 async function runTM(files){const inp=Q('#csvIn');if(!inp?.onchange)return files.map(f=>`${f.name}: couldn't import (TrackMan import not found)`);
-  await inp.onchange({target:{files,value:''}});return msgs('#importMsg')}
+  const keep=[],pre=[];for(const f of files){let d=null;try{d=await rangeDup(f)}catch(e){}if(d)pre.push(`${f.name}: already imported (same session as ${d})`);else keep.push(f)}
+  if(!keep.length)return pre;
+  await inp.onchange({target:{files:keep,value:''}});return pre.concat(msgs('#importMsg'))}
 async function runTR(files){const inp=Q('#trIn');if(!inp)return files.map(f=>`${f.name}: couldn't import (course-round import not found)`);
   const w=waitMsg('#trMsg');setFiles(inp,files);inp.dispatchEvent(new Event('change',{bubbles:true}));await w;return msgs('#trMsg')}
 async function runB18(files){const inp=Q('#b18In'),out=[];if(!inp?.onchange)return files.map(f=>`${f.name}: couldn't import (18Birdies import not found)`);

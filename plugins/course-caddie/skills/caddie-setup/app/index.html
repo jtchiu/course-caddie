@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Course Caddie</title>
-<meta name="claude:search" content="A golf course management caddie with scorecards for several Tampa Bay area courses: pick a course, tee box and hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Each golfer imports their own TrackMan CSV exports into a private profile, or tries a sample golfer; includes a bag view of carry distances and miss patterns per club, and a My game view that imports 18Birdies round history to estimate strokes gained by part of the game, per-course tendencies and what to practice, plus green-reading notes per hole and swing notes with a drill. Looks like a calm digital yardage book: warm paper and pine by day, deep greens with a peach accent at night.">
+<meta name="claude:search" content="A golf caddie app: pick a course, tee and hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Golfers load their TrackMan sessions, TrackMan rounds and 18Birdies history into a private profile, or try a sample golfer; My bag shows carries and misses per club, My game shows strokes gained and what to practice, and an Ask tab chats with Claude about your own data. Looks like a calm digital yardage book: paper and pine by day, deep greens at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="js/offline.js"></script>
 <style>
@@ -730,7 +730,7 @@ function render(){histLine();
   const rec=$('#rec');
   $('#sampleBar').hidden=!S.sampleOn;
   if(!S.clubs?.length){const any=S.imported.length;rec.innerHTML=any?'<div class="club">No shots</div><div class="aim">All your sessions are switched off. Turn one back on in Data &amp; courses.</div>':
-    '<div class="club" style="font-size:clamp(30px,5vw,40px)">Build your golfer profile</div><div class="aim">Import your TrackMan shot exports (.csv). Course Caddie learns your real carry, roll and miss pattern for every club, then picks the club and aim for each shot.</div><div class="row"><button class="btn pri" data-act="import">Import TrackMan CSVs</button><button class="btn" data-act="sample">Try a sample golfer</button></div><p style="font-size:14px;color:var(--mute);margin:0">Your shots are saved privately to your own Claude account. Nobody else who opens this app can see them.</p>';$('#alts').innerHTML='';return}
+    '<div class="club" style="font-size:clamp(30px,5vw,40px)">Build your golfer profile</div><div class="aim">Import your TrackMan shot exports (.csv). Course Caddie learns your real carry, roll and miss pattern for every club, then picks the club and aim for each shot.</div><div class="row"><button class="btn pri" data-act="import">Import TrackMan CSVs</button><button class="btn" data-act="sample">Try a sample golfer</button></div><p style="font-size:14px;color:var(--mute);margin:0">'+(window.__ccVisitor?'This is a shared copy, so it can\'t keep your shots. Get your own private copy from the Data tab.':'Your shots are saved privately to your own Claude account. Nobody else who opens this app can see them.')+'</p>';$('#alts').innerHTML='';return}
   const top=res[0];
   if(top.putt){rec.innerHTML=`<div class="club">Putter</div><div class="aim">You're on the green, ${Math.round(D*3)} ft away.</div>${pgTips(top,D,f,b)}`;$('#alts').innerHTML='';}
   else{
@@ -1131,6 +1131,7 @@ render();
 <script src="js/tm-export.js"></script>
 <script src="js/putt-warmup.js"></script>
 <script src="js/sg-combined.js"></script>
+<script src="js/onboarding.js"></script>
 <script src="js/layout.js"></script>
 </body>
 </html>
