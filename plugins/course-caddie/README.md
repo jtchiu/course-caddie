@@ -16,7 +16,7 @@ Someone shared their Course Caddie link with you? Its Data tab shows the same st
 | Skill | Does |
 |---|---|
 | `caddie-setup` | Finds your Course Caddie, or publishes a private copy into your account and turns on its private storage |
-| `caddie-import` | TrackMan CSVs, 18Birdies archive, or a course scorecard -> your private data (skips shots you already have) |
+| `caddie-import` | TrackMan CSVs, 18Birdies archive, or a course scorecard -> your private data (skips shots you already have); lines any course up with satellite imagery so GPS works on it |
 | `caddie-ask` | Club and aim for a yardage (wind, lie, elevation), bag gaps and misses, strokes gained from your rounds |
 | `caddie-talk` | Your caddie on the course, hole by hole (great in Claude Duet by voice): answers from your game plan and bag, and saves everything you say to that hole and round in your app |
 | `caddie-swing` | Send a swing clip: pulls address, top, impact and finish as stills, reads them against your TrackMan face and path, saves a note with one fix and one drill to My game (needs ffmpeg, which Claude's code sandbox has) |
