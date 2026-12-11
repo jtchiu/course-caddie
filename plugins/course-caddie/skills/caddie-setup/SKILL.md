@@ -13,17 +13,18 @@ The **Claude Artifacts** connector (tools such as `list_artifacts`, `publish_fil
 
 ## Steps
 
-1. **Look for an existing copy.** Call `list_artifacts` with `query: "Course Caddie"`. Use an entry marked `mine` whose title is "Course Caddie" (if several, ask which). Call `read_declaration` on it: it must declare `db` and `user`. If it does, skip to step 4.
+1. **Look for an existing copy.** Call `list_artifacts` with `query: "Course Caddie"`. Use an entry marked `mine` whose title is "Course Caddie" (if several, ask which). Call `read_declaration` on it: it must declare `db` and `user` (and `sample` for the Ask tab: if only that is missing, add it with `declare_capabilities`, keeping `db` and `user`). If it does, skip to step 4.
 2. **Create the copy.** Call `publish_files` with no slug, `title: "Course Caddie"`, `icon: "flag"`, and every file in this skill's `app/` folder, served at the same relative path:
-   `index.html`, `data/README.md`, `data/courses.json`, `data/sample.json`, `js/course-editor.js`, `js/course-picker.js`, `js/course-rounds.js`, `js/grass-day.js`, `js/green-notes.js`, `js/mobile-round.js`, `js/practice-plan.js`, `js/putting-log.js`, `js/recap-progress.js`, `js/round-plan.js`, `js/round-review.js`, `js/shot-track.js`, `js/swing-notes.js`, `js/data-import.js`, `js/layout.js`, `js/tm-export.js`, `js/offline.js`, `js/putt-warmup.js`, `js/sg-combined.js`.
+   `index.html`, `data/README.md`, `data/courses.json`, `data/sample.json`, `js/course-editor.js`, `js/course-picker.js`, `js/course-rounds.js`, `js/grass-day.js`, `js/green-notes.js`, `js/mobile-round.js`, `js/practice-plan.js`, `js/putting-log.js`, `js/recap-progress.js`, `js/round-plan.js`, `js/round-review.js`, `js/shot-track.js`, `js/swing-notes.js`, `js/data-import.js`, `js/layout.js`, `js/tm-export.js`, `js/offline.js`, `js/putt-warmup.js`, `js/sg-combined.js`, `js/onboarding.js`.
    Give each file's absolute path on the machine where your file tools run (find this skill's folder first, e.g. with `find / -path '*caddie-setup/app/index.html' 2>/dev/null`).
    If the client refuses to send local files (some web chats do), tell the golfer to run this setup once from the Claude desktop app (Cowork) or Claude Code, where it works; everything after setup works from any chat.
-3. **Turn on private storage.** Call `declare_capabilities` on the new slug with `capabilities: {"db": {}, "user": {}}` and `base_version` = the version `publish_files` returned. Do not add rules: the defaults keep `data/users/<id>/` private to the golfer.
+3. **Turn on private storage and the Ask tab.** Call `declare_capabilities` on the new slug with `capabilities: {"db": {}, "user": {}, "sample": {}}` and `base_version` = the version `publish_files` returned. `sample` lets the app's Ask tab chat with Claude about the golfer's own data. Do not add rules: the defaults keep `data/users/<id>/` private to the golfer.
 4. **Get their id.** `db_whoami` with the slug gives `id`. Every document for this golfer lives under `data/users/<id>/`.
 5. **Profile.** Ask for the name they want shown (optional). Read `data/users/<id>/prefs` with `db_get`; write it back with `db_write` `merge` `{ "name": "<name>" }` (pass `ifVersion` if it exists).
 6. **Hand over.** Give the app's URL. Tell them:
    - Open it on their phone at the course; it is private to them unless they share it.
-   - They can import data in the app (Data tab, My game tab) or just send files here: use the `caddie-import` skill.
+   - Load their data from the app's Data tab: *Load your data* lists TrackMan range sessions, TrackMan rounds and 18Birdies with a count for each. *Get all your TrackMan data* is a bookmark they run once on portal.trackmangolf.com (signed in) that saves every range session and round in one zip; they drop it on the page. 18Birdies: they download their account data at https://18birdies.com/download-account-data/ and drop the .json. Or they can send files here: use the `caddie-import` skill.
+   - The app's Ask tab is a chat with Claude that reads their bag, rounds and the hole on screen.
    - Ask questions any time ("what club from 155 into the wind?", "where am I losing strokes?"): the `caddie-ask` skill.
 
 ## Rules

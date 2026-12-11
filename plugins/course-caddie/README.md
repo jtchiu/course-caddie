@@ -4,9 +4,12 @@ Adds Course Caddie to Claude. Each golfer gets their own private copy of the Cou
 
 ## Install
 
-1. In Claude (web or desktop): **Customize > Plugins > Add > Add marketplace**, enter `jtchiu/course-caddie`, turn on **Sync automatically**, and install **course-caddie**. (Claude Code: `/plugin install course-caddie --marketplace jtchiu/course-caddie`.)
+1. In the Claude desktop app (plugins run in Cowork and Claude Code, not in web chat): **Customize > Plugins > Add marketplace**, enter `jtchiu/course-caddie`, turn on **Sync automatically**, and install **course-caddie**. (Claude Code: `/plugin install course-caddie --marketplace jtchiu/course-caddie`.)
 2. Make sure the **Claude Artifacts** connector is on (Customize > Connectors).
-3. In a new chat: "Set up Course Caddie for me". The first setup publishes the app into your account. If your web chat refuses to send the app files, run that first message once in the Claude desktop app (Cowork) or Claude Code.
+3. In a new Cowork task: "Use the Course Caddie plugin to set up my own private Course Caddie app". Setup publishes the app into your account and gives you its link.
+4. Open your copy, go to **Data**, and follow **Load your data** (TrackMan range sessions and rounds in one tap, plus 18Birdies). The **Ask** tab chats with Claude about your own data.
+
+Someone shared their Course Caddie link with you? Its Data tab shows the same steps under **Get your own Course Caddie**.
 
 ## Skills
 
