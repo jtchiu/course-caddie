@@ -9,7 +9,7 @@
    The page itself (claude.ai and this artifact's files) still has to load once with a signal: the viewer allows no service worker. */
 (()=>{
 const T_READ=7000,T_WRITE=12000,T_USE=8000,PFX='ccm:';
-const LISTS=['sessions','courses','rounds18b','courserounds','putts','shots','greens','plans','liverounds','practice','grass','swing','swingdone','holeimg','puttwarm'];
+const LISTS=['sessions','courses','rounds18b','courserounds','putts','shots','greens','plans','liverounds','practice','grass','swing','swingdone','holeimg','puttwarm','holetalk','caddie'];
 const DOCS=['prefs','oncourse','goal'];
 const clone=x=>x==null?x:JSON.parse(JSON.stringify(x));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -161,7 +161,7 @@ setTimeout(async()=>{const w=st.warmed;if(w&&new Date(w.at).toDateString()===new
 /* ---------- UI ---------- */
 const NAMES={sessions:'TrackMan sessions',courses:'Your own course maps',rounds18b:'18Birdies rounds',courserounds:'TrackMan course rounds',putts:'Putting log',shots:'Logged shots',
   greens:'Green notes',plans:'Game plan notes',liverounds:'Today rounds and scores',practice:'Practice weeks',grass:'Grass-day carries',swing:'Swing notes',swingdone:'Swing drills done',
-  holeimg:'Hole images',puttwarm:'Putting warm-ups',prefs:'Profile',oncourse:'On-course carries',goal:'Handicap goal'};
+  holeimg:'Hole images',puttwarm:'Putting warm-ups',holetalk:'Caddie talk',caddie:'Caddie brief',prefs:'Profile',oncourse:'On-course carries',goal:'Handicap goal'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})};
 function status(){const n=st.q.length;
