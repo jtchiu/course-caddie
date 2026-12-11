@@ -16,7 +16,10 @@ Signs (TrackMan, right-handed): negative = left / in-to-out for path is
 positive. clubPath + = in-to-out, - = out-to-in. faceAngle + = open (right),
 - = closed. faceToPath + = fade/slice spin, - = draw/hook spin.
 """
-import argparse, json, statistics as st, sys
+import argparse, json, os, statistics as st, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # works under python3 -I too
+from club_check import tag_check  # the app's js/club-check.js: drop shots logged under the wrong club
 from datetime import date, timedelta
 
 M = ['clubSpeed', 'smash', 'attackAngle', 'clubPath', 'faceAngle', 'faceToPath', 'dynamicLoft', 'launchDir',
@@ -184,6 +187,14 @@ def main():
     ap.add_argument('--json')
     o = ap.parse_args()
     rows = load(o.sessions, o.prefs)
+    # club check (as the app): a shot whose launch, spin and ball speed fit another club was logged under the wrong one
+    K = ['club', 'carry', 'ballSpeed', 'launchAngle', 'spinRate']
+    ok = tag_check([dict(columns=K, rows=[[r.get(k) for k in K] for r in rows])])
+    wrong = {}
+    for r in rows:
+        if (r.get('carry') or 0) > 0 and not ok(*[r.get(k) for k in K]):
+            wrong[r.get('club') or '?'] = wrong.get(r.get('club') or '?', 0) + 1; r['_wrong'] = 1
+    rows = [r for r in rows if not r.get('_wrong')]
     if o.days:
         cut = (date.today() - timedelta(days=o.days)).isoformat()
         rows = [r for r in rows if str(r.get('date') or '') >= cut]
@@ -197,11 +208,14 @@ def main():
             sys.exit(f'no shots for {o.club}; clubs: {", ".join(sorted(clubs))}')
         clubs = {hit[0]: clubs[hit[0]]}
     res = [analyse(v, k) for k, v in sorted(clubs.items(), key=lambda x: -len(x[1])) if len(v) >= 5]
+    for a in res:
+        a['wrong_club'] = wrong.get(a['club'], 0)
     if o.json:
         json.dump(res, open(o.json, 'w'), indent=1)
     for a in res:
         m = a['metrics']
-        print(f"\n== {a['club']}: {a['good']} good shots ({a['mishits']} mishits left out), surface {'/'.join(a['surface'])}")
+        print(f"\n== {a['club']}: {a['good']} good shots ({a['mishits']} mishits left out"
+              + (f", {a['wrong_club']} tagged {a['club']} but hit like another club" if a['wrong_club'] else '') + f"), surface {'/'.join(a['surface'])}")
         for k in ('clubSpeed', 'clubPath', 'faceAngle', 'faceToPath', 'attackAngle', 'dynamicLoft', 'spinAxis', 'launchDir', 'carrySide', 'lowPoint', 'impactOffset', 'impactHeight'):
             if k in m:
                 v = m[k]

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Course Caddie</title>
-<meta name="claude:search" content="A golf caddie app that opens on a welcome screen to pick a course and tee, check in and start a round; then pick a hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Golfers load their TrackMan sessions, TrackMan rounds and 18Birdies history into a private profile, or try a sample golfer; My bag shows carries and misses per club, My game shows strokes gained and what to practice, and an Ask tab chats with Claude about your own data. Looks like a calm digital yardage book: paper and pine by day, deep greens at night.">
+<meta name="claude:search" content="A golf caddie app that opens on a welcome screen to pick a course and tee, check in and start a round; then pick a hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Golfers load their TrackMan sessions, TrackMan rounds and 18Birdies history into a private profile, or try a sample golfer; My bag shows carries and misses per club, My game shows strokes gained and what to practice, an Ask tab chats with Claude about your own data, and a Talk sheet logs what you tell your caddie on each hole. Looks like a calm digital yardage book: paper and pine by day, deep greens at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="js/offline.js"></script>
 <script src="js/profile.js"></script>
@@ -1021,7 +1021,7 @@ function gpHole(n){
   return{n,par:h.par,hcp:h.hcp,yds:Math.round(teeLen(h,S.tee)),shots,exp};
 }
 function gpPlan(){
-  const key=[S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length).join()].join('|');
+  const key=[S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length+':'+Math.round(c.carry*10)+':'+Math.round(c.total*10)+':'+Math.round((c.bias||0)*10)).join()].join('|');/* carries in the key: on-course carries and grass days load after boot */
   if(GP.cache.key===key)return GP.cache.plan;
   const keep={hole:S.hole,ball:S.ball,pin:S.pin,aimAt:S.aimAt,sel:S.sel};
   let plan;CONDGP=true;/* wind changes direction hole to hole, so the plan uses temperature and ground only */try{plan=S.course.holes.map(h=>gpHole(h.n))}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}
@@ -1219,6 +1219,7 @@ render();
 <script src="js/round-plan.js"></script>
 <script src="js/green-notes.js"></script>
 <script src="js/grass-day.js"></script>
+<script src="js/round-learn.js"></script>
 <script src="js/shot-track.js"></script>
 <script src="js/swing-notes.js"></script>
 <script src="js/data-import.js"></script>
@@ -1228,7 +1229,12 @@ render();
 <script src="js/onboarding.js"></script>
 <script src="js/club-check.js"></script>
 <script src="js/gps-check.js"></script>
+<script src="js/hole-fix.js"></script>
+<script src="js/caddie-talk.js"></script>
+<script src="js/ready-check.js"></script>
 <script src="js/welcome.js"></script>
+<script src="js/finish-round.js"></script>
+<script src="js/par3-mode.js"></script>
 <script src="js/layout.js"></script>
 </body>
 </html>

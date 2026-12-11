@@ -10,6 +10,7 @@ const Q=s=>document.querySelector(s),C=()=>window.__cc||{},S=()=>C().S,R=()=>win
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSg=(k,d)=>{try{const v=localStorage.getItem('cc_'+k);return v?JSON.parse(v):d}catch(e){return d}},LSs=(k,v)=>{try{localStorage.setItem('cc_'+k,JSON.stringify(v))}catch(e){}};
 const iso=d=>{const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const tw=o=>o<.35?'par':o<1.35?'bogey':o<2.35?'double':'triple';
 const sgn=x=>{const r=Math.round(x);return r>0?'+'+r:r<0?'−'+(-r):'even'};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -53,14 +54,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 </style>`);
 document.body.insertAdjacentHTML('beforeend',`<div id="ws" role="dialog" aria-modal="true" aria-label="Welcome" hidden><div class="wsIn">
 <div class="wsTop"><b>Course Caddie</b><span id="wsDate"></span></div>
-<div class="wsC"><div class="wsCourse"><div><h2 id="wsName">Loading courses…</h2><div class="wsK" id="wsWhere"></div></div><button class="btn wsChg" id="wsChg" type="button">Change</button></div><div class="wsChips" id="wsTees" role="group" aria-label="Tee box"></div><div class="wsTrip" id="wsTrip" hidden></div></div>
+<div class="wsC"><div class="wsCourse"><div><h2 id="wsName">Loading courses…</h2><div class="wsK" id="wsWhere"></div></div><button class="btn wsChg" id="wsChg" type="button">Change</button></div><div class="wsChips" id="wsTees" role="group" aria-label="Tee box"></div><p class="wsSub" id="wsTeeNote" hidden></p><div class="wsChips" id="wsNine" role="group" aria-label="Holes"></div><div class="wsTrip" id="wsTrip" hidden></div></div>
 <div class="wsC" id="wsPlan"><p class="wsSub">Working out today's target…</p></div>
 <div class="wsC" id="wsCk"></div>
 <div class="wsC" id="wsReadyC"><div class="wsLbl">Before you tee off</div><div id="wsReady" class="wsRows"></div></div>
 <div class="wsLast" id="wsLast" hidden></div>
 <div class="wsGo"><button class="wsStart" id="wsStart" type="button">Start round</button><button class="wsSkip" id="wsSkip" type="button">Just look at the map</button></div>
 </div></div>`);
-const el=Q('#ws');let here=null,planT=0,planKey='',readyUnsub=null;
+const el=Q('#ws');let here=null,planT=0,planKey='',readyUnsub=null,nine=null;/* null = all holes, 'front' or 'back' */
 
 /* ---------- course + tee ---------- */
 const teeMem=()=>LSg('wsTee',{});
@@ -75,9 +76,24 @@ function where(c){const y=farYds(c);
   return c.where||''}
 function paintCourse(){const s=S(),c=s?.course;if(!c)return;
   Q('#wsName').textContent=c.name;const par=c.holes.reduce((a,h)=>a+h.par,0),t=c.teeSets.find(x=>x.name===s.tee);
-  Q('#wsWhere').textContent=[where(c),`${c.holes.length} holes`,`par ${par}`,t?.total?t.total.toLocaleString()+' yds':''].filter(Boolean).join(' · ');
-  Q('#wsTees').innerHTML=c.teeSets.map(x=>`<button type="button" data-tee="${esc(x.name)}" aria-pressed="${x.name===s.tee}">${esc(x.name)}</button>`).join('');
-  Q('#wsTees').hidden=c.teeSets.length<2}
+  Q('#wsWhere').textContent=[where(c),`${c.holes.length} holes`,`par ${par}`,t?.total?t.total.toLocaleString()+' yds':'',t?.slope?`rating ${t.rating.toFixed(1)}, slope ${t.slope}`:t?.unrated?'no slope rating':''].filter(Boolean).join(' · ');
+  const rec=recTee(c);
+  Q('#wsTees').innerHTML=c.teeSets.map(x=>`<button type="button" data-tee="${esc(x.name)}" aria-pressed="${x.name===s.tee}">${esc(x.name)}${rec&&rec.t.name===x.name?' ·\u00a0suggested':''}</button>`).join('');
+  Q('#wsTees').hidden=c.teeSets.length<2;
+  if(c.holes.length!==18)nine=null;Q('#wsNine').hidden=c.holes.length!==18||!!liveNow();
+  Q('#wsNine').innerHTML=[[null,'18 holes'],['front','Front 9'],['back','Back 9']].map(([v,l])=>`<button type="button" data-nine="${v||''}" aria-pressed="${nine===v}">${l}</button>`).join('');
+  const n=Q('#wsTeeNote'),ch=courseHcp(t,par,c);
+  n.hidden=!rec&&ch==null;
+  n.innerHTML=[rec?`Suggested tee: <b>${esc(rec.t.name)}</b>. ${esc(rec.why)}`:'',ch!=null?`Course handicap from the ${esc(s.tee)} tees: <b>${ch}</b> (${esc(({official:'your index',trackman:'TrackMan handicap',estimate:'estimated index'})[window.__ccProfile?.source?.()]||'index')} ${hcpNow().toFixed(1)}).`:''].filter(Boolean).join(' ')}
+/* tee suggestion: the set whose length is closest to 25 x your driver's total (a common rule for amateurs; Tee It Forward uses 28 for stronger players).
+   Par-3 courses and courses whose tees have no lengths get none. */
+function recTee(c){const s=S(),dr=(s?.clubs||[]).find(k=>k.id==='Driver');if(!dr||!(dr.total>150))return null;
+  if(c.holes.every(h=>h.par===3))return null;const ts=c.teeSets.filter(x=>x.total>0&&!x.women);if(ts.length<2)return null;
+  const ideal=Math.round(dr.total*25/50)*50,f=c.holes.length/18;let best=null;for(const x of ts){const d=Math.abs(x.total/f-ideal);if(!best||d<best.d)best={t:x,d}}
+  return{t:best.t,ideal,why:`Your driver goes about ${Math.round(dr.total)} yds in total, and 25 times that is about ${ideal.toLocaleString()} yds${f<1?' for 18 holes':''}.`}}
+function hcpNow(){const v=window.__ccProfile?.hcp?.();return v!=null&&isFinite(v)?+v:window.__ccPlan?.ix??null}
+function courseHcp(t,par,c){const ix=hcpNow();if(ix==null||!t?.slope||!t.rating)return null;const f=c.holes.length/18;
+  return Math.round(ix*f*t.slope/113+(t.rating-par))}
 Q('#wsTees').addEventListener('click',e=>{const b=e.target.closest('[data-tee]');if(!b)return;const s=S();const m=teeMem();m[s.course.id]=b.dataset.tee;LSs('wsTee',m);
   const ts=Q('#teeSel');ts.value=b.dataset.tee;ts.dispatchEvent(new Event('change',{bubbles:true}));paint()});
 function paintTrip(){const box=Q('#wsTrip'),T=window.__ccTrip?.current?.(),all=S()?.courses||[];
@@ -87,24 +103,27 @@ function paintTrip(){const box=Q('#wsTrip'),T=window.__ccTrip?.current?.(),all=S
 Q('#wsTrip').addEventListener('click',e=>{const b=e.target.closest('[data-trip]');if(!b)return;if(b.dataset.tt){const m=teeMem();m[b.dataset.trip]=b.dataset.tt;LSs('wsTee',m)}
   const cs=Q('#courseSel');if(cs.value!==b.dataset.trip){cs.value=b.dataset.trip;cs.dispatchEvent(new Event('change',{bubbles:true}))}else{applyTeeMem();paint()}});
 addEventListener('cc:trip',()=>{if(!el.hidden)paint()});
+Q('#wsNine').addEventListener('click',e=>{const b=e.target.closest('[data-nine]');if(!b)return;nine=b.dataset.nine||null;paintCourse();paintPlan();paintGo()});
 Q('#wsChg').onclick=()=>{const cp=C().coursePicker;if(cp)cp.open();else{close();document.querySelector('nav [data-tab=data]')?.click()}};
 Q('#courseSel').addEventListener('change',()=>{applyTeeMem();if(!el.hidden)setTimeout(paint,30)});
 
 /* ---------- today's target ---------- */
 function liveNow(){const L=R()?.live;return L&&!L.done&&L.date===iso()?L:null}
+/* everything the plan depends on, so the target is redone when late data (on-course carries, grass days, club check, 18Birdies) arrives after boot */
+function planSig(){const s=S();return[s.course.id,s.tee,JSON.stringify(window.__ccDay||0),(s.clubs||[]).map(k=>k.id+':'+k.shots.length+':'+Math.round(k.carry*10)+':'+Math.round(k.total*10)+':'+Math.round((k.bias||0)*10)).join(','),window.__ccPlan?.A?.toPar??'',window.__ccRW?.mode||'',s.adj,s.range].join('|')}
 function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
   if(!s?.course){box.innerHTML='<p class="wsSub">Loading…</p>';return}
   if(L&&L.course===s.course.id){const done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);
     box.innerHTML=`<div class="wsK">Round in progress</div><div class="wsTgt"><b>${done.length?tot:L.target}</b><span>${done.length?`thru ${done.length}, ${Math.round(tot-tg)===0?'on plan':Math.abs(Math.round(tot-tg))+(tot>tg?' behind plan':' ahead of plan')}`:'target'}</span></div><p class="wsSub">${done.length?`Target ${L.target} · `:''}${esc(L.tee)} tees</p>`;return}
   if(!s.clubs?.length){box.innerHTML=`<div class="wsK">Today's target</div><p class="wsSub" style="color:var(--ink)">Load your TrackMan shots and the caddie works out a target and a plan for every hole.</p><div class="wsChips"><button type="button" data-ws-go="data">Load my data</button></div>`;return}
-  const key=[s.course.id,s.tee,JSON.stringify(window.__ccDay||0),s.clubs.length].join('|');if(key===planKey&&box.dataset.ok)return;
+  const key=planSig()+'|'+nine;if(key===planKey&&box.dataset.ok)return;
   planKey=key;box.dataset.ok='';box.innerHTML='<p class="wsSub">Working out today’s target…</p>';clearTimeout(planT);
-  planT=setTimeout(()=>{let P=null;try{P=R()?.sheet?.()}catch(e){console.warn('welcome plan',e)}
+  planT=setTimeout(()=>{let P=null;try{P=R()?.sheet?.({nine})}catch(e){console.warn('welcome plan',e)}
     if(!P){box.innerHTML='<p class="wsSub">No plan for this course yet.</p>';return}
     const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<a data-ws-hole="${n}">${n}</a>`;
     box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
-      `<p class="wsSub">Plan ${Math.round(P.exp)}${P.hist?` · ${esc(P.hist.src)} ${Math.round(P.hist.v)}`:''}</p>`+
-      `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: bogey there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
+      `<p class="wsSub">${P.hist?`Real rounds ${Math.round(P.hist.v)} · potential ${Math.round(P.exp)}${P.hist.sim?` · TrackMan rounds here ${Math.round(P.hist.sim.v)}`:''}`:`Your potential from the plan · load 18Birdies rounds to add how you really score`}</p>`+
+      `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: ${tw(Math.max(...d.map(k=>k.t-k.par)))} there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
     box.dataset.ok='1';box._P=P},40)}
 Q('#wsPlan').addEventListener('click',e=>{const g=e.target.closest('[data-ws-go]');if(g){close();document.querySelector(`nav [data-tab=${g.dataset.wsGo}]`)?.click();return}
   const h=e.target.closest('[data-ws-hole]');if(h){close();C().goHole?.(S().course.id,+h.dataset.wsHole)}});
@@ -137,11 +156,11 @@ function paintLast(){const f=LSg('lastFinish',null),e=Q('#wsLast');if(!f||!f.sco
 function paintGo(){const L=liveNow(),s=S(),b=Q('#wsStart');
   if(L){const nx=L.holes.find(h=>L.scores[h.n]==null);b.textContent=L.course===s?.course?.id?`Resume round${nx?' at hole '+nx.n:''}`:`Resume round at ${L.courseName||'your course'}`;b.dataset.mode='resume';return}
   if(!s?.clubs?.length){b.textContent='Open the map';b.dataset.mode='map';return}
-  b.textContent='Start round';b.dataset.mode='start'}
+  b.textContent=nine?`Start ${nine==='front'?'front':'back'} 9`:'Start round';b.dataset.mode='start'}
 Q('#wsStart').onclick=()=>{const m=Q('#wsStart').dataset.mode,s=S();
   if(m==='resume'){const L=liveNow(),nx=L.holes.find(h=>L.scores[h.n]==null);close();C().goHole?.(L.course,nx?nx.n:s.hole);return}
-  if(m==='start'){const P=Q('#wsPlan')._P&&Q('#wsPlan').dataset.ok&&Q('#wsPlan')._P.course===s.course.id&&Q('#wsPlan')._P.tee===s.tee?Q('#wsPlan')._P:null;
-    R()?.start?.(P||undefined);close();C().goHole?.(s.course.id,1);return}
+  if(m==='start'){const Pc=Q('#wsPlan')._P,P=Pc&&Q('#wsPlan').dataset.ok&&Pc.course===s.course.id&&Pc.tee===s.tee&&Pc.nine===nine?Pc:R()?.sheet?.({nine});
+    R()?.start?.(P||undefined);close();C().goHole?.(s.course.id,nine==='back'?10:1);return}
   close()};
 Q('#wsSkip').onclick=close;
 el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
@@ -151,6 +170,7 @@ function paint(){paintCourse();paintTrip();paintPlan();paintCk();paintReady();pa
 function locate(){if(here||!navigator.geolocation)return;
   const go=()=>navigator.geolocation.getCurrentPosition(p=>{here={lat:p.coords.latitude,lon:p.coords.longitude};if(!el.hidden)paintCourse()},()=>{},{timeout:10000,maximumAge:300000});
   try{navigator.permissions?.query({name:'geolocation'}).then(s=>{if(s.state!=='denied')go()},go)}catch(e){go()}}
+setInterval(()=>{if(el.hidden||!S()?.course||!S().clubs?.length||liveNow())return;if(planSig()+'|'+nine!==planKey){const s=S();if(C().GP)C().GP.cache={};paintPlan()}},2000);
 function open(){Q('#wsDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
   for(const d of document.querySelectorAll('dialog[open]'))try{d.close()}catch(e){}
   el.hidden=false;document.documentElement.style.overflow='hidden';
@@ -164,6 +184,8 @@ const dlgObs=new MutationObserver(()=>{const any=[...document.querySelectorAll('
 dlgObs.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 const closeRaw=close;
 addEventListener('cc:roundDone',()=>{if(!el.hidden)paint()});
+addEventListener('cc:plan',()=>{if(!el.hidden)setTimeout(paintPlan,50)});
+addEventListener('cc:profile',()=>{if(!el.hidden)paintCourse()});
 
 /* ---------- entry points ---------- */
 {const li=Q('#mcMenu ul li');if(li)li.insertAdjacentHTML('beforebegin','<li><button data-ws="1">Home: start or resume a round</button></li>')}
