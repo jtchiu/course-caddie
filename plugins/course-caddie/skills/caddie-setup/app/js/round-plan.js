@@ -27,7 +27,9 @@ applyDay();
 /* ---------- live round ---------- */
 let LIVE=LSg('live',null);if(LIVE&&LIVE.date!==iso()&&!LIVE.done){/* yesterday's round stays in the db; start fresh */LIVE=null;LSs('live',null)}
 let saveT=0;
-function save(){LSs('live',LIVE);clearTimeout(saveT);saveT=setTimeout(async()=>{const s=S();if(!s?.db||!LIVE)return;try{await s.db.collection(`data/users/${s.uid}/lists/liverounds`).doc(LIVE.id).set(JSON.parse(JSON.stringify(LIVE)))}catch(e){console.warn('live round',e)}},400)}
+function save(){LSs('live',LIVE);if(!LIVE)return;const snap=JSON.parse(JSON.stringify(LIVE));/* snapshot: endRound() clears LIVE right after, and done:true must still reach the db */
+  if(saveT&&save.id!==snap.id)flushSave();clearTimeout(saveT);save.id=snap.id;save.snap=snap;saveT=setTimeout(flushSave,snap.done?0:400)}
+async function flushSave(){const snap=save.snap;saveT=0;save.snap=null;const s=S();if(!s?.db||!snap)return;try{await s.db.collection(`data/users/${s.uid}/lists/liverounds`).doc(snap.id).set(snap)}catch(e){console.warn('live round',e)}}
 async function pull(){/* another device may have started today's round */for(let i=0;i<20&&!S()?.db;i++)await new Promise(r=>setTimeout(r,500));const s=S();if(!s?.db)return;
   try{const q=await s.db.collection(`data/users/${s.uid}/lists/liverounds`).get(),docs=q.docs.map(d=>d.data()).filter(r=>r.date===iso()&&!r.done).sort((a,b)=>(b.ts||0)-(a.ts||0));
     const r=docs[0];if(r&&(!LIVE||LIVE.id!==r.id||(r.ts||0)>(LIVE.ts||0))){LIVE=r;LSs('live',LIVE);strip()}}catch(e){console.warn('live rounds',e)}}
