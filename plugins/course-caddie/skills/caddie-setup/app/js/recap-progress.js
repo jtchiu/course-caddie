@@ -101,7 +101,7 @@ function months(){const out=new Map(),get=m=>{if(!out.has(m))out.set(m,{m,b:[],r
   for(const r of measured())get(r.date.slice(0,7)).r.push(r);
   const L=[...out.values()].sort((a,b)=>a.m.localeCompare(b.m)),T=(LS('cc_goal')||{}).target??15,bench=typeof B18!=='undefined'?B18.bench(T):null;
   for(const x of L){const upto=B.filter(r=>r.date.slice(0,7)<=x.m);x.ix=idx(upto);
-    if(x.b.length&&bench){const A=B18.avg(x.b);x.toPar=A.toPar;x.est=B18.sg(A,bench);x.putts=A.putts}
+    if(x.b.length&&bench){const A=B18.avg(x.b,false);x.toPar=A.toPar;x.est=B18.sg(A,bench);x.putts=A.putts}
     if(x.r.length){const s={tee:0,app:0,arg:0,putt:0},h=x.r.reduce((a,r)=>a+r.nh,0);for(const r of x.r)for(const i of r.items)s[i.cat]+=i.sg;for(const a of AK)s[a]*=18/h;s.total=AK.reduce((q,a)=>q+s[a],0);x.meas=s;x.mh=h}}
   return{L,T}}
 function spark(pts,{w=260,h=84,zero=null,fmt=f1,unit=''}={}){if(!pts.length)return'<p class="muted" style="margin:8px 0">No data yet.</p>';const L=6,Rr=6,T=10,B=10,vs=pts.map(p=>p.v);

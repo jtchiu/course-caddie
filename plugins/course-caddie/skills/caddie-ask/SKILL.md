@@ -24,6 +24,7 @@ Answers come from the golfer's **own** shots and rounds in their Course Caddie c
    - `bag --sessions sessions.json --prefs prefs.json [--oncourse oncourse.json] [--grass grass.json] [--days 90]`: carry, total, p10-p90, side bias and spread, % more than 10 yds left/right, gaps
    - `club 152 --sessions sessions.json [--oncourse oncourse.json] [--grass grass.json] [--lie fairway|tee|rough|bunker|trees] [--wind 12 --wind-from into|help|left|right] [--elev -10] [--temp 55] [--green-depth 30 --green-width 22]`: ranks clubs by how often their real shots finish on the green, with aim offset
    - `game --rounds rounds.json [--last 20] [--hcp 15]`: strokes gained per 18 against a handicap benchmark, fairway and green miss directions
+   - Every command takes `--recent strong|normal|mild|off` (default `normal`, as in the app): recent shots and rounds count more (half-life 60 days for range shots, 90 days for rounds; a club with few recent shots leans on older ones). Use `off` only when they ask for a plain all-time average, and say which you used.
    - `shots --shots shots.json [--putts putts.json] [--base tour|amateur]`: true strokes gained per logged shot by round (tee, approach, short game, putting), the costliest shots, and miss tags (fat, thin, pull, slice...) by club group
 
 ## Answering

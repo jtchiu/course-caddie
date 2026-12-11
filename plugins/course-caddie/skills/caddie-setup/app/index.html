@@ -243,13 +243,14 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
     <p class="muted" id="bagSub"></p>
     <div class="row">
       <label>Sessions <select id="rangeSel"><option value="0">All sessions</option><option value="120">Last 120 days</option><option value="60">Last 60 days</option><option value="30">Last 30 days</option></select></label>
+      <label title="Each shot counts less the older it is. Clubs you haven't hit lately keep enough older shots to stay reliable.">Recent shots count more <select class="rwSel" data-k="range"><option value="strong">Strongly (half-life 1 month)</option><option value="normal">Yes (half-life 2 months)</option><option value="mild">A little (half-life 4 months)</option><option value="off">No, all the same</option></select></label>
       <label>Clubs with no on-course carry <input type="range" id="adj" min="85" max="105" step="1" value="100" style="vertical-align:middle;width:140px"> <b id="adjV" class="num">100%</b></label>
     </div>
     <div class="bag">
       <div class="fig" id="bagFig"><svg id="bagSvg" role="img" aria-label="Shot dispersion for every club, seen from behind"></svg></div>
       <div class="card scroll">
         <table class="t"><thead><tr><th>Club</th><th>Mat carry</th><th>On-course carry</th><th>Plays total</th><th>Miss bias</th><th>95% width</th><th>Short/long</th><th>Mishits</th></tr></thead><tbody id="bagRows"></tbody></table>
-        <p class="muted">Carry and total are medians after removing mishits. Miss bias is the average finish left (L) or right (R) of the target line. 95% width is how wide a strip holds 19 of 20 of your shots. Short/long is the ± range that holds 2 of 3 shots. Mat carry is from your range sessions. On-course carry is how far that club really carries on the course (from TrackMan course rounds or your rangefinder): when it is filled in, every shot with that club is stretched or shrunk to match (with your on-course roll where Claude measured it, which is much less than the mat shows for irons and wedges), and Plays total and all Play tab picks use it. Clear a box to go back to the mat number. The slider only changes clubs with no on-course carry.</p>
+        <p class="muted" id="rwNote"></p><p class="muted">Carry and total are medians after removing mishits, with recent shots counting more. Miss bias is the average finish left (L) or right (R) of the target line. 95% width is how wide a strip holds 19 of 20 of your shots. Short/long is the ± range that holds 2 of 3 shots. Mat carry is from your range sessions. On-course carry is how far that club really carries on the course (from TrackMan course rounds or your rangefinder): when it is filled in, every shot with that club is stretched or shrunk to match (with your on-course roll where Claude measured it, which is much less than the mat shows for irons and wedges), and Plays total and all Play tab picks use it. Clear a box to go back to the mat number. The slider only changes clubs with no on-course carry.</p>
       </div>
     </div>
     <div class="card" id="wmCard" style="margin-top:16px" hidden><h3 style="margin:0 0 4px">Wedge matrix</h3><p class="muted" id="wmSub" style="margin-top:0"></p><div class="scroll"><table class="t"><thead><tr><th>Wedge</th><th>Half swing</th><th>¾ swing</th><th>Full</th></tr></thead><tbody id="wmRows"></tbody></table></div><div id="wmPlan"></div></div>
@@ -269,6 +270,7 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
     <div class="row">
       <label class="btn pri" for="b18In" style="display:inline-flex;align-items:center">Import 18Birdies archive</label><input id="b18In" type="file" accept=".json,application/json" hidden>
       <label id="gWinL">Rounds <select id="gWin"><option value="10">Last 10</option><option value="20" selected>Last 20</option><option value="365">Last 12 months</option><option value="all">All</option></select></label>
+      <label class="rwL" title="Each round counts less the older it is: averages, strokes gained, targets and the practice plan all follow it.">Recent rounds count more <select class="rwSel" data-k="round"><option value="strong">Strongly (half-life 2 months)</option><option value="normal">Yes (half-life 3 months)</option><option value="mild">A little (half-life 6 months)</option><option value="off">No, all the same</option></select></label>
       <label id="gCmpL">Compare with <select id="gCmp"><option value="0">Scratch</option><option value="5">5 handicap</option><option value="10">10 handicap</option><option value="15">15 handicap</option><option value="20">20 handicap</option><option value="25">25 handicap</option></select></label>
     </div>
     <div id="b18Msg"></div>
@@ -334,7 +336,7 @@ const LS={get(k,d){try{const v=localStorage.getItem('cc_'+k);return v?JSON.parse
 const COLS=['date','session','club','shot','clubSpeed','ballSpeed','smash','attackAngle','clubPath','faceAngle','faceToPath','dynamicLoft','launchAngle','launchDir','spinRate','spinAxis','spinLoft','carry','total','carrySide','totalSide','curve','maxHeight','landingAngle','hangTime','lowPoint','impactHeight','impactOffset'];
 const CI=Object.fromEntries(COLS.map((c,i)=>[c,i]));
 function norm(s){/* sessions store every TrackMan column as rows; the optimizer uses a compact view */
-  if(s.rows&&!s.shots){const c=s.columns||COLS,ix=k=>c.indexOf(k);s.shots=s.rows.map(r=>[String(r[ix('club')]),r[ix('carry')],r[ix('total')],r[ix('carrySide')],r[ix('totalSide')],r[ix('spinAxis')],r[ix('clubSpeed')]??null])}
+  if(s.rows&&!s.shots){const c=s.columns||COLS,ix=k=>c.indexOf(k);s.shots=s.rows.map(r=>[String(r[ix('club')]),r[ix('carry')],r[ix('total')],r[ix('carrySide')],r[ix('totalSide')],r[ix('spinAxis')],r[ix('clubSpeed')]??null,r[ix('ballSpeed')]??null,r[ix('launchAngle')]??null,r[ix('spinRate')]??null])}
   return s}
 const S={courses:[],userCourses:[],builtin:[],imported:[],off:LS.get('off',{}),course:null,tee:null,hole:1,ball:null,pin:null,mode:'ball',sel:null,adj:LS.get('adj',100),range:LS.get('range',0),oc:LS.get('oc',{}),db:null,uid:null,gps:null};
 
@@ -354,28 +356,49 @@ const med=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y),m=b.length>>
 const mean=a=>a.reduce((s,x)=>s+x,0)/(a.length||1);
 const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
 function today(){const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+/* ---------- recency: newer shots and rounds count more. Each shot or round is weighted 0.5^(age / half-life);
+   a club with few recent shots gets a longer half-life until it has enough weight behind it (effective shots). LS cc_rw ---------- */
+const RW_OPT={strong:{range:30,round:60,t:'Strongly'},normal:{range:60,round:90,t:'Yes'},mild:{range:120,round:180,t:'A little'},off:null};
+const RW={mode:RW_OPT.hasOwnProperty(LS.get('rw','normal'))?LS.get('rw','normal'):'normal'};
+function rwHL(kind){const o=RW_OPT[RW.mode];return o?o[kind]||o.range:0}
+function rwAge(d){if(d==null||d==='')return null;let t;if(typeof d==='number')t=d<1e11?d*1000:d;else{const m=String(d).match(/(\d{4})-(\d{2})-(\d{2})/);if(!m)return null;t=new Date(+m[1],m[2]-1,+m[3]).getTime()}
+  return isFinite(t)?Math.max(0,(today().getTime()-t)/864e5):null}
+function rwW(d,kind,hl){hl=hl??rwHL(kind);if(!hl)return 1;const a=rwAge(d);return a==null?.5:Math.pow(.5,a/hl)}
+function rwEss(L){let s=0,q=0;for(const x of L){s+=x.w;q+=x.w*x.w}return q?s*s/q:0}
+function rwFit(L,kind,minEss){/* sets x.w on every item (x.w0 = base weight); stretches the half-life when too little recent weight */
+  let hl=rwHL(kind);const set=h=>{for(const x of L)x.w=(x.w0??1)*rwW(x.d,kind,h)};
+  if(!hl||!L.length){set(0);return{hl:0,ess:rwEss(L)}}const need=Math.min(minEss,L.length*.75);set(hl);let e=rwEss(L);
+  for(let i=0;i<14&&e<need;i++){hl*=1.4;set(hl);e=rwEss(L)}return{hl,ess:e}}
+function wmed(L,f){const a=L.map(x=>[f(x),x.w??1]).sort((p,q)=>p[0]-q[0]),W=a.reduce((s,p)=>s+p[1],0);if(!a.length)return 0;let c=0;for(const p of a){c+=p[1];if(c>=W/2)return p[0]}return a[a.length-1][0]}
+function rwSample(L,M){/* M shots drawn in proportion to weight (systematic, so the same data always gives the same picks) */
+  const W=L.reduce((s,x)=>s+x.w,0);if(!L.length||!(W>0)||!M)return[];const st=W/M,out=[];let u=st/2,c=0;
+  for(const x of L){c+=x.w;while(u<c&&out.length<M){out.push(x);u+=st}}while(out.length<M)out.push(L[L.length-1]);return out}
+function rwTxt(kind){const h=rwHL(kind);if(!h)return'Every session counts the same.';const m=Math.round(h/30);return`Recent ${kind==='round'?'rounds':'shots'} count more: one from ${m===1?'a month':m+' months'} ago counts half as much as today's, ${m*2} months ago a quarter.`}
+window.__ccRW={w:rwW,hl:rwHL,fit:rwFit,ess:rwEss,wmed,sample:rwSample,txt:rwTxt,get mode(){return RW.mode},OPT:RW_OPT};
 function buildClubs(){
-  const cut=S.range?today()-S.range*864e5:0, by={};
+  const cut=S.range?today()-S.range*864e5:0, by={}, tagOK=window.__ccTagCheck?.([...S.builtin,...S.imported].filter(s=>!S.off[s.id]))||null;/* js/club-check.js: drop shots logged under the wrong club */
   for(const s of [...S.builtin,...S.imported]){
     if(S.off[s.id])continue;
     if(cut){const p=String(s.date).split('-');if(p.length==3&&new Date(+p[0],p[1]-1,+p[2])<cut)continue}
-    for(const r of s.shots){const[c,carry,total,side,tside]=r;if(!(carry>0))continue;(by[c]||(by[c]=[])).push({carry,total:total>0?total:carry,side:side??0,tside:tside??side??0,spd:r[6]??null})}
+    for(const r of s.shots){const[c,carry,total,side,tside]=r;if(!(carry>0))continue;if(tagOK&&!tagOK(r))continue;(by[c]||(by[c]=[])).push({carry,total:total>0?total:carry,side:side??0,tside:tside??side??0,spd:r[6]??null,d:s.date})}
   }
   const part={};splitSwings(by,part);/* X4: wedge shots split into full, three-quarter and half swings */
   const k=S.adj/100,out=[];
   for(const[c,all]of Object.entries(by)){
-    const mc=med(all.map(x=>x.carry)),madc=med(all.map(x=>Math.abs(x.carry-mc)))*1.4826;
-    const ms=med(all.map(x=>x.side)),mads=med(all.map(x=>Math.abs(x.side-ms)))*1.4826;
+    const fit=rwFit(all,'range',30);/* recency weights; mishit filter, medians and the shot pattern all follow them */
+    const mc=wmed(all,x=>x.carry),madc=wmed(all,x=>Math.abs(x.carry-mc))*1.4826;
+    const ms=wmed(all,x=>x.side),mads=wmed(all,x=>Math.abs(x.side-ms))*1.4826;
     const keep=all.filter(x=>x.carry>=mc*0.6&&Math.abs(x.carry-mc)<=Math.max(3.5*madc,10)&&Math.abs(x.side-ms)<=Math.max(4*mads,12));
     if(keep.length<3)continue;
-    const mat=med(keep.map(x=>x.carry)),O=window.__ccOC?.(c,mat,med(keep.map(x=>x.total)))||S.oc?.[c],oc=+(O?.carry)||0,kc=oc>0&&mat>0?oc/mat:k;/* on-course carry per club replaces the slider; js/grass-day.js blends in grass-day carries *//* on-course carry per club replaces the slider */
-    const ot=+(O?.total)||0,mt=med(keep.map(x=>x.total)),kt=oc>0&&ot>0&&mt>0?ot/mt:kc;/* on-course total: irons and wedges roll far less on grass than on the mat */
-    const sh=keep.map(x=>({carry:x.carry*kc,total:x.total*kt,side:x.side,tside:x.tside}));
+    const wA=all.reduce((q,x)=>q+x.w,0),wK=keep.reduce((q,x)=>q+x.w,0),badW=wA>0?Math.round(all.length*(1-wK/wA)):all.length-keep.length;
+    const mat=wmed(keep,x=>x.carry),O=window.__ccOC?.(c,mat,wmed(keep,x=>x.total))||S.oc?.[c],oc=+(O?.carry)||0,kc=oc>0&&mat>0?oc/mat:k;/* on-course carry per club replaces the slider; js/grass-day.js blends in grass-day carries *//* on-course carry per club replaces the slider */
+    const ot=+(O?.total)||0,mt=wmed(keep,x=>x.total),kt=oc>0&&ot>0&&mt>0?ot/mt:kc;/* on-course total: irons and wedges roll far less on grass than on the mat */
+    const sh=keep.map(x=>({carry:x.carry*kc,total:x.total*kt,side:x.side,tside:x.tside,w:x.w,d:x.d}));
     /* X5: on-course full swings from TrackMan course rounds (js/course-rounds.js), unscaled; only within 15% of the club's carry, weighted up to 3x */
     const CS=(window.__ccCourseShots||[]).filter(x=>x.c===c),tg=oc>0?oc:mat*kc,ck=CS.filter(x=>Math.abs(x.carry-tg)<=tg*.15),cw=ck.length?Math.max(1,Math.min(3,Math.round(sh.length*.5/ck.length))):0;
-    for(const x of ck)for(let i=0;i<cw;i++)sh.push({carry:x.carry,total:x.total,side:x.side,tside:x.tside});
+    for(const x of ck)sh.push({carry:x.carry,total:x.total,side:x.side,tside:x.tside,w:cw*rwW(x.date,'range',fit.hl),d:x.date,crs:1});
     const[name,short]=clubName(c);
-    const cl=mkClub(c,name,short,sh,all.length-keep.length,all.length);cl.mat=mat;cl.oc=oc>0?oc:null;cl.ocN=O?.n||null;cl.ocSrc=O?.src||null;cl.ocWhy=O?.why||null;cl.crs=ck.length;cl.kc=kc;cl.kt=kt;out.push(cl);
+    const cl=mkClub(c,name,short,rwSample(sh,keep.length+ck.length*cw),badW,all.length);cl.raw=sh;cl.hl=fit.hl;cl.ess=Math.round(rwEss(sh));cl.n60=keep.filter(x=>(rwAge(x.d)??999)<=60).length;cl.last=keep.reduce((m,x)=>x.d>m?x.d:m,'');cl.mat=mat;cl.oc=oc>0?oc:null;cl.ocN=O?.n||null;cl.ocSrc=O?.src||null;cl.ocWhy=O?.why||null;cl.crs=ck.length;cl.kc=kc;cl.kt=kt;out.push(cl);
   }
   out.sort((a,b)=>b.total-a.total);
   S.clubs=out;S.wclubs=partClubs(part,out,k);S.wpart=part;
@@ -396,11 +419,11 @@ function swingOf(x,R){/* speed against your top full-swing speed with that club;
 function splitSwings(by,part){for(const c of Object.keys(by)){if(!isWedge(c))continue;const R=swingRefs(by[c]),g={full:[],'3q':[],half:[],chip:[]};for(const x of by[c])g[swingOf(x,R)].push(x);by[c]=g.full;part[c]=g}}
 function partClubs(part,out,k){const wc=[];
   for(const[c,g]of Object.entries(part)){const p=out.find(o=>o.id===c),[name,short]=clubName(c);
-    for(const t of['3q','half']){const all=g[t];if(all.length<3)continue;
-      const mc=med(all.map(x=>x.carry)),madc=med(all.map(x=>Math.abs(x.carry-mc)))*1.4826,ms=med(all.map(x=>x.side)),mads=med(all.map(x=>Math.abs(x.side-ms)))*1.4826;
+    for(const t of['3q','half']){const all=g[t];if(all.length<3)continue;const fit=rwFit(all,'range',12);
+      const mc=wmed(all,x=>x.carry),madc=wmed(all,x=>Math.abs(x.carry-mc))*1.4826,ms=wmed(all,x=>x.side),mads=wmed(all,x=>Math.abs(x.side-ms))*1.4826;
       const keep=all.filter(x=>x.carry>=mc*.6&&Math.abs(x.carry-mc)<=Math.max(3.5*madc,8)&&Math.abs(x.side-ms)<=Math.max(4*mads,8));if(keep.length<3)continue;
-      const kc=p?.kc??k,kt=p?.kt??kc,cl=mkClub(c+'|'+t,name+', '+SWG[t][1],short+' '+SWG[t][0],keep.map(x=>({carry:x.carry*kc,total:x.total*kt,side:x.side,tside:x.tside})),all.length-keep.length,all.length);
-      cl.swing=t;cl.base=c;cl.mat=med(keep.map(x=>x.carry));wc.push(cl)}}
+      const kc=p?.kc??k,kt=p?.kt??kc,sh=keep.map(x=>({carry:x.carry*kc,total:x.total*kt,side:x.side,tside:x.tside,w:x.w,d:x.d})),cl=mkClub(c+'|'+t,name+', '+SWG[t][1],short+' '+SWG[t][0],rwSample(sh,keep.length),all.length-keep.length,all.length);
+      cl.swing=t;cl.base=c;cl.mat=wmed(keep,x=>x.carry);cl.raw=sh;cl.hl=fit.hl;wc.push(cl)}}
   return wc.sort((a,b)=>b.total-a.total)}
 function tagSess(ns){/* import: tag each wedge shot full, 3q, half or chip against all your shots with that club */
   const by={};for(const s of[...S.imported,ns])for(const r of s.shots)if(isWedge(r[0])&&r[1]>0)(by[r[0]]||(by[r[0]]=[])).push({spd:r[6],carry:r[1]});
@@ -786,9 +809,10 @@ $('#gpsBtn').onclick=()=>{
 function renderBag(){
   const cl=S.clubs||[];const n=cl.reduce((s,c)=>s+c.shots.length,0),bad=cl.reduce((s,c)=>s+c.bad,0);
   const who=S.sampleOn?'Sample golfer: ':(S.profile?.name||$('#pname').value)?((S.profile?.name||$('#pname').value)+': '):'';
-  $('#bagSub').textContent=cl.length?`${who}${n} clean shots across ${cl.length} clubs, ${bad} mishits set aside. ${cl.some(c=>c.oc)?' Clubs with an on-course carry play to that number; the slider covers the rest.':' Type how far each club carries on the course, so picks match where the ball really goes.'}`:'No shots yet. Import your TrackMan CSVs in Data & courses to see your bag.';
+  $('#bagSub').textContent=cl.length?`${who}${n} clean shots across ${cl.length} clubs, ${bad} mishits set aside${window.__ccTagOff?.n?`, ${window.__ccTagOff.n} more that looked like a different club than the one tagged`:''}. ${cl.some(c=>c.oc)?' Clubs with an on-course carry play to that number; the slider covers the rest.':' Type how far each club carries on the course, so picks match where the ball really goes.'} ${rwTxt('range')}`:'No shots yet. Import your TrackMan CSVs in Data & courses to see your bag.';
   if(!S.bagSel||!cl.some(c=>c.id===S.bagSel))S.bagSel=cl[Math.floor(cl.length/2)]?.id;
-  $('#bagRows').innerHTML=cl.map(c=>{const b=Math.round(c.bias);return`<tr data-c="${esc(c.id)}" class="${c.id===S.bagSel?'sel':''}"><td><b>${esc(c.name)}</b>${c.crs?` <span class="pill" title="${c.crs} on-course full swings from your TrackMan course rounds are blended in">+${c.crs} course</span>`:''}</td><td>${Math.round(c.mat||c.carry)}</td><td><input type="number" inputmode="numeric" class="oc" data-oc="${esc(c.id)}" value="${c.oc?Math.round(c.oc):''}" placeholder="–" aria-label="On-course carry, ${esc(c.name)}" title="${c.ocWhy?esc(c.ocWhy):c.ocN?'From '+c.ocN+' full shots on course':'Type how far this club carries on the course'}"></td><td>${Math.round(c.total)}</td><td>${b===0?'Straight':Math.abs(b)+(b<0?' L':' R')}</td><td>${Math.round(c.wsd*3.92)}</td><td>±${Math.round(c.csd)}</td><td>${c.bad}/${c.n}</td></tr>`}).join('');
+  $('#bagRows').innerHTML=cl.map(c=>{const b=Math.round(c.bias);return`<tr data-c="${esc(c.id)}" class="${c.id===S.bagSel?'sel':''}"><td><b>${esc(c.name)}</b>${c.crs?` <span class="pill" title="${c.crs} on-course full swings from your TrackMan course rounds are blended in">+${c.crs} course</span>`:''}</td><td>${Math.round(c.mat||c.carry)}</td><td><input type="number" inputmode="numeric" class="oc" data-oc="${esc(c.id)}" value="${c.oc?Math.round(c.oc):''}" placeholder="–" aria-label="On-course carry, ${esc(c.name)}" title="${c.ocWhy?esc(c.ocWhy):c.ocN?'From '+c.ocN+' full shots on course':'Type how far this club carries on the course'}"></td><td>${Math.round(c.total)}</td><td>${b===0?'Straight':Math.abs(b)+(b<0?' L':' R')}</td><td>${Math.round(c.wsd*3.92)}</td><td>±${Math.round(c.csd)}</td><td title="Mishits, weighted by how recent they are">${c.bad}/${c.n}</td></tr>`}).join('');
+  const sc=cl.find(c=>c.id===S.bagSel);$('#rwNote').innerHTML=sc&&rwHL('range')?`<b>${esc(sc.name)}:</b> ${sc.n60} clean range shot${sc.n60===1?'':'s'} in the last 60 days${sc.last?`, last session ${esc(String(sc.last).slice(0,10))}`:''}. After weighting by age, the pattern${sc.crs?' (course-round shots included)':''} carries about ${sc.ess} shots' worth of weight${sc.hl>rwHL('range')*1.05?`; few recent shots, so older sessions count a bit more for this club (half-life ${Math.round(sc.hl/30*10)/10} months)`:''}. Darker dots on the chart are newer shots.`:'';
   drawBag();renderCurve();renderWM();
 }
 function drawBag(){
@@ -801,7 +825,7 @@ function drawBag(){
   o+=`<text x="${W-8}" y="${Hh-6}" text-anchor="end" fill="var(--mute)" font-size="13">yds right →</text><text x="8" y="${Hh-6}" fill="var(--mute)" font-size="13">← left</text>`;
   for(const c of cl){const on=c.id===S.bagSel,e=c.ell;
     o+=`<path d="M${ellPts(e,1.515).map(([x,y])=>px(x).toFixed(1)+' '+py(y).toFixed(1)).join('L')}Z" fill="${on?'var(--shotFill)':'none'}" stroke="${on?'var(--shot)':'var(--mute)'}" stroke-opacity="${on?1:.5}" stroke-width="${on?2:1}"/>`;
-    if(on)for(const s of c.shots)o+=`<circle cx="${px(s.tside).toFixed(1)}" cy="${py(s.total).toFixed(1)}" r="3" fill="var(--shot)" fill-opacity=".55"/>`;
+    if(on){const R=c.raw||c.shots,mw=Math.max(...R.map(s=>s.w??1))||1;for(const s of R)o+=`<circle cx="${px(s.tside).toFixed(1)}" cy="${py(s.total).toFixed(1)}" r="3" fill="var(--shot)" fill-opacity="${(.12+.68*(s.w??1)/mw).toFixed(2)}"/>`}
     o+=`<text x="${px(e.mx+e.r1*1.6)+6}" y="${py(e.my)+4}" fill="${on?'var(--acc)':'var(--ink)'}" font-size="13" font-weight="600">${esc(c.short)}</text>`}
   svg.innerHTML=o}
 $('#bagRows').addEventListener('change',e=>{const id=e.target.dataset.oc;if(!id)return;const v=+e.target.value;S.oc={...S.oc};const o=S.oc[id];if(v>=20&&v<=400)S.oc[id]={carry:v,...(o?.total&&o?.carry?{total:v+(o.total-o.carry)}:{}),n:null,src:'typed'};else delete S.oc[id];saveOC();refresh()});
@@ -811,6 +835,8 @@ $('#adj').value=S.adj;$('#adjV').textContent=S.adj+'%';$('#rangeSel').value=S.ra
 $('#adj').oninput=e=>{S.adj=+e.target.value;$('#adjV').textContent=S.adj+'%';LS.set('adj',S.adj);refresh()};
 $('#curveSel').onchange=e=>{PM.on=e.target.value==='mine';LS.set('curve',PM.on?'mine':'avg');renderCurve();render()};
 $('#rangeSel').onchange=e=>{S.range=+e.target.value;LS.set('range',S.range);refresh()};
+document.querySelectorAll('.rwSel').forEach(x=>x.value=RW.mode);
+document.addEventListener('change',e=>{const t=e.target.closest?.('.rwSel');if(!t)return;RW.mode=t.value;LS.set('rw',RW.mode);document.querySelectorAll('.rwSel').forEach(x=>x.value=RW.mode);S.cache=null;refresh();window.dispatchEvent(new CustomEvent('cc:rw',{detail:RW.mode}))});
 function refresh(){buildClubs();renderBag();render();renderSess()}
 window.__ccRefresh=refresh;
 
@@ -1002,12 +1028,13 @@ B18.BENCH=[{h:0,toPar:2.5,fir:.57,gir:10,putts:30.6,dbl:.4},{h:5,toPar:7.6,fir:.
   {h:15,toPar:17.6,fir:.44,gir:5.1,putts:32.9,dbl:3.4},{h:20,toPar:22.5,fir:.39,gir:3.9,putts:33.6,dbl:4.9},{h:25,toPar:27.5,fir:.35,gir:2.9,putts:34.4,dbl:6.4}];
 B18.VAL={fw:.3,gir:.65};/* strokes per fairway, per green in regulation */
 B18.usable=r=>r.n>=9&&r.strokes>0;
-B18.avg=function(rs){/* per-18 averages over rounds of 9+ holes */
-  const R=rs.filter(B18.usable);if(!R.length)return null;let H=0,a={toPar:0,gir:0,putts:0,dbl:0,bog:0,parb:0,fm:0,fh:0,fl:0,fr:0,fs:0,fg:0,gl:0,gr:0,gs:0,gg:0,gn:0,gmiss:0};
-  for(const r of R){const s=r.st;H+=r.n;a.toPar+=r.toPar;a.gir+=s.gir;a.putts+=s.putts;a.dbl+=s.dbl;a.bog+=s.bog;a.parb+=s.par+s.bir+s.eag;
-    for(const k of['fm','fh','fl','fr','fs','fg','gl','gr','gs','gg','gn'])a[k]+=s[k];a.gmiss+=Math.max(0,(s.gh||r.n)-s.gir)}
-  const k=18/H;return{rounds:R.length,holes:H,toPar:a.toPar*k,gir:a.gir*k,putts:a.putts*k,dbl:a.dbl*k,bog:a.bog*k,parb:a.parb*k,fir:a.fh?a.fm/a.fh:0,
-    fw:{L:a.fl,R:a.fr,S:a.fs,Lg:a.fg,miss:a.fl+a.fr+a.fs+a.fg},gm:{L:a.gl,R:a.gr,S:a.gs,Lg:a.gg,N:a.gn,miss:a.gmiss}}
+B18.avg=function(rs,rw){/* per-18 averages over rounds of 9+ holes; recent rounds count more (pass rw=false for a plain average, e.g. one month of a trend) */
+  const R=rs.filter(B18.usable);if(!R.length)return null;let H=0,HR=0,WS=0,a={toPar:0,gir:0,putts:0,dbl:0,bog:0,parb:0,fm:0,fh:0,fl:0,fr:0,fs:0,fg:0,gl:0,gr:0,gs:0,gg:0,gn:0,gmiss:0};
+  const RWx=rw===false?null:window.__ccRW,L=R.map(r=>({r,d:r.ts||r.date}));if(RWx)RWx.fit(L,'round',6);else L.forEach(x=>x.w=1);
+  for(const{r,w}of L){const s=r.st;H+=r.n*w;HR+=r.n;WS+=w;a.toPar+=r.toPar*w;a.gir+=s.gir*w;a.putts+=s.putts*w;a.dbl+=s.dbl*w;a.bog+=s.bog*w;a.parb+=(s.par+s.bir+s.eag)*w;
+    for(const k of['fm','fh','fl','fr','fs','fg','gl','gr','gs','gg','gn'])a[k]+=s[k]*w;a.gmiss+=Math.max(0,(s.gh||r.n)-s.gir)*w}
+  const k=18/H,c=x=>Math.round(x*R.length/WS);return{rounds:R.length,holes:HR,ess:RWx?RWx.ess(L):R.length,rw:!!RWx&&RWx.mode!=='off',toPar:a.toPar*k,gir:a.gir*k,putts:a.putts*k,dbl:a.dbl*k,bog:a.bog*k,parb:a.parb*k,fir:a.fh?a.fm/a.fh:0,
+    fw:{L:c(a.fl),R:c(a.fr),S:c(a.fs),Lg:c(a.fg),miss:c(a.fl)+c(a.fr)+c(a.fs)+c(a.fg)},gm:{L:c(a.gl),R:c(a.gr),S:c(a.gs),Lg:c(a.gg),N:c(a.gn),miss:c(a.gmiss)}}
 };
 B18.bench=function(h){const B=B18.BENCH;if(h<=0)return B[0];for(let i=1;i<B.length;i++)if(h<=B[i].h){const a=B[i-1],b=B[i],t=(h-a.h)/(b.h-a.h),o={h};for(const k of['toPar','fir','gir','putts','dbl'])o[k]=a[k]+(b[k]-a[k])*t;return o}return B[B.length-1]};
 B18.sg=function(A,b){/* positive = strokes gained on the benchmark golfer per 18 */
@@ -1016,10 +1043,11 @@ B18.sg=function(A,b){/* positive = strokes gained on the benchmark golfer per 18
 B18.window=function(rs,w){const R=rs.filter(B18.usable).sort((a,b)=>b.ts-a.ts);if(w==='all')return R;if(w==='365'){const c=Date.now()-365*864e5;return R.filter(r=>r.ts>=c)}return R.slice(0,+w||20)};
 B18.courses=function(rs){const by={};for(const r of rs.filter(B18.usable))(by[r.course]||(by[r.course]=[])).push(r);
   return Object.entries(by).map(([name,R])=>{R.sort((a,b)=>a.ts-b.ts);const A=B18.avg(R),full=R.filter(r=>r.n===18);
-    const holes=[];for(let i=0;i<18;i++){const v=R.map(r=>r.holes[i]).filter(x=>x>0);if(v.length>=3){const m=v.reduce((s,x)=>s+x,0)/v.length,sd=Math.sqrt(v.reduce((s,x)=>s+(x-m)**2,0)/v.length);holes.push({n:i+1,c:v.length,avg:m,sd,min:Math.min(...v),max:Math.max(...v)})}}
+    const RL=R.map(r=>({r,d:r.ts||r.date}));window.__ccRW?window.__ccRW.fit(RL,'round',4):RL.forEach(x=>x.w=1);/* recent rounds count more on each hole too */
+    const holes=[];for(let i=0;i<18;i++){const v=RL.map(x=>[x.r.holes[i],x.w]).filter(x=>x[0]>0);if(v.length>=3){const W=v.reduce((s,x)=>s+x[1],0),m=v.reduce((s,x)=>s+x[0]*x[1],0)/W,sd=Math.sqrt(v.reduce((s,x)=>s+(x[0]-m)**2*x[1],0)/W);holes.push({n:i+1,c:v.length,avg:m,sd,min:Math.min(...v.map(x=>x[0])),max:Math.max(...v.map(x=>x[0]))})}}
     const last=R.slice(-3),prev=R.slice(0,-3);
     return{name,R,A,best:full.length?Math.min(...full.map(r=>r.strokes)):null,last:R[R.length-1].date,holes,
-      trend:prev.length>=3?B18.avg(last).toPar-B18.avg(prev).toPar:null}}).sort((a,b)=>b.R.length-a.R.length)};
+      trend:prev.length>=3?B18.avg(last,false).toPar-B18.avg(prev,false).toPar:null}}).sort((a,b)=>b.R.length-a.R.length)};
 B18.plan=function(A,sg,b){/* ranked practice and course-management list with strokes on the table */
   const items=[],pct=(x,t)=>t?Math.round(x/t*100):0;
   const dblSave=Math.max(0,A.dbl-b.dbl)*0.5*1.3;
@@ -1060,6 +1088,7 @@ $('#b18Clear').onclick=async()=>{const ids=G.rounds.map(r=>r.id);G.rounds=[];sav
   if(G.db)for(const id of ids){try{await col().doc(id).delete()}catch(e){}}$('#b18Msg').innerHTML='<div class="msg">Your 18Birdies rounds are removed. Import an archive to bring them back.</div>'};
 $('#gWin').onchange=e=>{G.win=e.target.value;saveLocal();render()};
 $('#gCmp').onchange=e=>{G.cmp=+e.target.value;saveLocal();render()};
+window.addEventListener('cc:rw',()=>render());
 
 /* ---------- render ---------- */
 function render(){
@@ -1068,7 +1097,7 @@ function render(){
   const ix=index();if(G.cmp==null)G.cmp=ix==null?15:Math.max(0,Math.min(25,Math.floor(ix/5)*5));
   $('#gWin').value=G.win;$('#gCmp').value=G.cmp;
   const W=B18.window(G.rounds,G.win),A=B18.avg(W),b=B18.bench(G.cmp),sg=B18.sg(A,b),all=G.rounds.filter(B18.usable).sort((x,y)=>x.ts-y.ts);
-  $('#gSub').textContent=`${G.rounds.length} rounds imported, ${all[0].date} to ${all[all.length-1].date}.`+(ix!=null?` Estimated handicap from your round differentials: ${f1(ix)}.`:'')+` Showing ${A.rounds} round${A.rounds===1?'':'s'}, 9-hole rounds counted as half.`;
+  $('#gSub').textContent=`${G.rounds.length} rounds imported, ${all[0].date} to ${all[all.length-1].date}.`+(ix!=null?` Estimated handicap from your round differentials: ${f1(ix)}.`:'')+` Showing ${A.rounds} round${A.rounds===1?'':'s'}, 9-hole rounds counted as half.`+(A.rw?' '+window.__ccRW.txt('round'):'');
   const tile=(lab,v,bv,better)=>`<div class="kpi"><div class="kl">${lab}</div><div class="kv num">${v}</div><div class="kb">${b.h===0?'Scratch':b.h+' hcp'} ${bv}</div></div>`;
   $('#gKpi').innerHTML=tile('Over par /18','+'+f1(A.toPar),'+'+f1(b.toPar))+tile('Fairways',Math.round(A.fir*100)+'%',Math.round(b.fir*100)+'%')+tile('Greens /18',f1(A.gir),f1(b.gir))+tile('Putts /18',f1(A.putts),f1(b.putts))+tile('Doubles+ /18',f1(A.dbl),f1(b.dbl));
   /* diverging bars, centred on zero */
@@ -1133,6 +1162,7 @@ render();
 <script src="js/putt-warmup.js"></script>
 <script src="js/sg-combined.js"></script>
 <script src="js/onboarding.js"></script>
+<script src="js/club-check.js"></script>
 <script src="js/layout.js"></script>
 </body>
 </html>

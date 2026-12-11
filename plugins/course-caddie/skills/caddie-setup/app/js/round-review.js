@@ -117,7 +117,7 @@ function goalCard(){let card=$('#goal');if(!card){const t=$('#gBody');if(!t)retu
   const cats=[['Off the tee','tee'],['Approach','app'],['Around the green','arg'],['Putting','putt']];
   /* index over time and rolling 10-round strokes gained against the target golfer */
   const ixs=[],roll={tee:[],app:[],arg:[],putt:[],total:[]};
-  all.forEach((r,i)=>{const v=idx(all.slice(0,i+1));if(v!=null)ixs.push({d:r.date,v});if(i>=4){const A2=B18.avg(all.slice(Math.max(0,i-9),i+1)),s=B18.sg(A2,b);for(const k in roll)roll[k].push({d:r.date,v:s[k]})}});
+  all.forEach((r,i)=>{const v=idx(all.slice(0,i+1));if(v!=null)ixs.push({d:r.date,v});if(i>=4){const A2=B18.avg(all.slice(Math.max(0,i-9),i+1),false),s=B18.sg(A2,b);for(const k in roll)roll[k].push({d:r.date,v:s[k]})}});
   const gap=ix!=null?ix-T:null,need=cats.map(([l,k])=>[l,k,sg[k]]).sort((a,b)=>a[2]-b[2]);
   let o=`<p class="muted" style="margin-top:6px">${ix!=null?`Estimated handicap now <b>${f1(ix)}</b> from your last 20 round differentials. `:''}Target <b>${f1(T)}</b>${gap!=null?(gap>0?`: ${f1(gap)} to go, about ${f1(Math.max(0,A.toPar-b.toPar))} strokes per 18 against a ${f1(T)} golfer over your last ${A.rounds} rounds.`:': you are there. Set a lower one.'):'.'}</p>`;
   o+=`<div class="grid2" style="margin-top:8px"><div class="gx"><div class="gh" style="display:flex;justify-content:space-between"><span class="kl">Handicap over time</span><span class="muted num" style="font-size:13px">${ixs.length?`${f1(ixs[0].v)} in ${esc(ixs[0].d.slice(0,7))} → ${f1(ixs[ixs.length-1].v)} now`:''}</span></div>${spark(ixs,{w:520,h:200,zero:T,fmt:f1})}<p class="muted" style="margin:4px 0 0">Line: your estimated handicap after each round (best 8 of the last 20 differentials). Dashed: your target.</p></div>
