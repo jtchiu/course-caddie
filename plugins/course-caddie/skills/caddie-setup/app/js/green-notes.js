@@ -151,7 +151,7 @@ $('#courseSel')?.addEventListener('change',()=>setTimeout(later));
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='game')card()}));
 window.addEventListener('storage',e=>{if(e.key==='cc_putts')panel()});
 document.addEventListener('click',e=>{if(e.target.closest('#plog [data-k]'))setTimeout(panel,50)});
-window.__ccGreens={get:id=>G.map[id],summary,here};
+window.__ccGreens={get:id=>G.map[id],summary,here,put:async doc=>{await save(doc);refreshAll()}};/* put: js/caddie-talk.js adds green reads said to the caddie */
 
 /* ---------- private storage in the viewer's Claude account ---------- */
 (async()=>{try{if(!window.claude?.use)return;const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;const uid=await user.id();if(!uid)return;

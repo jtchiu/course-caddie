@@ -46,7 +46,7 @@ const css=`
  .mcAimBar b{font-weight:600;font-size:16px;margin-right:auto;white-space:nowrap}
  .mcAimBar button{min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:99px;background:transparent;font-weight:500;font-size:15px;cursor:pointer;color:var(--ink);white-space:nowrap}
  .mcAimBar button.go{border-color:transparent;background:var(--acc);color:var(--accInk)}
- .mcCmp[open]{display:block;margin:auto 0 0;width:100%;max-width:100%;max-height:85dvh;border:0;border-radius:22px 22px 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));background:var(--panel);color:var(--ink);overflow:auto}
+ .mcCmp[open]{display:block;margin:auto 0 0;width:100%;max-width:100%;max-height:85dvh;border:0;border-radius:22px 22px 0 0;padding:10px 14px max(30px,calc(14px + env(safe-area-inset-bottom,0px)));background:var(--panel);color:var(--ink);overflow:auto}
  .mcCmp::backdrop{background:#0007}
  .mcCmpH{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}.mcCmpH h2{margin:0;font-size:20px;font-weight:600}
  .mcCmpH button{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--soft);font-weight:500;font-size:15px;cursor:pointer;color:var(--ink)}
@@ -58,7 +58,7 @@ const css=`
  .mcCmpL b{display:block;font-weight:600;font-size:17px}.mcCmpL small{font-size:13px;color:var(--mute)}
  .mcCmpL .n{white-space:nowrap;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}.mcCmpL .sp{font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums}
  .mcCmp p{margin:10px 4px 0;font-size:13px;line-height:1.4;color:var(--mute)}
- .mc{display:block;flex:none;position:relative;z-index:2;margin-top:-18px;background:var(--panel);border-radius:22px 22px 0 0;padding:16px 18px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--line)}
+ .mc{display:block;flex:none;position:relative;z-index:2;margin-top:-18px;background:var(--panel);border-radius:22px 22px 0 0;padding:16px 20px max(34px,calc(12px + env(safe-area-inset-bottom,0px)));box-shadow:0 -1px 0 var(--line)}
  .mcMain{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:end}
  .mcY b{display:block;font-size:clamp(78px,25vw,108px);font-weight:300;line-height:.78;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin-left:-.04em}
  .mcFb{display:flex;gap:12px;font-size:13px;color:var(--mute);margin-top:10px;white-space:nowrap}
@@ -83,7 +83,7 @@ const css=`
  .mcTy .btn{min-height:48px}
  .mcMsg{font-size:15px;line-height:1.4}
  .mcMsg .club{font-size:28px;font-weight:500;color:var(--acc);line-height:1.1;margin-bottom:6px}
- body.mc-side .side{position:fixed;inset:0;z-index:30;width:auto;margin:0;border-radius:0;overflow:auto;padding:0 max(16px,4vw) calc(24px + env(safe-area-inset-bottom,0px))}
+ body.mc-side .side{position:fixed;inset:0;z-index:30;width:auto;margin:0;border-radius:0;overflow:auto;padding:0 max(16px,4vw) max(34px,calc(24px + env(safe-area-inset-bottom,0px)))}
  body.mc-side{overflow:hidden}
  .mcTop{display:flex;position:sticky;top:0;z-index:2;order:-10;align-items:center;justify-content:space-between;gap:12px;margin:0 calc(-1 * max(16px,4vw)) 8px;padding:max(10px,env(safe-area-inset-top,0px)) max(16px,4vw) 10px;background:var(--panel);border-bottom:1px solid var(--line)}
  .mcTop b{font-weight:600;font-size:17px}
@@ -93,7 +93,7 @@ const css=`
  .mcMenu{display:block;padding:0;border:0;border-radius:22px 22px 0 0;margin:auto 0 0;width:100vw;max-width:100vw;background:var(--panel);color:var(--ink)}
  .mcMenu:not([open]){display:none}
  .mcMenu::backdrop{background:rgba(0,0,0,.4)}
- .mcMenu ul{list-style:none;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+ .mcMenu ul{list-style:none;margin:0;padding:8px 8px max(30px,calc(8px + env(safe-area-inset-bottom,0px)))}
  .mcMenu li.sep{border-top:1px solid var(--line);margin:6px 10px}
  .mcMenu button{display:flex;width:100%;align-items:baseline;justify-content:space-between;gap:12px;min-height:52px;padding:0 14px;border:0;border-radius:14px;background:transparent;font-size:17px;text-align:left;cursor:pointer;color:var(--ink)}
  .mcMenu button:hover{background:var(--soft)}
