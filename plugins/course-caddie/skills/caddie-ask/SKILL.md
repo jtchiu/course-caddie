@@ -17,7 +17,7 @@ Answers come from the golfer's **own** shots and rounds in their Course Caddie c
    - grass-day carries they logged: `db_list` `data/users/<id>/lists/grass` -> `grass.json` (may be empty; range-ball factor is the app's own setting, pass it as `--range-balls 5` if they told you)
    - 18Birdies rounds: `db_list` `data/users/<id>/lists/rounds18b` -> `rounds.json`
    - green-reading notes: `db_list` `data/users/<id>/lists/greens` (one doc per course+hole: `{course, courseName, hole, reads:[{date, slope btf/ftb/ltr/rtl/flat, speed 1-4, grain tof/tob/tor/tol/none, zone, text}]}`; directions are relative to walking onto the green from the approach)
-   - shots logged on the course (finish, miss tags): `db_list` `data/users/<id>/lists/shots` -> `shots.json`, and putts `db_list` `data/users/<id>/lists/putts` -> `putts.json`
+   - shots logged on the course (finish, miss tags): `db_list` `data/users/<id>/lists/shots` -> `shots.json`, and putts `db_list` `data/users/<id>/lists/putts` -> `putts.json`; pre-round putting warm-ups: `db_list` `data/users/<id>/lists/puttwarm` (one doc per date)
    - swing notes from videos (`caddie-swing`): `db_list` `data/users/<id>/lists/swing` (`{date, club, view, summary, tm, findings[], fix, drill}`)
    - course holes and yardages: `read_file` `data/courses.json` on the slug, plus their own courses in `db_list` `data/users/<id>/lists/courses`
 3. Run `python3 -I scripts/caddie.py ...` from this skill's folder:

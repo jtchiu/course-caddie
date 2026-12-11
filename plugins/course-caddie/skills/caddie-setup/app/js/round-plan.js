@@ -3,6 +3,8 @@
    which index.html's condF()/condClub() apply to every club (Play picks and the game plan). It only counts on the day it was made.
    Sheet: the game plan (window.__cc.gpPlan) gives expected strokes per hole; target = plan blended with your 18Birdies scoring.
    Tracker: one tap per hole for your score; strokes vs the per-hole target, with a nudge when you're chasing or protecting.
+   Pace: after each hole, projected finish = strokes so far + your usual score on the holes left (18Birdies per-hole average here,
+   else the plan's hole-by-hole shape scaled to your average), with today's form counted a little more each hole. Shown vs target, average and handicap.
    Storage: db data/users/<id>/lists/liverounds/<date_course> and LS cc_live / cc_checkin. */
 (()=>{
 const Q=s=>document.querySelector(s),mq=matchMedia('(max-width:900px)');
@@ -73,6 +75,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rpBar{position:sticky;bottom:0;display:flex;gap:8px;justify-content:flex-end;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}.rpBar .btn{padding:8px 14px}
 .rpBar .sp{margin-right:auto}
 #rpStrip{border:1px solid var(--line);border-radius:14px;padding:8px 10px 8px 12px;margin-top:10px;font-size:14px;line-height:1.35}
+.rpPace{margin-top:4px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.rpPace b{color:var(--ink);font-size:15px;font-weight:600}.rpPace em{font-style:normal;font-weight:600;color:var(--ink)}.rpPace em.up{color:var(--flag)}.rpPace em.dn{color:var(--acc)}
 #rpStrip[hidden],#rpChipsRow[hidden]{display:none}
 .rpRow{display:flex;align-items:center;gap:8px}.rpRow .st{flex:1;min-width:0}.rpRow .st b{font-size:17px;font-variant-numeric:tabular-nums}
 .rpRow button{min-height:38px;padding:0 14px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-weight:500;font-size:14px;cursor:pointer;white-space:nowrap}
@@ -103,6 +106,7 @@ function renderDlg(){const s=S();if(!s?.course){Q('#rpBody').innerHTML='<p>Loadi
   const H=P.hist;
   h+=`<div class="rpT"><div><div class="gpk">${liveHere?'Your target':'Realistic target'}</div><b>${P.target}</b></div><div class="muted">${P.target-P.par>=0?'+':''}${P.target-P.par} on par ${P.par}<br>plan ${P.exp}${H?` · history ${Math.round(H.v)}`:''}</div></div>`;
   h+=`<p class="rpEff">${H?`Halfway between the plan from your shots (${P.exp}, every club and aim as the caddie picks them) and ${esc(H.src)}: ${Math.round(H.v)}.`:'The plan from your own shots, every club and aim as the caddie picks them. Import 18Birdies rounds to blend in how you really score.'} Beat it by playing the plan, not by chasing.</p>`;
+  if(liveHere)h+=paceBlock();
   h+=`<h4>Three holes that decide it</h4><ul class="rpK">${P.keys.map(k=>`<li><div class="n"><b>${k.n}</b>Par ${k.par}<br>${k.yds}</div><div><div class="w${k.kind==='chance'?' ok':''}">${k.kind==='chance'?'Best chance':'Danger'} · ${tgtWord(k.t,k.par)} is on target</div><div class="s">${shotTxt(k.a)}</div><div class="m">${k.kind==='chance'?`Your best scoring hole on the plan (${k.exp.toFixed(1)}). Commit to the club; this is where you get one back.`:`Hardest on your numbers (${k.exp.toFixed(1)}). Take the plan's club, play to the fat side, and a ${tgtWord(k.t,k.par)} is a good score.`}</div></div></li>`).join('')}</ul>`;
   if(liveHere)h+=`<h4>Scorecard vs plan</h4>${card()}`;
   Q('#rpBody').innerHTML=h;bar(liveHere)}
@@ -119,15 +123,29 @@ dlg.addEventListener('click',e=>{const t=e.target;if(t===dlg)return close();
   if(t.closest('#rpClose'))return close();
   if(t.closest('#rpGp')){close();C().gpOpen?.();return}
   if(t.closest('#rpStart')){const P=sheet();if(!P)return;const s=S();
-    LIVE={id:iso()+'_'+P.course,date:iso(),course:P.course,courseName:P.courseName,tee:P.tee,par:P.par,exp:P.exp,target:P.target,hist:P.hist,keys:P.keys,holes:P.holes.map(({n,par,yds,t,exp,a})=>({n,par,yds,t,exp,a})),scores:{},checkin:CK&&CK.date===iso()?{feel:CK.feel,miss:CK.miss}:null,ts:Date.now()};
+    LIVE={id:iso()+'_'+P.course,date:iso(),course:P.course,courseName:P.courseName,tee:P.tee,par:P.par,exp:P.exp,target:P.target,hist:P.hist,keys:P.keys,holes:P.holes.map(({n,par,yds,t,exp,a})=>({n,par,yds,t,exp,a})),scores:{},checkin:CK&&CK.date===iso()?{feel:CK.feel,miss:CK.miss}:null,hcp:window.__ccPlan?.ix??null,ts:Date.now()};
     save();close();if(s.hole!==1)C().goHole?.(P.course,1);return}
   if(t.closest('#rpEnd')){LIVE.done=true;LIVE.ts=Date.now();save();const d=LIVE;LIVE=null;LSs('live',null);close();
-    const tot=Object.values(d.scores).reduce((a,b)=>a+b,0);if(tot)toast(`Round saved: ${tot} through ${Object.keys(d.scores).length}.`);return}
+    const tot=Object.values(d.scores).reduce((a,b)=>a+b,0);if(tot)toast(`Round saved: ${tot} through ${Object.keys(d.scores).length} (target ${d.target}).`);return}
 });
 dlg.addEventListener('close',strip);
 
 /* ---------- strip + nudge on Play ---------- */
 function status(){const L=LIVE,done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);return{done,tot,diff:tot-tg,par:done.reduce((a,h)=>a+h.par,0)}}
+function pace(){const L=LIVE,st=status(),n=L.holes.length,rem=L.holes.filter(h=>L.scores[h.n]==null);
+  const f=window.__ccB18Hole,B={};let useB=!!f;if(f)for(const h of L.holes){const x=f(L.course,h.n);if(x&&x.avg>0)B[h.n]=x.avg;else useB=false}
+  const Hv=L.hist?.v??null,gap=Hv!=null?(Hv-L.exp)/n:0,base=h=>useB?B[h.n]:h.exp+gap,avg=L.holes.reduce((a,h)=>a+base(h),0);
+  const k=st.done.length,form=k?(st.tot-st.done.reduce((a,h)=>a+base(h),0))/k:0,w=k/(k+12);
+  const proj=st.tot+rem.reduce((a,h)=>a+base(h),0)+w*form*rem.length,sd=.95*Math.sqrt(rem.length);
+  const ix=L.hcp??window.__ccPlan?.ix??null,yd=L.holes.reduce((a,h)=>a+(+h.yds||0),0),hf=n/18,ch=ix!=null?Math.max(0,Math.round(ix*1.1*hf+(yd?(yd-6500*hf)/220:0))):null;/* course handicap without a rating: slope ~125, rating moves ~1 a stroke per 220 yds from 6500 */
+  return{proj,P:Math.round(proj),lo:Math.round(proj-1.28*sd),hi:Math.round(proj+1.28*sd),avg:Hv!=null||useB?avg:null,ch,ix,form,k,rem:rem.length,useB}}
+const vs=(a,b)=>{const d=Math.round(a)-Math.round(b);return`<em class="${d>0?'up':d<0?'dn':''}">${sg(d)}</em>`};
+function paceLine(p,fin){if(!p||(fin&&p.avg==null))return'';const L=LIVE;
+  return`<div class="rpPace">${fin?'':`On pace for <b>${p.P}</b> · target ${L.target} ${vs(p.P,L.target)}`}${p.avg!=null?`${fin?'Your':' ·'} avg ${Math.round(p.avg)} ${vs(p.P,p.avg)}`:''}</div>`}
+function paceBlock(){const L=LIVE,st=status();if(!st.done.length)return'';const p=pace(),fin=!p.rem,net=p.ch!=null?p.P-p.ch-L.par:null;
+  const why=p.useB?'your 18Birdies average on each hole left':L.hist?`the plan's hole-by-hole shape, scaled to ${esc(L.hist.src)}`:'the plan for each hole left';
+  return`<div class="rpT"><div><div class="gpk">${fin?'You shot':'On pace for'}</div><b>${p.P}</b></div><div class="muted">${fin?'':`likely ${p.lo}–${p.hi}<br>`}target ${L.target} (${sg(p.P-L.target)})${p.avg!=null?`<br>your average ${Math.round(p.avg)} (${sg(p.P-p.avg)})`:''}${net!=null?`<br>net ${sg(net)} on a ${(Math.round(p.ix*10)/10).toFixed(1)} index`:''}</div></div>`+
+    (fin?'':`<p class="rpEff">${st.tot} through ${st.done.length}, plus ${why}. ${p.k>=3&&Math.abs(p.form)>=.3?`You're ${Math.abs(p.form).toFixed(1)} a hole ${p.form>0?'over':'under'} your usual today, so ${Math.round(p.k/(p.k+12)*100)}% of that is carried forward.`:'Today\'s form counts a little more with every hole.'}${net!=null?` Net takes about ${p.ch} strokes off for your handicap here (estimated from the length, since there is no slope or rating). A handicap counts your best rounds, so net par is a good day.`:''}</p>`)}
 function nudge(st,h){if(!h)return'';const last=LIVE.holes.filter(x=>LIVE.scores[x.n]!=null).slice(-1)[0],blow=last&&LIVE.scores[last.n]>=last.par+2&&LIVE.scores[last.n]>Math.round(last.t),d=Math.round(st.diff),w=tgtWord(h.t,h.par),a=h.a&&h.n===S()?.hole&&S()?.ball&&isTee()?` Plan: ${shotTxt(h.a)}.`:'';
   if(d>=2||blow)return`<div class="rpNudge"><b>Don't chase.</b> ${d>=2?`${d} behind, but`:`Shake off ${last.n}:`} ${w} is the target here.<span class="rpX">${a} Strokes come back over the next few holes, not on one swing.</span></div>`;
   if(d<=-2)return`<div class="rpNudge ok"><b>${-d} ahead.</b> Same clubs, same aims: ${w} here keeps you there.<span class="rpX">${a}</span></div>`;
@@ -140,7 +158,7 @@ function strip(){place();const s=S(),nm=Q('#rpMenuNm');
   const st=status(),h=LIVE.holes.find(x=>x.n===s.hole),cur=h?LIVE.scores[h.n]:null,all=st.done.length===LIVE.holes.length;
   const d=Math.round(st.diff),lead=st.done.length?`<b>${d===0?'On plan':Math.abs(d)+(d>0?' behind plan':' ahead of plan')}</b> · thru ${st.done.length}, ${st.tot} (${sg(st.tot-st.par)})`:`<b>Target ${LIVE.target}</b> · ${tgtWord(h?.t||4,h?.par||4)} on ${h?.n||1}`;
   strEl.innerHTML=`<div class="rpRow"><div class="st">${all?`<b>Final ${st.tot}</b> · target ${LIVE.target} (${sg(st.tot-LIVE.target)})`:lead}</div>${h?`<button type="button" id="rpScore" class="${cur!=null?'q':''}" aria-expanded="${chipsOpen}">${cur!=null?`${h.n}: ${cur}`:`Score ${h.n}`}</button>`:''}<button type="button" id="rpMore" class="q" aria-label="Today's plan and scorecard">Card</button></div>`+
-    `<div id="rpChipsRow" role="group" aria-label="Strokes on hole ${h?.n}" ${chipsOpen&&h?'':'hidden'}>${h?Array.from({length:7},(_,i)=>Math.max(1,h.par-2)+i).map(v=>`<button type="button" data-sc="${v}" class="${v===h.par?'par':''}" aria-pressed="${cur===v}">${v}${v===Math.max(1,h.par-2)+6?'+':''}</button>`).join(''):''}</div>`+(all?'':nudge(st,h));
+    `<div id="rpChipsRow" role="group" aria-label="Strokes on hole ${h?.n}" ${chipsOpen&&h?'':'hidden'}>${h?Array.from({length:7},(_,i)=>Math.max(1,h.par-2)+i).map(v=>`<button type="button" data-sc="${v}" class="${v===h.par?'par':''}" aria-pressed="${cur===v}">${v}${v===Math.max(1,h.par-2)+6?'+':''}</button>`).join(''):''}</div>`+(st.done.length?paceLine(pace(),all):'')+(all?'':nudge(st,h));
   strEl.hidden=false}
 strEl.addEventListener('click',e=>{const t=e.target,s=S();
   if(t.closest('#rpMore'))return open();
