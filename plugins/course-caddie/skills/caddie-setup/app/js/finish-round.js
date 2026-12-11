@@ -67,9 +67,10 @@ function drawSync(){const el=Q('#frSync');if(!el)return;const s=sync();el.datase
 /* ---------- render ---------- */
 function render(){const L=R,st=sum(L),day=new Date(L.date+'T12:00').toLocaleDateString(undefined,{weekday:'long'});
   const d=st.score-Math.round(st.tgt),tp=st.score-st.par,thru=st.all?'':` through ${st.done.length}`;
-  let o=`<div class="frK" id="frTitle">${esc(day)} · ${esc(L.courseName||L.course)}${L.tee?`, ${esc(L.tee)} tees`:''}</div>`;
+  let o=`<div class="frK" id="frTitle">${esc(day)} · ${esc(L.courseName||L.course)}${L.tee?`, ${esc(L.tee)} tees`:''}${L.holes.length===9?(L.holes[0].n===1?' · front 9':L.holes[0].n===10?' · back 9':' · 9 holes'):''}</div>`;
   if(!st.done.length){o+=`<div class="frBig">–</div><p class="frVs">No scores yet, so there is nothing to sum up. Tap a score on the Play tab after each hole.</p>`;Q('#frBody').innerHTML=o;return}
   o+=`<div class="frBig">${st.score}</div><div class="frVs"><b class="${d>0?'frBad':'frGood'}">${over(d)} your target${st.all?` of ${L.target}`:` for those holes (${Math.round(st.tgt)})`}</b> · ${tp>0?'+':tp<0?'−':''}${tp?Math.abs(tp):'even'}${tp?' to par':' par'}${thru}</div>`;
+  if(!st.all&&isLive())o+=`<p class="frNote">${L.holes.length-st.done.length} hole${L.holes.length-st.done.length>1?'s':''} still to play. Finish round saves it as a ${st.done.length}-hole round, so My game won't count it as a full ${L.holes.length}.</p>`;
   const c=costly(L,st.done);
   o+=`<div class="frSec"><h3>Where it went</h3>`;
   if(!c.bad.length)o+=`<p class="frNote" style="margin:0">No hole went over its target. That's the plan working.</p>`;
@@ -98,12 +99,17 @@ function open(round){const L=round||window.__ccRound?.live||LSg('lastRound',null
   setTimeout(drawSync,600);setTimeout(drawSync,2500);return true}
 function RecapDraw(){window.__ccRecapProgress?.draw?.()}
 function close(){offSub?.();offSub=null;if(dlg.open)dlg.close?dlg.close():dlg.removeAttribute('open')}
-function record(L){const st=sum(L),p={course:L.course,courseName:L.courseName||L.course,date:L.date,score:st.score,target:L.target,thru:st.done.length,holes:L.holes.length,par:st.par};
+/* round-plan's save() is debounced and skips once LIVE is null, so an ended round never reached the db as done
+   (a reload or another phone would bring it back). Write the finished doc here. */
+async function saveDone(L){const s=window.__cc?.S;if(!L?.id)return;for(let i=0;i<20&&!s?.db;i++)await new Promise(r=>setTimeout(r,300));if(!s?.db||!s.uid)return;
+  try{await s.db.collection(`data/users/${s.uid}/lists/liverounds`).doc(L.id).set(clone({...L,done:true,ts:L.ts||Date.now()}))}catch(e){console.warn('finish round save',e)}}
+function record(L){const st=sum(L),p={course:L.course,courseName:L.courseName||L.course,date:L.date,score:st.score,target:L.target,thru:st.done.length,holes:L.holes.length,par:st.par,partial:!st.all,nine:L.nine||null,tgtPlayed:Math.round(st.tgt)};
   if(!st.done.length)return;LSs('lastFinish',p);LSs('lastRound',{...clone(L),done:true});dispatchEvent(new CustomEvent('cc:roundDone',{detail:p}))}
-async function endLive(){const RD=window.__ccRound;if(!isLive())return;
-  if(RD.end){RD.end();return}
+function markPartial(L){const n=L.holes.filter(h=>L.scores[h.n]!=null).length;if(n<L.holes.length){L.partial=true;L.thru=n}else{delete L.partial;L.thru=n}}
+async function endLive(){const RD=window.__ccRound;if(!isLive())return;markPartial(RD.live);
+  if(RD.end){const d=RD.end();if(d)saveDone(d);return}
   /* fallback: the Today card's End round button */
-  await RD.open?.();for(let i=0;i<40&&!Q('#rpEnd');i++)await new Promise(r=>setTimeout(r,100));Q('#rpEnd')?.click()}
+  await RD.open?.();for(let i=0;i<40&&!Q('#rpEnd');i++)await new Promise(r=>setTimeout(r,100));Q('#rpEnd')?.click();saveDone(R)}
 async function done(){const live=isLive();if(R)record(R);close();if(live){window.__ccFinishSkip=true;try{await endLive()}finally{window.__ccFinishSkip=false}}
   window.__ccWelcome?.open?.()}
 Q('#frDone').addEventListener('click',done);
@@ -114,11 +120,16 @@ dlg.addEventListener('cancel',()=>{if(R&&!isLive())record(R);offSub?.();offSub=n
 /* ---------- triggers ---------- */
 document.addEventListener('click',e=>{
   /* End round in the Today card: snapshot the round before round-plan.js clears it */
-  if(e.target.closest('#rpEnd')&&!window.__ccFinishSkip){const L=window.__ccRound?.live;if(L&&!L.done&&Object.keys(L.scores||{}).length){const snap={...clone(L),done:true};setTimeout(()=>open(snap),80)}return}
+  if(e.target.closest('#rpEnd')&&!window.__ccFinishSkip){const L=window.__ccRound?.live;if(L&&!L.done&&Object.keys(L.scores||{}).length){markPartial(L);const snap={...clone(L),done:true};setTimeout(()=>{saveDone(snap);open(snap)},80)}return}
   /* a score chip: when it fills the last empty hole, the round is finished */
   const sc=e.target.closest('#rpChipsRow [data-sc]');if(!sc)return;const L=window.__ccRound?.live;if(!L||L.done)return;
   const empty=L.holes.filter(h=>L.scores[h.n]==null).length,cur=window.__cc?.S?.hole;
   if(empty===1&&L.scores[cur]==null)setTimeout(()=>{const L2=window.__ccRound?.live;if(L2&&!L2.done&&L2.holes.every(h=>L2.scores[h.n]!=null))open(L2)},350)},true);
 
+/* phone menu: finish now, for a round you stop partway */
+{const ul=Q('#mcMenu ul');if(ul){const wl=Q('#mcMenu [data-ws]')?.closest('li');(wl||ul.firstElementChild||ul).insertAdjacentHTML(wl?'afterend':ul.firstElementChild?'beforebegin':'beforeend','<li id="frMenuLi" hidden><button type="button" data-fr="1">Finish round now</button></li>');
+  const m=Q('#mcMenu'),li=Q('#frMenuLi'),sync=()=>{const L=window.__ccRound?.live;li.hidden=!(L&&!L.done&&Object.keys(L.scores||{}).length)};
+  new MutationObserver(sync).observe(m,{attributes:true,attributeFilter:['open']});sync();
+  m.addEventListener('click',e=>{if(!e.target.closest('[data-fr]'))return;m.close?.();open()})}}
 window.__ccFinish={open,close,get round(){return R}};
 })();
