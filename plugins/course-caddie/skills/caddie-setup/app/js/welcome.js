@@ -84,14 +84,15 @@ function paintCourse(){const s=S(),c=s?.course;if(!c)return;
   Q('#wsNine').innerHTML=[[null,'18 holes'],['front','Front 9'],['back','Back 9']].map(([v,l])=>`<button type="button" data-nine="${v||''}" aria-pressed="${nine===v}">${l}</button>`).join('');
   const n=Q('#wsTeeNote'),ch=courseHcp(t,par,c);
   n.hidden=!rec&&ch==null;
-  n.innerHTML=[rec?`Suggested tee: <b>${esc(rec.t.name)}</b>. ${esc(rec.why)}`:'',ch!=null?`Course handicap from the ${esc(s.tee)} tees: <b>${ch}</b> (index ${window.__ccPlan.ix.toFixed(1)}).`:''].filter(Boolean).join(' ')}
+  n.innerHTML=[rec?`Suggested tee: <b>${esc(rec.t.name)}</b>. ${esc(rec.why)}`:'',ch!=null?`Course handicap from the ${esc(s.tee)} tees: <b>${ch}</b> (${esc(({official:'your index',trackman:'TrackMan handicap',estimate:'estimated index'})[window.__ccProfile?.source?.()]||'index')} ${hcpNow().toFixed(1)}).`:''].filter(Boolean).join(' ')}
 /* tee suggestion: the set whose length is closest to 25 x your driver's total (a common rule for amateurs; Tee It Forward uses 28 for stronger players).
    Par-3 courses and courses whose tees have no lengths get none. */
 function recTee(c){const s=S(),dr=(s?.clubs||[]).find(k=>k.id==='Driver');if(!dr||!(dr.total>150))return null;
   if(c.holes.every(h=>h.par===3))return null;const ts=c.teeSets.filter(x=>x.total>0&&!x.women);if(ts.length<2)return null;
   const ideal=Math.round(dr.total*25/50)*50,f=c.holes.length/18;let best=null;for(const x of ts){const d=Math.abs(x.total/f-ideal);if(!best||d<best.d)best={t:x,d}}
   return{t:best.t,ideal,why:`Your driver goes about ${Math.round(dr.total)} yds in total, and 25 times that is about ${ideal.toLocaleString()} yds${f<1?' for 18 holes':''}.`}}
-function courseHcp(t,par,c){const ix=window.__ccPlan?.ix;if(ix==null||!t?.slope||!t.rating)return null;const f=c.holes.length/18;
+function hcpNow(){const v=window.__ccProfile?.hcp?.();return v!=null&&isFinite(v)?+v:window.__ccPlan?.ix??null}
+function courseHcp(t,par,c){const ix=hcpNow();if(ix==null||!t?.slope||!t.rating)return null;const f=c.holes.length/18;
   return Math.round(ix*f*t.slope/113+(t.rating-par))}
 Q('#wsTees').addEventListener('click',e=>{const b=e.target.closest('[data-tee]');if(!b)return;const s=S();const m=teeMem();m[s.course.id]=b.dataset.tee;LSs('wsTee',m);
   const ts=Q('#teeSel');ts.value=b.dataset.tee;ts.dispatchEvent(new Event('change',{bubbles:true}));paint()});
@@ -184,6 +185,7 @@ dlgObs.observe(document.body,{subtree:true,attributes:true,attributeFilter:['ope
 const closeRaw=close;
 addEventListener('cc:roundDone',()=>{if(!el.hidden)paint()});
 addEventListener('cc:plan',()=>{if(!el.hidden)setTimeout(paintPlan,50)});
+addEventListener('cc:profile',()=>{if(!el.hidden)paintCourse()});
 
 /* ---------- entry points ---------- */
 {const li=Q('#mcMenu ul li');if(li)li.insertAdjacentHTML('beforebegin','<li><button data-ws="1">Home: start or resume a round</button></li>')}
