@@ -23,6 +23,16 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .fr{flex:1;overflow:auto;padding:22px 18px 14px;padding-top:max(22px,env(safe-area-inset-top))}
 .fr .frK{font-size:13px;color:var(--mute)}
 .fr .frBig{font-size:56px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:2px}
+.fr .frTop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.fr .frTopR{text-align:right}.fr .frTopR .d{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.fr .frCard{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;margin-top:10px;font-size:12px;text-align:center;color:var(--mute)}
+.fr .frCard div{border:1px solid var(--line);border-radius:7px;padding:3px 0 4px;line-height:1.2}
+.fr .frCard b{display:block;font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.fr .frCard .up{border-color:var(--bad)}.fr .frCard .up b{color:var(--bad)}
+.fr .frCard .dn{border-color:var(--acc);background:var(--soft)}.fr .frCard .dn b{color:var(--acc)}
+.fr .frCard .hot{outline:2px solid var(--bad);outline-offset:1px}
+.fr .frCard .no b{color:var(--mute);font-weight:400}
+.fr .frCardK{font-size:13px;color:var(--mute);margin-top:6px}
 .fr .frVs{font-size:16px;margin-top:4px}.fr .frVs b{font-weight:600}
 .fr .frBad{color:var(--bad)}.fr .frGood{color:var(--acc)}
 .fr .frSec{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
@@ -67,10 +77,16 @@ function drawSync(){const el=Q('#frSync');if(!el)return;const s=sync();el.datase
 /* ---------- render ---------- */
 function render(){const L=R,st=sum(L),day=new Date(L.date+'T12:00').toLocaleDateString(undefined,{weekday:'long'});
   const d=st.score-Math.round(st.tgt),tp=st.score-st.par,thru=st.all?'':` through ${st.done.length}`;
-  let o=`<div class="frK" id="frTitle">${esc(day)} · ${esc(L.courseName||L.course)}${L.tee?`, ${esc(L.tee)} tees`:''}</div>`;
+  let o=`<div class="frK" id="frTitle">${esc(day)} · ${esc(L.courseName||L.course)}${L.tee?`, ${esc(L.tee)} tees`:''}${L.holes.length===9?(L.holes[0].n===1?' · front 9':L.holes[0].n===10?' · back 9':' · 9 holes'):''}</div>`;
   if(!st.done.length){o+=`<div class="frBig">–</div><p class="frVs">No scores yet, so there is nothing to sum up. Tap a score on the Play tab after each hole.</p>`;Q('#frBody').innerHTML=o;return}
-  o+=`<div class="frBig">${st.score}</div><div class="frVs"><b class="${d>0?'frBad':'frGood'}">${over(d)} your target${st.all?` of ${L.target}`:` for those holes (${Math.round(st.tgt)})`}</b> · ${tp>0?'+':tp<0?'−':''}${tp?Math.abs(tp):'even'}${tp?' to par':' par'}${thru}</div>`;
-  const c=costly(L,st.done);
+  const c=costly(L,st.done),hot=new Set(c.bad.map(x=>x.h.n));
+  o+=`<div class="frTop"><div class="frBig">${st.score}</div><div class="frTopR"><div class="frK">vs target ${st.all?L.target:Math.round(st.tgt)}</div><div class="d ${d>0?'frBad':'frGood'}">${d>0?'+'+d:d<0?'−'+(-d):'±0'}</div></div></div>`;
+  const rows=[];for(let i=0;i<L.holes.length;i+=9)rows.push(L.holes.slice(i,i+9));
+  o+=rows.map(r=>`<div class="frCard">${r.map(h=>{const v=L.scores[h.n],t=Math.round(h.t),cl=v==null?'no':v>t?'up':v<t?'dn':'';return`<div class="${cl}${hot.has(h.n)?' hot':''}">${h.n}<b>${v??'·'}</b></div>`}).join('')}</div>`).join('');
+  const half=a=>a.filter(h=>L.scores[h.n]!=null).reduce((x,h)=>x+L.scores[h.n],0),F=L.holes.filter(h=>h.n<=9),B=L.holes.filter(h=>h.n>9);
+  o+=`<div class="frCardK">${F.length&&B.length?`Front ${half(F)||'–'} · back ${half(B)||'–'} · `:''}red over target, green under, ringed cost the most</div>`;
+  o+=`<div class="frVs" style="margin-top:12px"><b class="${d>0?'frBad':'frGood'}">${over(d)} your target${st.all?` of ${L.target}`:` for those holes (${Math.round(st.tgt)})`}</b> · ${tp>0?'+':tp<0?'−':''}${tp?Math.abs(tp):'even'}${tp?' to par':' par'}${thru}</div>`;
+  if(!st.all&&isLive())o+=`<p class="frNote">${L.holes.length-st.done.length} hole${L.holes.length-st.done.length>1?'s':''} still to play. Finish round saves it as a ${st.done.length}-hole round, so My game won't count it as a full ${L.holes.length}.</p>`;
   o+=`<div class="frSec"><h3>Where it went</h3>`;
   if(!c.bad.length)o+=`<p class="frNote" style="margin:0">No hole went over its target. That's the plan working.</p>`;
   else{o+=c.bad.map(x=>`<div class="frHl"><span><b>Hole ${x.h.n}</b> · par ${x.h.par}${x.h.yds?`, ${Math.round(x.h.yds)} yds`:''}</span><span class="r frBad">${x.s} vs ${x.t} target</span></div>`).join('');
@@ -98,12 +114,17 @@ function open(round){const L=round||window.__ccRound?.live||LSg('lastRound',null
   setTimeout(drawSync,600);setTimeout(drawSync,2500);return true}
 function RecapDraw(){window.__ccRecapProgress?.draw?.()}
 function close(){offSub?.();offSub=null;if(dlg.open)dlg.close?dlg.close():dlg.removeAttribute('open')}
-function record(L){const st=sum(L),p={course:L.course,courseName:L.courseName||L.course,date:L.date,score:st.score,target:L.target,thru:st.done.length,holes:L.holes.length,par:st.par};
+/* round-plan's save() is debounced and skips once LIVE is null, so an ended round never reached the db as done
+   (a reload or another phone would bring it back). Write the finished doc here. */
+async function saveDone(L){const s=window.__cc?.S;if(!L?.id)return;for(let i=0;i<20&&!s?.db;i++)await new Promise(r=>setTimeout(r,300));if(!s?.db||!s.uid)return;
+  try{await s.db.collection(`data/users/${s.uid}/lists/liverounds`).doc(L.id).set(clone({...L,done:true,ts:L.ts||Date.now()}))}catch(e){console.warn('finish round save',e)}}
+function record(L){const st=sum(L),p={course:L.course,courseName:L.courseName||L.course,date:L.date,score:st.score,target:L.target,thru:st.done.length,holes:L.holes.length,par:st.par,partial:!st.all,nine:L.nine||null,tgtPlayed:Math.round(st.tgt)};
   if(!st.done.length)return;LSs('lastFinish',p);LSs('lastRound',{...clone(L),done:true});dispatchEvent(new CustomEvent('cc:roundDone',{detail:p}))}
-async function endLive(){const RD=window.__ccRound;if(!isLive())return;
-  if(RD.end){RD.end();return}
+function markPartial(L){const n=L.holes.filter(h=>L.scores[h.n]!=null).length;if(n<L.holes.length){L.partial=true;L.thru=n}else{delete L.partial;L.thru=n}}
+async function endLive(){const RD=window.__ccRound;if(!isLive())return;markPartial(RD.live);
+  if(RD.end){const d=RD.end();if(d)saveDone(d);return}
   /* fallback: the Today card's End round button */
-  await RD.open?.();for(let i=0;i<40&&!Q('#rpEnd');i++)await new Promise(r=>setTimeout(r,100));Q('#rpEnd')?.click()}
+  await RD.open?.();for(let i=0;i<40&&!Q('#rpEnd');i++)await new Promise(r=>setTimeout(r,100));Q('#rpEnd')?.click();saveDone(R)}
 async function done(){const live=isLive();if(R)record(R);close();if(live){window.__ccFinishSkip=true;try{await endLive()}finally{window.__ccFinishSkip=false}}
   window.__ccWelcome?.open?.()}
 Q('#frDone').addEventListener('click',done);
@@ -114,11 +135,16 @@ dlg.addEventListener('cancel',()=>{if(R&&!isLive())record(R);offSub?.();offSub=n
 /* ---------- triggers ---------- */
 document.addEventListener('click',e=>{
   /* End round in the Today card: snapshot the round before round-plan.js clears it */
-  if(e.target.closest('#rpEnd')&&!window.__ccFinishSkip){const L=window.__ccRound?.live;if(L&&!L.done&&Object.keys(L.scores||{}).length){const snap={...clone(L),done:true};setTimeout(()=>open(snap),80)}return}
+  if(e.target.closest('#rpEnd')&&!window.__ccFinishSkip){const L=window.__ccRound?.live;if(L&&!L.done&&Object.keys(L.scores||{}).length){markPartial(L);const snap={...clone(L),done:true};setTimeout(()=>{saveDone(snap);open(snap)},80)}return}
   /* a score chip: when it fills the last empty hole, the round is finished */
   const sc=e.target.closest('#rpChipsRow [data-sc]');if(!sc)return;const L=window.__ccRound?.live;if(!L||L.done)return;
   const empty=L.holes.filter(h=>L.scores[h.n]==null).length,cur=window.__cc?.S?.hole;
   if(empty===1&&L.scores[cur]==null)setTimeout(()=>{const L2=window.__ccRound?.live;if(L2&&!L2.done&&L2.holes.every(h=>L2.scores[h.n]!=null))open(L2)},350)},true);
 
+/* phone menu: finish now, for a round you stop partway */
+{const ul=Q('#mcMenu ul');if(ul){const wl=Q('#mcMenu [data-ws]')?.closest('li');(wl||ul.firstElementChild||ul).insertAdjacentHTML(wl?'afterend':ul.firstElementChild?'beforebegin':'beforeend','<li id="frMenuLi" hidden><button type="button" data-fr="1">Finish round now</button></li>');
+  const m=Q('#mcMenu'),li=Q('#frMenuLi'),sync=()=>{const L=window.__ccRound?.live;li.hidden=!(L&&!L.done&&Object.keys(L.scores||{}).length)};
+  new MutationObserver(sync).observe(m,{attributes:true,attributeFilter:['open']});sync();
+  m.addEventListener('click',e=>{if(!e.target.closest('[data-fr]'))return;m.close?.();open()})}}
 window.__ccFinish={open,close,get round(){return R}};
 })();
