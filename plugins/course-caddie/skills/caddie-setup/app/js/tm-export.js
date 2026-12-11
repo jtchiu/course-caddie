@@ -63,8 +63,10 @@ function tmExport(opts){return (async()=>{
         if(!st){diag.push(`  ${t}: no strokes with carry (fields: ${Object.keys(TT.f).join(', ')})`);continue}
         const mq=sc(st.M,MF.map(m=>m[0]));
         const sq=[...sc(st.S,['time','timestamp','createdAt','strokeNumber','shotNumber','isDeleted','isValid']),await clubSel(st.S),st.mk?`${st.mk}{${mq.join(' ')}}`:mq.join(' ')].filter(Boolean).join(' ');
-        const inner=st.path.length===2?`${st.path[0]}{${await clubSel(st.G)} ${st.path[1]}{${sq}}}`:`${st.path[0]}{${sq}}`;
-        const af=[...sc(TT,['id','time','createdAt','startedAt','date','kind','hittingSurface','surface']),inner].join(' ');
+        /* each fragment's fields get their own alias: types can give the same field different types (time: DateTime! vs DateTime) */
+        const P=T.poss.length?`f${fr.length}_`:'',al=n=>P?`${P}${n}:${n}`:n;
+        const inner=st.path.length===2?`${al(st.path[0])}{${await clubSel(st.G)} ${st.path[1]}{${sq}}}`:`${al(st.path[0])}{${sq}}`;
+        const af=[...sc(TT,['id','time','createdAt','startedAt','date','kind','hittingSurface','surface']).map(al),inner].join(' ');
         diag.push(`  ${t}: ${st.path.join('.')}${st.mk?'.'+st.mk:''}`);
         fr.push({t,q:T.poss.length?`... on ${t}{${af}}`:af,st})}
       if(fr.length){const l=await lits(await argInfo(c.owner,c.k));if(!l.ok)continue;C=c;frags=fr;seg=s;L=l;break}}
@@ -77,6 +79,7 @@ function tmExport(opts){return (async()=>{
       const q=`query${paged?'($s:Int,$t:Int)':''}{${C.root==='me'?`me{${inner}}`:inner}}`;
       const j=await gql(q,paged?{s:skip,t:25}:{});if(!j.data){const e=new Error((j.errors&&j.errors[0]&&j.errors[0].message)||'TrackMan refused the activity query');e.diag=diag.join('\n')+'\n'+q;throw e}
       const r=C.root==='me'?j.data.me[actK]:j.data[actK];const items=seg?r.items:r;
+      for(const a of items||[])for(const k of Object.keys(a)){const m=k.match(/^f\d+_(.+)$/);if(m&&a[k]!=null)a[m[1]]=a[k]}
       acts.push(...(items||[]));say(`Reading your TrackMan practice sessions… ${acts.length}`);
       if(!paged||!items||items.length<25||(seg&&r.totalCount<=acts.length))break}
     /* units: the API is metric; ball speed decides */
@@ -251,7 +254,7 @@ function tmExport(opts){return (async()=>{
   if(rows.length){csv=[cols,...rows].map(r=>r.map(q).join(',')).join('\n')+'\n';name=`TrackMan_course_rounds_${stamp}.csv`;files.push({name,text:csv})}
   files.push(...range.files);
   /* no practice sessions: ship a names-only details file in the zip, so the import card can show why */
-  if(!range.files.length)files.push({name:'TrackMan_export_details.txt',text:'TrackMan export details (names only, no shot data)\nversion: all-2\nresult: '+(range.err?range.err.message:'no practice sessions had ball data')+'\n'+(opts.diag||'')+'\n'});
+  if(!range.files.length)files.push({name:'TrackMan_export_details.txt',text:'TrackMan export details (names only, no shot data)\nversion: all-3\nresult: '+(range.err?range.err.message:'no practice sessions had ball data')+'\n'+(opts.diag||'')+'\n'});
   const out={name:`TrackMan_all_${stamp}.zip`,blob:zipStore(files)};
   if(doc&&!opts.noDownload){const a=doc.createElement('a');a.href=URL.createObjectURL(out.blob);a.download=out.name;doc.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
   const parts=[];if(rows.length)parts.push(`${nRounds} round${nRounds>1?'s':''} (${rows.length} shots)`);else if(roundsErr)parts.push('no rounds ('+roundsErr.message+')');
