@@ -27,6 +27,8 @@ Answers come from the golfer's **own** shots and rounds in their Course Caddie c
    - Every command takes `--recent strong|normal|mild|off` (default `normal`, as in the app): recent shots and rounds count more (half-life 60 days for range shots, 90 days for rounds; a club with few recent shots leans on older ones). Use `off` only when they ask for a plain all-time average, and say which you used.
    - `shots --shots shots.json [--putts putts.json] [--base tour|amateur]`: true strokes gained per logged shot by round (tee, approach, short game, putting), the costliest shots, and miss tags (fat, thin, pull, slice...) by club group
 
+Like the app, `bag` and `club` run the club check first (`scripts/club_check.py`, a port of the app's `js/club-check.js`): a shot whose launch angle, spin per mph and ball speed fit another club far better than its tag is left out, because TrackMan keeps the last club picked. Then the mishit filter runs. `bag` says how many it left out per club; mention it when it is more than a couple.
+
 ## Answering
 
 - Lead with the call: club, aim ("10 yds left of the flag"), and one reason from their numbers ("your 7 iron finishes on a 28-yd-deep green 58% of the time from here; 8 iron comes up short 70%").
