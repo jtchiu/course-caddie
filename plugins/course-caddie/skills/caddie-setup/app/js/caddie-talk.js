@@ -42,7 +42,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tkTags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tkTags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px;color:var(--mute);line-height:20px}
 .tkOut{font-size:13.5px;line-height:1.45;margin:2px 0 4px;color:var(--ink)}.tkOut span+span:before{content:' · ';color:var(--mute)}.tkOut b{font-weight:600;font-size:15px}
 .tkSum{position:sticky;top:-12px;background:var(--bg);padding:6px 2px 8px;margin:-12px -2px 0;border-bottom:1px solid var(--line);z-index:1}
-.mcTk.new{border-color:var(--acc)}
+.mcTk.new{border-color:var(--acc)}#mcTalk.tkNew{border-color:var(--acc);color:var(--acc)}
 .tkTip{margin-top:6px;padding:7px 10px;border-radius:12px;background:var(--bg);border:1px dashed var(--acc);font-size:13.5px;line-height:1.4}.tkTip b{font-weight:600;color:var(--acc)}
 .tkBox{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;order:3}
 .tkBox .tkh{display:flex;justify-content:space-between;align-items:center;gap:8px}.tkBox .tkh b{font-weight:600}
@@ -186,19 +186,19 @@ function tipHtml(t,lead){return t?`<div class="tkTip"><b>${esc(lead||'Next, hole
 function lastLine(list){const e=list[list.length-1];return e?`<p><b>${e.src==='duet'?'You (Duet)':'You'}:</b> ${esc(e.said)}</p>`+(e.reply?`<p class="muted">${esc(e.reply)}</p>`:''):''}
 function tagsHtml(list){const s=new Set();for(const e of list)for(const t of e.tags||[])s.add(t);for(const e of list){if(e.strokes!=null)s.add('score');if(e.read)s.add('read')}
   return s.size?`<div class="tkTags">${[...s].map(t=>`<span>${esc(TAGS[t]||t)}</span>`).join('')}</div>`:''}
-function phone(){const body=$('#mcBody');if(!body)return;body.querySelector('.mcTk')?.remove();const w=here();if(!w||!body.firstElementChild||body.querySelector('.mcMsg'))return;
-  const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),prev=nextTip(w.cid,w.hole-1);
-  if(!now.length){if(!prev)return;const el=document.createElement('div');el.className='mcTk';el.innerHTML=tipHtml(prev,'After '+prev.n).replace('class="tkTip"','class="tkTip" style="margin:0;border:0;padding:0;background:none"');body.appendChild(el);return}
-  const el=document.createElement('div');el.className='mcTk'+(T.flashTill>Date.now()?' new':'');
-  el.innerHTML=`<div class="h"><span>${T.flashTill>Date.now()?'New from Duet · ':''}Hole ${w.hole} · ${now.length} note${now.length===1?'':'s'}</span><button type="button" data-tkopen>Open</button></div>${outcome(now,w.h?.par)}${lastLine(now)}${tipHtml(nextTip(w.cid,w.hole))}`;
-  body.appendChild(el)}
-function footBtn(){const f=$('.mcFoot');if(!f||$('#mcTalk'))return;const b=document.createElement('button');b.id='mcTalk';b.type='button';b.textContent='Talk';b.setAttribute('data-tkopen','');
+function phone(){const body=$('#mcBody');if(!body)return;body.querySelector('.mcTk')?.remove();const w=here();
+  const now=w?ofHole(w.cid,w.hole).filter(e=>e.date===today()):[],b=$('#mcTalk');
+  if(b){b.textContent=now.length?`Chat · ${now.length}`:'Chat';b.classList.toggle('tkNew',T.flashTill>Date.now())}
+  /* notes stay in the Chat sheet (Justin, Dec 11): the card only carries the tip from the hole before */
+  if(!w||!body.firstElementChild||body.querySelector('.mcMsg')||now.length)return;const prev=nextTip(w.cid,w.hole-1);if(!prev)return;
+  const el=document.createElement('div');el.className='mcTk';el.innerHTML=tipHtml(prev,'After '+prev.n).replace('class="tkTip"','class="tkTip" style="margin:0;border:0;padding:0;background:none"');body.appendChild(el)}
+function footBtn(){const f=$('.mcFoot');if(!f||$('#mcTalk'))return;const b=document.createElement('button');b.id='mcTalk';b.type='button';b.textContent='Chat';b.setAttribute('data-tkopen','');
   const more=$('#mcMore');more?more.before(b):f.appendChild(b)}
 function panel(){const side=$('.side');if(!side)return;let box=$('#tkBox');const w=here();
   if(!box){box=document.createElement('div');box.className='tkBox';box.id='tkBox';const g=$('#gnote');if(g)g.after(box);else side.appendChild(box)}
   if(!w){box.innerHTML='';return}const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),past=ofHole(w.cid,w.hole).filter(e=>e.date!==today());
-  box.innerHTML=`<div class="tkh"><b>Caddie talk · hole ${w.hole}</b><button class="btn" type="button" data-tkopen style="min-height:36px;padding:4px 14px">Talk</button></div>`+
-    (now.length?outcome(now,w.h?.par)+lastLine(now)+tipHtml(nextTip(w.cid,w.hole)):tipHtml(nextTip(w.cid,w.hole-1),'After '+(w.hole-1))+`<p class="muted">${past.length?`${past.length} note${past.length===1?'':'s'} from earlier rounds here. `:''}Tell the caddie what you see and feel on this hole, here or in Claude Duet. Everything is saved to this round.</p>`)}
+  box.innerHTML=`<div class="tkh"><b>Caddie chat · hole ${w.hole}</b><button class="btn" type="button" data-tkopen style="min-height:36px;padding:4px 14px">${now.length?`Chat · ${now.length}`:'Chat'}</button></div>`+
+    (now.length?'':tipHtml(nextTip(w.cid,w.hole-1),'After '+(w.hole-1))+`<p class="muted">${past.length?`${past.length} note${past.length===1?'':'s'} from earlier rounds here. `:''}Tell the caddie what you see and feel on this hole, here or in Claude Duet. Everything is saved to this round.</p>`)}
 let q=false;const later=()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;footBtn();phone();panel();const w=here();if(w&&(w.hole!==T.lastHole||w.cid!==T.lastC)){T.lastHole=w.hole;T.lastC=w.cid;queueBrief(w.cid!==T.lastBC?1500:4000);T.lastBC=w.cid}})};
 function renderAll(){later();if($('#tkDlg')?.open)dlgRender();card()}
 
@@ -297,10 +297,10 @@ $('#tkMic').onclick=()=>{if(!T.dict)return;if(micOn){stopMic();return}const inp=
 
 /* ---------- My game: the round, hole by hole ---------- */
 function card(){const p=$('#rvCard')||$('#pCard');if(!p)return;let c=$('#tkCard');
-  if(!c){c=document.createElement('div');c.className='card';c.id='tkCard';c.style.marginTop='16px';c.innerHTML='<h3 style="margin:0">Caddie talk</h3><div id="tkBody"></div>';p.after(c)}
+  if(!c){c=document.createElement('div');c.className='card';c.id='tkCard';c.style.marginTop='16px';c.innerHTML='<h3 style="margin:0">Caddie chat</h3><div id="tkBody"></div>';p.after(c)}
   const rounds={};for(const e of T.list){const k=e.round||e.date+'_'+e.course;(rounds[k]=rounds[k]||{k,date:e.date,course:e.course,name:e.courseName,tee:e.tee,list:[]}).list.push(e)}
   const R=Object.values(rounds).sort((a,b)=>b.date.localeCompare(a.date)||String(b.k).localeCompare(a.k)),body=$('#tkBody');c.classList.toggle('is-empty',!R.length);
-  if(!R.length){body.innerHTML='<p class="empty-note">Nothing said yet. On the course, tap <b>Talk</b> on the hole card, or talk to Claude Duet, and tell the caddie what you see and how each shot went. Every note is saved to that hole and round and shows up here.</p>';return}
+  if(!R.length){body.innerHTML='<p class="empty-note">Nothing said yet. On the course, tap <b>Chat</b> on the hole card, or talk to Claude Duet, and tell the caddie what you see and how each shot went. Every note is saved to that hole and round and shows up here.</p>';return}
   let sel=T.cardRound&&R.find(r=>r.k===T.cardRound)||R[0];
   const byH={};for(const e of sel.list)(byH[e.hole]=byH[e.hole]||[]).push(e);
   const L=window.__ccRound?.live,sc=L&&L.id===sel.k?L.scores||{}:{};
