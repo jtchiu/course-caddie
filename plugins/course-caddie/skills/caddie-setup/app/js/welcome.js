@@ -10,6 +10,7 @@ const Q=s=>document.querySelector(s),C=()=>window.__cc||{},S=()=>C().S,R=()=>win
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSg=(k,d)=>{try{const v=localStorage.getItem('cc_'+k);return v?JSON.parse(v):d}catch(e){return d}},LSs=(k,v)=>{try{localStorage.setItem('cc_'+k,JSON.stringify(v))}catch(e){}};
 const iso=d=>{const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const tw=o=>o<.35?'par':o<1.35?'bogey':o<2.35?'double':'triple';
 const sgn=x=>{const r=Math.round(x);return r>0?'+'+r:r<0?'−'+(-r):'even'};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -97,14 +98,14 @@ function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
   if(L&&L.course===s.course.id){const done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);
     box.innerHTML=`<div class="wsK">Round in progress</div><div class="wsTgt"><b>${done.length?tot:L.target}</b><span>${done.length?`thru ${done.length}, ${Math.round(tot-tg)===0?'on plan':Math.abs(Math.round(tot-tg))+(tot>tg?' behind plan':' ahead of plan')}`:'target'}</span></div><p class="wsSub">${done.length?`Target ${L.target} · `:''}${esc(L.tee)} tees</p>`;return}
   if(!s.clubs?.length){box.innerHTML=`<div class="wsK">Today's target</div><p class="wsSub" style="color:var(--ink)">Load your TrackMan shots and the caddie works out a target and a plan for every hole.</p><div class="wsChips"><button type="button" data-ws-go="data">Load my data</button></div>`;return}
-  const key=[s.course.id,s.tee,JSON.stringify(window.__ccDay||0),s.clubs.length].join('|');if(key===planKey&&box.dataset.ok)return;
+  const key=[s.course.id,s.tee,JSON.stringify(window.__ccDay||0),s.clubs.length,window.__ccPlan?.A?.toPar??'',window.__ccRW?.mode||''].join('|');if(key===planKey&&box.dataset.ok)return;
   planKey=key;box.dataset.ok='';box.innerHTML='<p class="wsSub">Working out today’s target…</p>';clearTimeout(planT);
   planT=setTimeout(()=>{let P=null;try{P=R()?.sheet?.()}catch(e){console.warn('welcome plan',e)}
     if(!P){box.innerHTML='<p class="wsSub">No plan for this course yet.</p>';return}
     const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<a data-ws-hole="${n}">${n}</a>`;
     box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
-      `<p class="wsSub">Plan ${Math.round(P.exp)}${P.hist?` · ${esc(P.hist.src)} ${Math.round(P.hist.v)}`:''}</p>`+
-      `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: bogey there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
+      `<p class="wsSub">${P.hist?`Real rounds ${Math.round(P.hist.v)} · potential ${Math.round(P.exp)}${P.hist.sim?` · TrackMan rounds here ${Math.round(P.hist.sim.v)}`:''}`:`Your potential from the plan · load 18Birdies rounds to add how you really score`}</p>`+
+      `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: ${tw(Math.max(...d.map(k=>k.t-k.par)))} there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
     box.dataset.ok='1';box._P=P},40)}
 Q('#wsPlan').addEventListener('click',e=>{const g=e.target.closest('[data-ws-go]');if(g){close();document.querySelector(`nav [data-tab=${g.dataset.wsGo}]`)?.click();return}
   const h=e.target.closest('[data-ws-hole]');if(h){close();C().goHole?.(S().course.id,+h.dataset.wsHole)}});
@@ -164,6 +165,7 @@ const dlgObs=new MutationObserver(()=>{const any=[...document.querySelectorAll('
 dlgObs.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 const closeRaw=close;
 addEventListener('cc:roundDone',()=>{if(!el.hidden)paint()});
+addEventListener('cc:plan',()=>{if(!el.hidden)setTimeout(paintPlan,50)});
 
 /* ---------- entry points ---------- */
 {const li=Q('#mcMenu ul li');if(li)li.insertAdjacentHTML('beforebegin','<li><button data-ws="1">Home: start or resume a round</button></li>')}

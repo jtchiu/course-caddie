@@ -40,15 +40,17 @@ function trHist(c){const L=window.__ccCourseRounds?.rounds?.()||[],fc=C()?.findC
     if(hs.size===c.holes.length){tot.push(n);ws.push(window.__ccRW?window.__ccRW.w(R.date,'round'):1)}}
   const W=ws.reduce((a,b)=>a+b,0);/* recent rounds count more */
   return tot.length?{v:W>0?tot.reduce((a,b,i)=>a+b*ws[i],0)/W:tot.reduce((a,b)=>a+b,0)/tot.length,src:`your TrackMan round${tot.length>1?'s':''} here (${tot.join(', ')}${tot.length>1&&window.__ccRW?.mode!=='off'?', newest counts most':''})`}:null}
-function hist(c){/* your scoring here (TrackMan, then 18Birdies), else your recent average over par */
-  const T=trHist(c);if(T)return T;
-  const f=window.__ccB18Hole;if(f){const hs=c.holes.map(h=>f(c.id,h.n));if(hs.every(h=>h&&h.avg>0))return{v:hs.reduce((s,h)=>s+h.avg,0),src:'your 18Birdies average on this course'}}
+function hist(c){/* how you score in real rounds: 18Birdies on this course, else your recent 18Birdies average over par.
+   TrackMan rounds are simulator rounds: they show ball-striking potential, not on-course scoring (Justin, Dec 11), so they never set the target. */
+  const f=window.__ccB18Hole;if(f){const hs=c.holes.map(h=>f(c.id,h.n));if(hs.every(h=>h&&h.avg>0))return{v:hs.reduce((s,h)=>s+h.avg,0),src:'your 18Birdies average on this course',real:true}}
   const A=window.__ccPlan?.A;if(A&&A.toPar!=null){const par=c.holes.reduce((s,h)=>s+h.par,0);const yd=c.holes.reduce((s,h)=>s+(h.yds?.[S().tee]||Object.values(h.yds||{})[0]||0),0),k=Math.min(c.holes.length/18,yd?yd/6300:1);/* a par-3 course is scaled by its length, not its hole count */
-    return{v:par+A.toPar*k,src:'your recent 18Birdies scoring (+'+(Math.round(A.toPar*10)/10)+' per 18'+(k<c.holes.length/18-.05?', scaled to this short course':'')+')'}}
+    return{v:par+A.toPar*k,src:'your real rounds (+'+(Math.round(A.toPar*10)/10)+' per 18 in 18Birdies'+(k<c.holes.length/18-.05?', scaled to this short course':'')+')',real:true}}
   return null}
+const W_REAL=.75;/* target = 75% how you really score + 25% the caddie's plan from your shots */
 function sheet(){const s=S(),c=s.course,plan=C().gpPlan();if(!plan?.length)return null;
-  const par=plan.reduce((a,p)=>a+p.par,0),exp=plan.reduce((a,p)=>a+(p.exp||p.par),0),H=hist(c);
-  const target=Math.round(H?(exp+H.v)/2:exp),d=(target-exp)/plan.length;
+  const par=plan.reduce((a,p)=>a+p.par,0),exp=plan.reduce((a,p)=>a+(p.exp||p.par),0),H=hist(c),T=trHist(c);
+  if(H&&T)H.sim={v:+T.v.toFixed(1),src:T.src};
+  const target=Math.round(H?W_REAL*H.v+(1-W_REAL)*exp:exp),d=(target-exp)/plan.length;
   const holes=plan.map(p=>({n:p.n,par:p.par,yds:p.yds,t:+((p.exp||p.par)+d).toFixed(2),exp:p.exp||p.par,a:p.shots[0]?{club:p.shots[0].club,aim:p.shots[0].aim}:null}));
   const by=[...holes].sort((x,y)=>(y.exp-y.par)-(x.exp-x.par)),danger=by.slice(0,2),chance=[...holes].filter(h=>!danger.includes(h)).sort((x,y)=>(x.exp-x.par)-(y.exp-y.par))[0];
   return{course:c.id,courseName:c.name,tee:s.tee,par,exp:+exp.toFixed(1),hist:H,target,holes,keys:[...danger.map(h=>({...h,kind:'danger'})),...(chance?[{...chance,kind:'chance'}]:[])]}}
@@ -106,7 +108,7 @@ function renderDlg(){const s=S();if(!s?.course){Q('#rpBody').innerHTML='<p>Loadi
   const P=liveHere?LIVE:sheet();if(!P){Q('#rpBody').innerHTML=h;bar(liveHere);return}
   const H=P.hist;
   h+=`<div class="rpT"><div><div class="gpk">${liveHere?'Your target':'Realistic target'}</div><b>${P.target}</b></div><div class="muted">${P.target-P.par>=0?'+':''}${P.target-P.par} on par ${P.par}<br>plan ${P.exp}${H?` · history ${Math.round(H.v)}`:''}</div></div>`;
-  h+=`<p class="rpEff">${H?`Halfway between the plan from your shots (${P.exp}, every club and aim as the caddie picks them) and ${esc(H.src)}: ${Math.round(H.v)}.`:'The plan from your own shots, every club and aim as the caddie picks them. Import 18Birdies rounds to blend in how you really score.'} Beat it by playing the plan, not by chasing.</p>`;
+  h+=`<p class="rpEff">${H?`Three parts ${esc(H.src)} (${Math.round(H.v)}), one part the plan from your shots (${P.exp}, every club and aim as the caddie picks them). The plan is your ball-striking potential; real rounds add the strokes course management and putting cost${H.sim?`. Your TrackMan rounds here (${Math.round(H.sim.v)}) show potential too, so they don't set the target`:''}.`:'The plan from your own shots, every club and aim as the caddie picks them: your potential. Import 18Birdies rounds so the target reflects how you really score.'} Beat it by playing the plan, not by chasing.</p>`;
   if(liveHere)h+=paceBlock();
   h+=`<h4>Three holes that decide it</h4><ul class="rpK">${P.keys.map(k=>`<li><div class="n"><b>${k.n}</b>Par ${k.par}<br>${k.yds}</div><div><div class="w${k.kind==='chance'?' ok':''}">${k.kind==='chance'?'Best chance':'Danger'} · ${tgtWord(k.t,k.par)} is on target</div><div class="s">${shotTxt(k.a)}</div><div class="m">${k.kind==='chance'?`Your best scoring hole on the plan (${k.exp.toFixed(1)}). Commit to the club; this is where you get one back.`:`Hardest on your numbers (${k.exp.toFixed(1)}). Take the plan's club, play to the fat side, and a ${tgtWord(k.t,k.par)} is a good score.`}</div></div></li>`).join('')}</ul>`;
   if(liveHere)h+=`<h4>Scorecard vs plan</h4>${card()}`;
