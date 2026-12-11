@@ -24,7 +24,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .pwChips button{min-height:58px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font-size:16px;font-weight:500;cursor:pointer;line-height:1.15;padding:4px}
 .pwChips button.g{border-color:var(--acc);background:var(--soft)}.pwChips button small{display:block;font-size:12px;color:var(--mute);font-weight:400}
 .pwDots{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.pwDots span{min-width:34px;height:28px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-.pwDots span.ok{background:var(--acc);border-color:var(--acc);color:var(--accInk)}.pwDots span.bad{border-color:var(--flag);color:var(--flag)}.pwDots span.cur{border:2px solid var(--ink);color:var(--ink)}
+.pwDots span.ok{background:var(--acc);border-color:var(--acc);color:var(--accInk)}.pwDots span.bad{border-color:var(--flag);color:var(--bad)}.pwDots span.cur{border:2px solid var(--ink);color:var(--ink)}
 .pwRes{margin-top:14px}.pwRes .big{font-size:20px;font-weight:600;line-height:1.3}.pwRes ul{margin:10px 0 0;padding-left:18px;line-height:1.5;font-size:15px}
 .pwBar{position:sticky;bottom:0;display:flex;gap:8px;justify-content:flex-end;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}.pwBar .btn{padding:8px 14px}.pwBar .sp{margin-right:auto}
 #pwCard .pwStart{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}

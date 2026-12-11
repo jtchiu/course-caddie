@@ -82,7 +82,7 @@ function courseShots(){const out=[];
 function pushBlend(){window.__ccCourseShots=T.blend?courseShots():[];if(window.__ccRefresh)try{window.__ccRefresh()}catch(e){console.warn(e)}}
 
 /* ---------- the card on My game ---------- */
-{const st=document.createElement('style');st.textContent='.trk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:8px}.trt{font-size:13px;color:var(--mute)}.trc td.neg{color:var(--flag)}';document.head.appendChild(st);
+{const st=document.createElement('style');st.textContent='.trk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:8px}.trt{font-size:13px;color:var(--mute)}.trc td.neg{color:var(--bad)}';document.head.appendChild(st);
   const anchor=$('#pCard');if(anchor&&!$('#trCard'))anchor.insertAdjacentHTML('beforebegin',`<div class="card" id="trCard" style="margin-top:16px">
   <div class="row" style="justify-content:space-between;align-items:baseline;margin-top:0;flex-wrap:wrap;gap:10px"><h3 style="margin:0">TrackMan course rounds</h3>
   <div class="row" style="margin:0;gap:10px;flex-wrap:wrap"><label class="flt">Rounds <select id="trWin"><option value="all">All</option><option value="3">Last 3</option><option value="1">Last round</option></select></label><label class="flt">Compare with <select id="trBase"><option value="tour">PGA Tour</option><option value="amateur">Average amateur</option></select></label>

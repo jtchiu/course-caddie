@@ -1,10 +1,10 @@
 /* After-round recap (the 3 shots that cost the most, turned into the next practice plan) and progress over time (handicap and strokes gained by part of the game, month by month). Reads the viewer's own private data only. */
 (()=>{
 {const st=document.createElement('style');st.textContent=`.rcs{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.rcs li{border:1px solid var(--line);border-radius:16px;padding:12px 14px}
-.rcs .rh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.rcs .rc{font-variant-numeric:tabular-nums;font-weight:500;color:light-dark(#9E3B2E,#F08C7A);white-space:nowrap}
+.rcs .rh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.rcs .rc{font-variant-numeric:tabular-nums;font-weight:500;color:var(--bad);white-space:nowrap}
 .rcs .rf{margin-top:6px;font-size:14px}.rcs .rf b{font-weight:500}.rcn{display:inline-block;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:99px;background:var(--soft);font-size:13px;font-weight:600;margin-right:6px}
 .pgm{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}.pgc{border:1px solid var(--line);border-radius:16px;padding:12px 14px}.pgc svg{width:100%;height:84px;display:block}.pgx svg{width:100%;height:180px;display:block}
-.pgc .ph,.pgx .ph{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:14px}.pgt td.neg{color:light-dark(#9E3B2E,#F08C7A)}.pgt td.dim{color:var(--mute)}
+.pgc .ph,.pgx .ph{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:14px}.pgt td.neg{color:var(--bad)}.pgt td.dim{color:var(--mute)}
 .rcsg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}`;document.head.appendChild(st)}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

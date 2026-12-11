@@ -68,7 +68,7 @@ const CSS=`#sgCard .sgHd{display:flex;justify-content:space-between;align-items:
 #sgCard .sgSrc{font-size:13px;color:var(--mute);margin:-6px 0 4px 140px;line-height:1.35}
 #sgCard .sgSum{margin:6px 0 10px;font-size:15px;line-height:1.45}
 #sgCard table.t td,#sgCard table.t th{text-align:right}#sgCard table.t td:first-child,#sgCard table.t th:first-child{text-align:left}
-#sgCard td.neg{color:var(--flag)}#sgCard .sgLinks{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:14px}
+#sgCard td.neg{color:var(--bad)}#sgCard .sgLinks{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:14px}
 #gBody .grid2.sgOne{grid-template-columns:minmax(0,1fr)}
 @media(max-width:900px){#sgCard .sgW{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){#sgCard .sgSrc{margin-left:106px}}`;
@@ -107,7 +107,7 @@ function render(){const card=mount();if(!card)return;const body=$('#sgBody');
     sum+=Math.abs(gap)>=4?` Your shot-by-shot rounds come out about ${f1(Math.abs(gap))} strokes per 18 ${gap>0?'better':'worse'} than your 18Birdies rounds, so they look like different golf (other courses or conditions). The blend counts every round by holes played; pick a source above to see either one alone.`:' Both sources tell a similar story.'}
   const rowsT=[];if(b)rowsT.push(['18Birdies rounds',b,`${b.rounds} round${b.rounds===1?'':'s'}`]);if(s)rowsT.push(['Shot by shot',s,`${s.rounds} round${s.rounds===1?'':'s'} (${[s.tm?s.tm+' TrackMan':'',s.log?s.log+' logged':''].filter(Boolean).join(', ')})`]);
   const td=v=>`<td class="num${v<-0.05?' neg':''}">${sgn(v)}</td>`;
-  const table=`<div class="scroll"><table class="t"><thead><tr><th>Source</th><th>Tee</th><th>Approach</th><th>Short game</th><th>Putting</th><th>Total</th></tr></thead><tbody>${rowsT.map(([l,v,c])=>`<tr><td><b>${l}</b><br><span class="muted" style="font-size:13px">${c}</span></td>${td(v.tee)}${td(v.app)}${td(v.arg)}${s===v&&v.puttsPartial&&!v.n.putt?'<td class="muted" title="no putts measured">–</td>':td(v.putt)}${td(v.total)}</tr>`).join('')}</tbody></table></div>`;
+  const table=`<div class="scroll"><table class="t sgT"><thead><tr><th>Source</th><th>Tee</th><th>Approach</th><th>Short game</th><th>Putting</th><th>Total</th></tr></thead><tbody>${rowsT.map(([l,v,c])=>`<tr><td><b>${l}</b><br><span class="muted" style="font-size:13px">${c}</span></td>${td(v.tee)}${td(v.app)}${td(v.arg)}${s===v&&v.puttsPartial&&!v.n.putt?'<td class="muted" title="no putts measured">–</td>':td(v.putt)}${td(v.total)}</tr>`).join('')}</tbody></table></div>`;
   const wt=b&&s?Math.round(s.w/(b.w+s.w)*100):null;
   const links=[$('#trCard')?'<button type="button" class="lnk" data-sggo="trCard">TrackMan rounds, by club and distance</button>':'',$('#stCard')?'<button type="button" class="lnk" data-sggo="stCard">Logged shots and misses</button>':'',$('#pgCard')?'<button type="button" class="lnk" data-sggo="pgCard">Progress by month</button>':''].filter(Boolean).join('');
   body.innerHTML=`<p class="sgSum">${sum}</p><div class="sgW"><div>${bars(o,b,s,mode)}</div><div>${table}

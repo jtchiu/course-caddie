@@ -34,7 +34,20 @@ const css=`
 @media(max-width:900px){
  .mcAlts,#stM .stTags{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
  .mc.mcWait .mcAlts{display:none}
-}`;
+}
+/* ---- design audit 2 (Dec 11) ---- */
+@media(min-width:601px){.gnav .gl{display:inline;margin:0}}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+.side:has(#alts:empty) .alts,.side:has(#alts:empty) #howBox{display:none}
+#plog,#slog{scroll-margin-top:72px}
+@media(max-width:900px){#planBtn{display:none!important}}
+@media(min-width:901px) and (max-width:1700px){.tools{gap:6px}.tools .btn{padding:0 12px;min-height:40px;font-size:15px}}
+#game .card p,#game .plan li,#game .wrap>p,#data .card>p,#ask .wrap>p{max-width:78ch}
+#ppSplit{flex-wrap:wrap}#ppSplit span{min-width:fit-content}
+#gnCard h3{margin:0 0 10px!important}
+.akLog[hidden]~.akNote{margin-top:16px}
+@media(max-width:520px){#pwDlg[open]{display:flex;flex-direction:column}#pwDlg .pw{flex:1 0 auto}}
+@media(max-width:600px){.sgT thead{display:none}.sgT,.sgT tbody{display:block}.sgT tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:10px 0;border-top:1px solid var(--line)}.sgT td{border:0!important;padding:2px 4px 2px 0!important;text-align:left!important;white-space:normal}.sgT td:first-child{grid-column:1/-1;padding-bottom:6px!important}.sgT td:nth-child(n+2)::before{display:block;font-size:12px;color:var(--mute);font-weight:400}.sgT td:nth-child(2)::before{content:'Tee'}.sgT td:nth-child(3)::before{content:'Approach'}.sgT td:nth-child(4)::before{content:'Short'}.sgT td:nth-child(5)::before{content:'Putting'}.sgT td:nth-child(6)::before{content:'Total'}}`;
 document.head.insertAdjacentHTML('beforeend',`<style id="layoutCss">${css}</style>`);
 
 /* ---------- My game sections ---------- */
