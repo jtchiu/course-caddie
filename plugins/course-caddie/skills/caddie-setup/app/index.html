@@ -17,7 +17,7 @@
 --bg:light-dark(#F3F0E8,#121815);--panel:light-dark(#FBFAF6,#1A231E);--ink:light-dark(#1E1D1A,#ECE8DE);--mute:light-dark(#6B675E,#9AA59C);--line:light-dark(#DDD7CA,#2A352F);
 --acc:light-dark(#24412F,#F4B393);--accInk:light-dark(#F3F0E8,#121815);--soft:light-dark(#EAEEE0,#F4B3931A);--over:light-dark(#FBFAF6EB,#121815E6);
 --rough:light-dark(#A9B98F,#1E2E25);--fw:light-dark(#C4D2A2,#2B4133);--gr:light-dark(#D8E6B4,#3A5A43);--sand:light-dark(#F0E6CC,#5E594A);--water:light-dark(#9CBCC8,#1C3542);--trees:light-dark(#7F9772,#16231C);--tee:light-dark(#BBCA97,#283D30);
---shot:light-dark(#1E1D1A,#F4B393);--shotFill:light-dark(rgba(30,29,26,.09),rgba(244,179,147,.15));--dot:light-dark(#FFFFFF,#ECE8DE);--dotS:light-dark(#1E1D1A,#121815);--pole:light-dark(#1E1D1A,#ECE8DE);--flag:light-dark(#D9553B,#F4B393);--arc:light-dark(rgba(30,29,26,.35),rgba(236,232,222,.35))}
+--shot:light-dark(#1E1D1A,#F4B393);--shotFill:light-dark(rgba(30,29,26,.09),rgba(244,179,147,.15));--dot:light-dark(#FFFFFF,#ECE8DE);--dotS:light-dark(#1E1D1A,#121815);--pole:light-dark(#1E1D1A,#ECE8DE);--flag:light-dark(#D9553B,#F4B393);--bad:light-dark(#9E3B2E,#F08C7A);--arc:light-dark(rgba(30,29,26,.35),rgba(236,232,222,.35))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -134,7 +134,7 @@ input[type=range]{accent-color:var(--acc)}
 .sgr{display:grid;grid-template-columns:130px minmax(0,1fr) 52px;align-items:center;gap:10px;margin:10px 0;font-size:15px}
 .sgr b{text-align:right;font-weight:500}.sgr.tot{border-top:1px solid var(--line);padding-top:10px}.sgr.tot .sgl,.sgr.tot b{font-weight:600}
 .sgt{position:relative;height:18px}.sgz{position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--mute)}
-.sgb{position:absolute;top:0;height:18px}.sgb.pos{background:var(--acc);border-radius:0 4px 4px 0}.sgb.neg{background:var(--flag);border-radius:4px 0 0 4px}
+.sgb{position:absolute;top:0;height:18px}.sgb.pos{background:var(--acc);border-radius:0 4px 4px 0}.sgb.neg{background:var(--bad);border-radius:4px 0 0 4px}
 .plan{margin:0;padding-left:20px}.plan li{margin:0 0 14px}.plan .pt{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:2px}
 .trend{position:relative;height:220px}.trend svg{position:absolute;inset:0;width:100%;height:100%}
 .stack{display:flex;gap:2px;margin-top:6px;border-radius:8px;overflow:hidden}.stack span{background:var(--soft);padding:8px 8px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.stack span:first-child{background:var(--fw)}.stack i{font-style:normal;color:var(--mute)}.stack b{font-weight:500}
@@ -161,7 +161,7 @@ input[type=range]{accent-color:var(--acc)}
 .gpf{font-size:11.5px;color:var(--mute);padding:8px 0 4px;line-height:1.4}
 .gpbar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}
 .gpbar .seg{display:flex;gap:4px}.gpbar .btn{padding:8px 12px}
-.rec .teeo{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rec .teeo .tt{font-size:13px;color:var(--mute);margin-bottom:4px}.rec .teeo table{width:100%;border-collapse:collapse;font-size:14px}.rec .teeo th{font-weight:400;color:var(--mute);font-size:12px;text-align:right;padding:2px 4px}.rec .teeo td{text-align:right;padding:7px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}.rec .teeo td:first-child,.rec .teeo th:first-child{text-align:left}.rec .teeo td b{font-weight:500}.rec .teeo tbody tr{cursor:pointer}.rec .teeo tr.sel td{background:var(--soft)}.rec .teeo .hot{color:var(--flag);font-weight:600}.rec .teeo .w{font-size:14px;line-height:1.4;margin-top:8px}.rec .teeo .w b{color:var(--acc)}
+.rec .teeo{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.rec .teeo .tt{font-size:13px;color:var(--mute);margin-bottom:4px}.rec .teeo table{width:100%;border-collapse:collapse;font-size:14px}.rec .teeo th{font-weight:400;color:var(--mute);font-size:12px;text-align:right;padding:2px 4px}.rec .teeo td{text-align:right;padding:7px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}.rec .teeo td:first-child,.rec .teeo th:first-child{text-align:left}.rec .teeo td b{font-weight:500}.rec .teeo tbody tr{cursor:pointer}.rec .teeo tr.sel td{background:var(--soft)}.rec .teeo .hot{color:var(--bad);font-weight:600}.rec .teeo .w{font-size:14px;line-height:1.4;margin-top:8px}.rec .teeo .w b{color:var(--acc)}
 #planBtn{align-self:flex-start;margin-top:8px}@media(max-width:900px){#planBtn{order:6}}
 
 /* ---- polish pass (Dec 10): one look across features ---- */
@@ -291,7 +291,7 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
         <table class="t"><thead><tr><th>Course</th><th>Rounds</th><th>Over par /18</th><th>Best 18</th><th>Fairways</th><th>Greens /18</th><th>Putts /18</th><th>Doubles+ /18</th><th>Last 3 vs before</th></tr></thead><tbody id="gCourses"></tbody></table>
         <div id="gHoles"></div>
       </div>
-      <p class="muted">Estimates from round totals. 18Birdies exports scores, fairways, greens and putts per round but not each shot, so tee and approach values use average amateur worth: about 0.3 strokes per fairway and 0.65 per green in regulation. Around the green is what is left over, so it also holds penalties and recovery shots. Benchmarks are approximate Shot Scope averages by handicap. <button class="btn" id="b18Clear" style="margin-left:6px">Remove my 18Birdies rounds</button></p>
+      <p class="muted">Estimates from round totals. 18Birdies exports scores, fairways, greens and putts per round but not each shot, so tee and approach values use average amateur worth: about 0.3 strokes per fairway and 0.65 per green in regulation. Around the green is what is left over, so it also holds penalties and recovery shots. Benchmarks are approximate Shot Scope averages by handicap. <br><button class="btn" id="b18Clear" style="margin-top:10px">Remove my 18Birdies rounds</button></p>
     </div>
     <div class="card" id="pCard" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-top:0"><h3 style="margin:0">Putting log</h3><label class="flt">Show <select id="pWin"><option value="all">All logged holes</option><option value="1">Last round</option><option value="3">Last 3 rounds</option></select></label></div><div id="pBody"></div></div>
   </div>
@@ -304,7 +304,7 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
         <h2>Your golfer profile</h2>
         <div class="row"><label style="flex:1 1 220px">Name <input type="text" id="pname" placeholder="Your name (optional)" style="width:100%"></label></div>
         <p class="muted">Import TrackMan shot exports (.csv). Rows marked Average are skipped, duplicates are ignored, and topped, chunked or shanked shots are filtered per club so they don't distort your pattern.</p>
-        <div class="row"><label class="btn pri" for="csvIn" style="display:inline-flex;align-items:center">Import CSV files</label><input id="csvIn" type="file" accept=".csv,text/csv" multiple hidden></div>
+        <div class="row"><label class="btn" for="csvIn" style="display:inline-flex;align-items:center">Add range session CSVs</label><input id="csvIn" type="file" accept=".csv,text/csv" multiple hidden></div>
         <div id="importMsg"></div>
         <div class="card scroll"><table class="t sess"><thead><tr><th>Session</th><th>Shots</th><th>Use</th><th></th></tr></thead><tbody id="sessRows"></tbody></table></div>
         <p class="muted" id="saveNote"></p>
@@ -643,7 +643,7 @@ function drawMap(results){
     const reach=Math.min(c.total,D+60),aimP=map(0,c.total>=D-15?D:c.total);
     o+=`<g id="shotlayer"><line x1="${bv[0]}" y1="${bv[1]}" x2="${aimP[0]}" y2="${aimP[1]}" stroke="var(--shot)" stroke-width="${lw*1.4}" stroke-dasharray="${s*7} ${s*5}"/>`;
     for(const[k,op]of[[2.448,0.18],[1.515,0.3]])o+=`<path d="M${ellPts(c.ell,k).map(([x,y])=>map(x,y).map(v=>v.toFixed(1)).join(' ')).join('L')}Z" fill="var(--shotFill)" stroke="var(--shot)" stroke-width="${lw}"/>`;
-    {const sh=(c.partial?c.sample:c.shots)||[];if(sh.length){const T=sh.map(q=>q.total),X=sh.map(q=>q.tside),lo=qs(T,1/6),mid=qs(T,.5),hi=qs(T,5/6),xl=qs(X,1/6),xr=qs(X,5/6),E=ellPts(c.ell,2.448),fs=s*13,cap=s*5,P2=p=>p.map(v=>v.toFixed(1)).join(' ');
+    let dlab='';{const sh=(c.partial?c.sample:c.shots)||[];if(sh.length){const T=sh.map(q=>q.total),X=sh.map(q=>q.tside),lo=qs(T,1/6),mid=qs(T,.5),hi=qs(T,5/6),xl=qs(X,1/6),xr=qs(X,5/6),E=ellPts(c.ell,2.448),fs=s*13,cap=s*5,P2=p=>p.map(v=>v.toFixed(1)).join(' ');
       const seg=(p,q,w)=>`<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke="var(--ink)" stroke-width="${w}" stroke-linecap="round"/>`;
       const lab=(p,t,cls,anc,dy=0)=>`<text x="${p[0].toFixed(1)}" y="${(p[1]+fs*0.36+dy).toFixed(1)}" text-anchor="${anc}" class="dl ${cls}" style="font-size:${cls==='dt'?fs*1.3:fs}px;stroke-width:${s*4}px">${t}</text>`;
       /* depth bracket on the aim line: short to long, caps at each end, heavier tick at target */
@@ -652,11 +652,11 @@ function drawMap(results){
       o+=seg(map(xl,mid),map(xr,mid),lw*1.1)+seg(map(xl,mid-cap),map(xl,mid+cap),lw*1.3)+seg(map(xr,mid-cap),map(xr,mid+cap),lw*1.3);
       /* label column just past the right-hand edge of the pattern, read top to bottom like the card */
       const ex=Math.max(...E.map(q=>q[0]),xr)+s*10,en=Math.min(...E.map(q=>q[0]),xl)-s*10,R=map(ex,mid),Lf=map(en,mid),tw=fs*5.6,fitR=v=>v[0]+tw<vb[0]+vb[2]-s*6,fitL=v=>v[0]-tw>vb[0]+s*6;let right=R[0]>=Lf[0];if(right&&!fitR(R)&&fitL(Lf))right=false;else if(!right&&!fitL(Lf)&&fitR(R))right=true;const col=right?R:Lf,anc=right?'start':'end';
-      o+=lab(col,'Long '+Math.round(hi),'dm',anc,-fs*1.35)+lab(col,Math.round(mid)+' yds','dt',anc)+lab(col,'Short '+Math.round(lo),'dm',anc,fs*1.35);
+      dlab+=lab(col,'Long '+Math.round(hi),'dm',anc,-fs*1.35)+lab(col,Math.round(mid)+' yds','dt',anc)+lab(col,'Short '+Math.round(lo),'dm',anc,fs*1.35);
       const sx=v=>{const r=Math.round(Math.abs(v));return r===0?'0':r+(v<0?' L':' R')},pl=map(xl,mid),pr=map(xr,mid),lLeft=pl[0]<=pr[0];
-      o+=lab(lLeft?pl:pr,sx(lLeft?xl:xr),'dm','middle',fs*1.6)+lab(lLeft?pr:pl,sx(lLeft?xr:xl),'dm','middle',fs*1.6)}}
+      dlab+=lab(lLeft?pl:pr,sx(lLeft?xl:xr),'dm','end',fs*1.6)+lab(lLeft?pr:pl,sx(lLeft?xr:xl),'dm','start',fs*1.6)}}
     for(const ep of sel.ends){const v=toV(ep);o+=`<circle cx="${v[0].toFixed(1)}" cy="${v[1].toFixed(1)}" r="${s*2.6}" fill="var(--dot)" fill-opacity=".9" stroke="var(--dotS)" stroke-width="${s*0.6}"/>`}
-    o+=`<circle cx="${aimP[0]}" cy="${aimP[1]}" r="${s*7}" fill="none" stroke="var(--shot)" stroke-width="${lw*1.6}"/><circle cx="${aimP[0]}" cy="${aimP[1]}" r="${s*2}" fill="var(--shot)"/></g>`;
+    o+=dlab;o+=`<circle cx="${aimP[0]}" cy="${aimP[1]}" r="${s*7}" fill="none" stroke="var(--shot)" stroke-width="${lw*1.6}"/><circle cx="${aimP[0]}" cy="${aimP[1]}" r="${s*2}" fill="var(--shot)"/></g>`;
   }
   /* pin + ball */
   o+=`<line x1="${pv[0]}" y1="${pv[1]}" x2="${pv[0]}" y2="${pv[1]-s*26}" stroke="var(--pole)" stroke-width="${lw*1.3}"/><path d="M${pv[0]} ${pv[1]-s*26}l${s*14} ${s*5}l${-s*14} ${s*5}z" fill="var(--flag)"/><circle cx="${pv[0]}" cy="${pv[1]}" r="${s*2.5}" fill="#111"/>`;
@@ -722,6 +722,7 @@ function render(){histLine();
   const D=dist(S.ball,S.pin),[f,b]=frontBack();
   $('#dPin').textContent=Math.round(D);$('#dFront').textContent=f===null?'–':Math.round(f);$('#dBack').textContent=b===null?'–':Math.round(b);
   const res=optimize();
+  {const pt=!!res[0]?.putt,lb=document.querySelector('.side .lab'),fb=document.querySelector('.side .dist .fb');if(pt)$('#dPin').textContent=Math.round(D*3);if(lb)lb.textContent=pt?'feet to the hole':'yards to the pin';if(fb)fb.style.visibility=pt?'hidden':''}
   if(!res.find(r=>r.club.id===S.sel))S.sel=res[0]?.club.id;
   if(S.aimAt&&res.length&&!res[0].putt&&dist(S.aimAt,S.ball)>3){const i=res.findIndex(r=>r.club.id===S.sel),b=res[i],B=S.ball,P=S.pin,u=[(P[0]-B[0])/D,(P[1]-B[1])/D],dd=dist(S.aimAt,B),f=[(S.aimAt[0]-B[0])/dd,(S.aimAt[1]-B[1])/dd];
     const a=Math.round(-Math.atan2(u[0]*f[1]-u[1]*f[0],u[0]*f[0]+u[1]*f[1])*180/Math.PI)||0,m={...b,...play(b.club,B,f,holeData(),P,b.club.sample),a,f,manual:true,bestE:b.e};res.splice(i,1);res.unshift(m)}
@@ -756,7 +757,7 @@ $('#tyX').onclick=()=>{$('#tyD').value='';setHole(S.hole)};
 $('#prevH').onclick=()=>setHole(S.hole-1);$('#nextH').onclick=()=>setHole(S.hole+1);
 $('#resetBtn').onclick=()=>setHole(S.hole);
 $('#autoBtn').onclick=()=>{const R=S.lastRes||[],r=R.find(x=>x.club.id===S.sel)||R[0];
-  if(!r||r.putt||!r.ends?.length){$('#mapNote').textContent=r?.putt?"You're on the green. Simulate has no shot left to play.":'Import your shots first so Simulate knows where your ball goes.';return}
+  if(!r||r.putt||!r.ends?.length){$('#mapNote').textContent=r?.putt?"You're on the green. Log your putts, then go to the next hole.":'Import your shots first so Simulate knows where your ball goes.';return}
   const E=r.ends,c=[E.reduce((a,p)=>a+p[0],0)/E.length,E.reduce((a,p)=>a+p[1],0)/E.length];let best=E[0],bd=1e9;for(const p of E){const d=dist(p,c);if(d<bd){bd=d;best=p}}
   pushHist();S.ball=[...best];S.sel=null;S.aimAt=null;render();$('#mapNote').textContent=`Moved to where your ${r.club.name} most likely finishes, ${Math.round(dist(S.ball,S.pin))} yds out. Press Simulate again for the next shot.`};
 function setMode(m){S.mode=m;$('#modeBall').setAttribute('aria-pressed',m==='ball');$('#modePin').setAttribute('aria-pressed',m==='pin');$('#modeAim').setAttribute('aria-pressed',m==='aim');render()}

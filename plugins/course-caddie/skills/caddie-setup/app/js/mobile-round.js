@@ -71,7 +71,8 @@ const css=`
  .mcMenu li.sep{border-top:1px solid var(--line);margin:6px 10px}
  .mcMenu button{display:flex;width:100%;align-items:baseline;justify-content:space-between;gap:12px;min-height:52px;padding:0 14px;border:0;border-radius:14px;background:transparent;font-size:17px;text-align:left;cursor:pointer;color:var(--ink)}
  .mcMenu button:hover{background:var(--soft)}
- .mcMenu button span{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mcMenu button{align-items:center;white-space:nowrap}
+ .mcMenu button span{flex:1 1 0;min-width:0;text-align:right;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 @media(max-width:380px){.mcSeg button,.mcTb{padding:0 11px;font-size:14px}.mcTools{gap:6px}}
 @media(max-width:900px) and (prefers-reduced-motion:no-preference){body.mc-play .mapnote{transition:opacity .3s,transform .3s}}
@@ -109,7 +110,7 @@ const S=()=>window.__cc&&window.__cc.S;
 const click=sel=>{const b=Q(sel);if(b)b.click()};
 
 function openSide(target,title){document.body.classList.add('mc-side');Q('.mcTop b').textContent=title||'Shot details';side.scrollTop=0;
-  if(target){const t=Q(target);if(t){if(t.tagName==='DETAILS')t.open=true;requestAnimationFrame(()=>t.scrollIntoView({block:'start'}))}}
+  if(target){const t=Q(target);if(t){if(t.tagName==='DETAILS')t.open=true;setTimeout(()=>t.scrollIntoView({block:'start'}),80)}}
   Q('#mcDone').focus({preventScroll:true})}
 function closeSide(){document.body.classList.remove('mc-side');Q('#mcMore').focus({preventScroll:true});sync()}
 

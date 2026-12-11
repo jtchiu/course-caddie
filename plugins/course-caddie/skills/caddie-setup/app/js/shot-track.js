@@ -69,13 +69,13 @@ function tipFor(clubId,club){const L=all(),same=L.filter(s=>cid(s)===String(club
 /* ---------- styles ---------- */
 {const st=document.createElement('style');st.textContent=`
 .stS{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;order:3}.stS:empty{display:none}body.mc-side #stD{order:8}
-.stS .sth{font-size:15px;line-height:1.35}.stS .stsg{font-weight:600}.stS .stsg.neg{color:light-dark(#9E3B2E,#F08C7A)}
+.stS .sth{font-size:15px;line-height:1.35}.stS .stsg{font-weight:600}.stS .stsg.neg{color:var(--bad)}
 .stTags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.stTags button,.stAct button{min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-size:14px;font-weight:500}
 .stTags button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}.stTags button[data-v=good][aria-pressed=true]{background:var(--fw,var(--acc))}
 .stAct{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.stAct button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .stTip{margin-top:10px;font-size:14px;line-height:1.4;color:var(--mute)}.stTip b{color:var(--ink)}
 #stM{padding:0 2px}#stM:empty{display:none}#stM .stS{border:0;margin:0 0 8px;padding:0}#stM .stTags{gap:5px;margin-top:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-2px;padding:0 2px 2px}#stM .stTags::-webkit-scrollbar{display:none}#stM .stTags button{flex:none}#stM .stAct{margin-top:6px;gap:6px}#stM .stAct button{min-height:34px;padding:2px 10px;font-size:13px}#stM .sth{font-size:14px}#stM .stTags button{min-height:36px;padding:2px 10px;font-size:13px}
-.stx .kv.neg{color:light-dark(#9E3B2E,#F08C7A)}.stMiss{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
+.stx .kv.neg{color:var(--bad)}.stMiss{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
 .stMiss .gm{border:1px solid var(--line);border-radius:16px;padding:12px 14px}.stBar{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:4px}.stBar i{display:block;height:8px;border-radius:99px;background:var(--acc)}
 .stTr{pointer-events:none}`;document.head.appendChild(st)}
 
