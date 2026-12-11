@@ -47,7 +47,8 @@ a.btn{display:inline-flex;align-items:center;color:var(--ink);text-decoration:no
 .akMsg.err{align-self:flex-start;background:var(--soft);color:var(--mute);font-size:14px}
 .akChips{display:flex;flex-wrap:wrap;gap:8px}
 .akChips .btn{font-size:14px}
-.akForm[hidden],.akChips[hidden],#onbStripM[hidden]{display:none}
+.akForm[hidden],.akChips[hidden],.akLog[hidden],#onbStripM[hidden]{display:none}
+#ldCard.done .ldList{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}#ldCard.done .ldList>li{padding:10px 12px}#ldCard.done .ldList details{display:none}#ldCard .ldIntro{margin:0}
 .akForm{position:sticky;bottom:0;display:flex;gap:8px;align-items:flex-end;padding:10px 0 12px;background:var(--bg)}
 .akForm textarea{flex:1;min-height:48px;max-height:160px;resize:vertical;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:16px}
 .akForm textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -118,7 +119,7 @@ function mountLoad(){
   const host=Q('#data .wrap'),dim=Q('#dimCard');if(!host||Q('#ldCard'))return;
   const html=`<div class="card" id="ldCard">
     <h3>Load your data</h3>
-    <p class="muted" style="margin:0">Three sources make your caddie yours. Each is optional; add files with <i>Import your data</i> below, or drop them anywhere on this page.</p>
+    <p class="muted ldIntro">Three sources make your caddie yours. Each is optional; add files with <i>Import your data</i> below, or drop them anywhere on this page.</p>
     <ul class="ldList">${SRC.map(s=>`<li data-ld="${s.k}"><div class="ldTop"><span class="ldDot" aria-hidden="true"></span><b>${s.t}</b><span class="ldN" data-ldn>Checking…</span></div>
       <details><summary>How to get it</summary>${s.how}</details></li>`).join('')}</ul>
   </div>`;
@@ -131,7 +132,9 @@ async function paint(){if(painting||!Q('#ldCard'))return;painting=true;
   try{const n=await counts();
     for(const s of SRC){const li=Q(`[data-ld="${s.k}"]`);if(!li)continue;const v=n[s.k];
       li.classList.toggle('ok',v>0);li.querySelector('.ldDot').textContent=v>0?'✓':'';
-      li.querySelector('[data-ldn]').textContent=v==null?'Not checked':v>0?`${v} ${s.u[v===1?0:1]}`:'Nothing yet'}}
+      li.querySelector('[data-ldn]').textContent=v==null?'Not checked':v>0?`${v} ${s.u[v===1?0:1]}`:'Nothing yet'}
+    const all=SRC.every(s=>n[s.k]>0),card=Q('#ldCard'),intro=card.querySelector('.ldIntro');card.classList.toggle('done',all);
+    if(intro){if(!intro.dataset.t)intro.dataset.t=intro.innerHTML;if(all)intro.textContent='All three sources are loaded. Add new files any time with Import your data below.';else intro.innerHTML=intro.dataset.t}}
   finally{painting=false}}
 
 /* ---------- 3. Ask Claude ---------- */
@@ -189,7 +192,7 @@ function mountAsk(){
   Q('#akIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();Q('#akForm').requestSubmit()}});
 }
 function bubble(cls,t){const d=document.createElement('div');d.className='akMsg '+cls;d.textContent=t;Q('#akLog').appendChild(d);d.scrollIntoView({block:'end',behavior:'smooth'});return d}
-function noChat(why){const f=Q('#akForm');if(f)f.hidden=true;const c=Q('#akChips');if(c)c.hidden=true;Q('#akOpen')?.classList.add('pri');
+function noChat(why){const f=Q('#akForm');if(f)f.hidden=true;const c=Q('#akChips');if(c)c.hidden=true;const lg=Q('#akLog');if(lg&&!lg.querySelector('.akMsg'))lg.hidden=true;Q('#akOpen')?.classList.add('pri');
   Q('#akNote').textContent=why||'Chat isn\'t available in this view. Open Claude instead: it starts a new chat with your bag and game already filled in.'}
 async function ask(text){
   if(busy)return;if(!sample){noChat();return}
