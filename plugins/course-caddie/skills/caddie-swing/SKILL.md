@@ -38,7 +38,7 @@ Find their app (`list_artifacts` `query: "Course Caddie"`, entry `mine`; `db_who
 python3 -I scripts/swing_tm.py --sessions sessions.json --prefs prefs.json --club "7Iron"
 ```
 
-It prints face, path, face-to-path, attack angle, low point, strike location, shot shapes, what the wide misses have in common, and `look_for` cues that link each number to a position you can see. No TrackMan data: work from the frames and the ball flight they describe, and say so.
+It leaves out shots that the app's club check says were hit with another club (TrackMan still on the last club picked), then mishits, and says how many of each. It prints face, path, face-to-path, attack angle, low point, strike location, shot shapes, what the wide misses have in common, and `look_for` cues that link each number to a position you can see. No TrackMan data: work from the frames and the ball flight they describe, and say so.
 
 ## 4. Read the frames
 
