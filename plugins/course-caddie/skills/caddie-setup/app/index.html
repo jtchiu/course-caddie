@@ -6,7 +6,7 @@
 <title>Course Caddie</title>
 <meta name="claude:search" content="A golf course management caddie with scorecards for several Tampa Bay area courses: pick a course, tee box and hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Each golfer imports their own TrackMan CSV exports into a private profile, or tries a sample golfer; includes a bag view of carry distances and miss patterns per club, and a My game view that imports 18Birdies round history to estimate strokes gained by part of the game, per-course tendencies and what to practice, plus green-reading notes per hole and swing notes with a drill. Looks like a calm digital yardage book: warm paper and pine by day, deep greens with a peach accent at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="js/offline.js"></script>
 <style>
 /* VOICE: a calm, precise caddie; numbers first, no chatter.
    IDEA: a quiet yardage book: the hole fills the screen, the caddie speaks from the margin.
@@ -910,7 +910,7 @@ async function connectDb(){
   }catch(e){console.warn('db unavailable',e)}
 }
 
-async function loadSample(){try{const d=await fetch('data/sample.json').then(r=>r.json());S.builtin=d.sessions.map(norm)}catch(e){S.builtin=[]}}
+async function loadSample(){try{const d=await (window.__ccOff?__ccOff.json('data/sample.json'):fetch('data/sample.json').then(r=>r.json()));S.builtin=d.sessions.map(norm)}catch(e){S.builtin=[]}}
 async function useSample(){S.sampleOn=true;LS.set('sample',true);await loadSample();refresh()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='import')$('#csvIn').click();if(b.dataset.act==='sample')useSample();if(b.dataset.act==='mine'){S.sampleOn=false;S.builtin=[];LS.set('sample',false);refresh()}});
 $('#pname').value=LS.get('pname','');$('#pname').addEventListener('change',savePrefs);
@@ -965,7 +965,7 @@ $('#gpSeg').addEventListener('click',e=>{const b=e.target.closest('[data-half]')
 /* ---------- boot ---------- */
 (async()=>{
   try{
-    const co=await fetch('data/courses.json').then(r=>r.json());
+    const co=await (window.__ccOff?__ccOff.json('data/courses.json'):fetch('data/courses.json').then(r=>r.json()));
     S.base=co.courses;S.imported=LS.get('imported',[]).map(norm);S.sampleOn=LS.get('sample',false);if(S.sampleOn)await loadSample();S.userCourses=LS.get('courses',[]);
     mergeCourses();buildClubs();
     const pos=LS.get('pos',null);S.tee=pos?.t;setCourse(pos?.c);setHole(pos&&pos.c===S.course.id?pos.h:1);renderSess();
@@ -1077,7 +1077,7 @@ function render(){
   $('#gSgNote').textContent=`Against a ${b.h===0?'scratch golfer':b.h+' handicap'}: plus means you gain strokes, minus means you lose them.`+(A.putts>37?' Putts count only strokes on the green, so the putting number is real putting, not chips from the fringe.':'');
   const P=B18.plan(A,sg,b);
   $('#gPlan').innerHTML=P.length?P.map(i=>`<li><div class="pt"><b>${esc(i.t)}</b><span class="pill num">≈ ${f1(i.save)} strokes</span></div><div class="muted">${esc(i.d)}</div></li>`).join(''):'<li class="muted">Nothing stands out against this benchmark. Try comparing with a lower handicap.</li>';
-  miss(A);trend(all);courses();window.__ccPlan={A,sg,b,P};window.dispatchEvent(new CustomEvent('cc:plan',{detail:window.__ccPlan}));
+  miss(A);trend(all);courses();window.__ccPlan={A,sg,b,P,ix:index()};window.dispatchEvent(new CustomEvent('cc:plan',{detail:window.__ccPlan}));
 }
 function miss(A){const f=A.fw,g=A.gm,p=(x,t)=>t?Math.round(x/t*100):0;
   const seg=(parts,t)=>`<div class="stack">${parts.filter(x=>x[1]).map(([l,v])=>`<span style="flex:${v}" title="${l}: ${v} (${p(v,t)}%)"><i>${l}</i> <b class="num">${p(v,t)}%</b></span>`).join('')}</div>`;
@@ -1129,6 +1129,8 @@ render();
 <script src="js/swing-notes.js"></script>
 <script src="js/data-import.js"></script>
 <script src="js/tm-export.js"></script>
+<script src="js/putt-warmup.js"></script>
+<script src="js/sg-combined.js"></script>
 <script src="js/layout.js"></script>
 </body>
 </html>
