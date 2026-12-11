@@ -48,13 +48,14 @@ function shotRounds(){const out=[],CR=window.__ccCourseRounds,SH=window.__ccShot
 function fromShots(h,win){let R=shotRounds();
   if(win==='365'){const c=new Date(Date.now()-365*864e5).toISOString().slice(0,10);R=R.filter(r=>r.date>=c)}else if(win!=='all')R=R.slice(0,+win||20);
   if(!R.length)return null;
-  const c={tee:0,app:0,arg:0,putt:0},n={tee:0,app:0,arg:0,putt:0};let nh=0;
-  for(const r of R){nh+=r.nh;for(const a of AK){c[a]+=r.c[a];n[a]+=r.n[a]}}
-  const k=18/nh,loss=Math.max(0,bench(h).toPar-TOUR_TOPAR),o={rounds:R.length,holes:nh,w:nh/18,n,
+  const c={tee:0,app:0,arg:0,putt:0},n={tee:0,app:0,arg:0,putt:0},cw={tee:0,app:0,arg:0,putt:0},nw={tee:0,app:0,arg:0,putt:0};let nh=0,nhw=0;
+  const L=R.map(r=>({r,d:r.date}));window.__ccRW?window.__ccRW.fit(L,'round',4):L.forEach(x=>x.w=1);/* recent rounds count more */
+  for(const{r,w}of L){nh+=r.nh;nhw+=r.nh*w;for(const a of AK){c[a]+=r.c[a];n[a]+=r.n[a];cw[a]+=r.c[a]*w;nw[a]+=r.n[a]*w}}
+  const k=18/nhw,loss=Math.max(0,bench(h).toPar-TOUR_TOPAR),o={rounds:R.length,holes:nh,w:nh/18,n,
     tm:R.filter(r=>r.src==='tm').length,log:R.filter(r=>r.src==='log').length,first:R[R.length-1].date,last:R[0].date};
-  for(const a of AK)o[a]=c[a]*k+loss*SHARE[a];
+  for(const a of AK)o[a]=cw[a]*k+loss*SHARE[a];
   /* holes with no putts logged would read as free putting: use only the holes that have them */
-  if(n.putt<nh*0.6){o.putt=n.putt?(c.putt/n.putt)*18+loss*SHARE.putt:0;o.puttsPartial=true}
+  if(n.putt<nh*0.6){o.putt=nw.putt?(cw.putt/nw.putt)*18+loss*SHARE.putt:0;o.puttsPartial=true}
   o.total=AK.reduce((s,a)=>s+o[a],0);return o}
 
 function combine(b,s){if(!b&&!s)return null;if(!b||!s)return{...(b||s)};const wb=b.w,ws=s.w,o={};
@@ -111,7 +112,7 @@ function render(){const card=mount();if(!card)return;const body=$('#sgBody');
   const wt=b&&s?Math.round(s.w/(b.w+s.w)*100):null;
   const links=[$('#trCard')?'<button type="button" class="lnk" data-sggo="trCard">TrackMan rounds, by club and distance</button>':'',$('#stCard')?'<button type="button" class="lnk" data-sggo="stCard">Logged shots and misses</button>':'',$('#pgCard')?'<button type="button" class="lnk" data-sggo="pgCard">Progress by month</button>':''].filter(Boolean).join('');
   body.innerHTML=`<p class="sgSum">${sum}</p><div class="sgW"><div>${bars(o,b,s,mode)}</div><div>${table}
-    <p class="muted" style="font-size:14px">Plus means you gain strokes on ${bn}, minus means you lose them.${mode==='comb'&&wt!=null?` "All my data" blends the two, with shot by shot at ${wt}% of the weight (every round counts by holes played${s.puttsPartial?'; putting only from rounds with putts':''}).`:''}</p>
+    <p class="muted" style="font-size:14px">Plus means you gain strokes on ${bn}, minus means you lose them.${mode==='comb'&&wt!=null?` "All my data" blends the two, with shot by shot at ${wt}% of the weight (every round counts by holes played${s.puttsPartial?'; putting only from rounds with putts':''}).`:''}${window.__ccRW&&window.__ccRW.mode!=='off'?' '+window.__ccRW.txt('round'):''}</p>
     ${links?`<div class="sgLinks">${links}</div>`:''}</div></div>
     <details style="margin-top:10px;font-size:14px;color:var(--mute)"><summary style="cursor:pointer">How this is worked out</summary>
     <p>18Birdies exports scores, fairways, greens and putts per round but not each shot, so tee and approach are estimated at about 0.3 strokes per fairway and 0.65 per green in regulation, putting is the putt count, and short game is what is left over (so it also holds penalties). Shot by shot scores every TrackMan course-round shot and every shot logged on Play: strokes expected from where it started, minus one, minus penalties, minus strokes expected from where it finished, using Mark Broadie's PGA Tour tables. That is then set against ${bn} using that golfer's usual loss to the Tour (${Math.round(SHARE.tee*100)}% off the tee, ${Math.round(SHARE.app*100)}% approach, ${Math.round(SHARE.arg*100)}% short game, ${Math.round(SHARE.putt*100)}% putting). Benchmarks by handicap are approximate Shot Scope averages. A round in both TrackMan and the shot log counts once. TrackMan course play finishes holes with auto putts, so putting comes only from 18Birdies and holes in the putting log.${s?.puttsPartial?' Putts are missing on most logged holes, so shot-by-shot putting only uses holes from the putting log.':''}</p></details>`;

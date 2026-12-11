@@ -7,6 +7,8 @@ Commands
   club  YARDS --sessions S.json [--lie fairway|tee|rough|bunker|trees] [--wind MPH --wind-from into|help|left|right]
         [--elev FEET (+ uphill)] [--temp F] [--green-depth 28] [--green-width 24] [--oncourse O.json] [--grass G.json]
         rank clubs for a target by how often the golfer's real shots finish on a green there
+  Any command: --recent strong|normal|mild|off (default normal: shot half-life 60 days, round half-life 90 days,
+        as in the app; recent shots and rounds count more)
   game  --rounds R.json [--last 20] [--hcp 15]
         18Birdies strokes-gained estimate per 18 against a handicap benchmark (same model as the app)
   shots --shots SH.json [--putts PU.json] [--base tour|amateur]
@@ -37,6 +39,75 @@ def unwrap(d):
 
 def med(a):
     return st.median(a) if a else 0
+
+
+# ---------- recency (same as the app): weight 0.5 ** (age / half-life); a club with few recent shots gets a longer half-life ----------
+HL = dict(range=60, round=90)  # days; --recent strong|normal|mild|off changes both, like the app's "Recent ... count more" setting
+HL_OPT = dict(strong=(30, 60), normal=(60, 90), mild=(120, 180), off=(0, 0))
+
+
+def set_recent(a):
+    r = HL_OPT.get(str(a.get('recent', 'normal')), HL_OPT['normal']); HL['range'], HL['round'] = r
+
+
+def age_days(d):
+    if d is None or d == '': return None
+    try:
+        if isinstance(d, (int, float)):
+            t = datetime.date.fromtimestamp(d / 1000 if d > 1e11 else d)
+        else:
+            t = datetime.date.fromisoformat(str(d)[:10])
+    except (ValueError, OSError, OverflowError):
+        return None
+    return max(0, (datetime.date.today() - t).days)
+
+
+def rw(d, kind, hl=None):
+    hl = HL[kind] if hl is None else hl
+    if not hl: return 1.0
+    a = age_days(d)
+    return .5 if a is None else .5 ** (a / hl)
+
+
+def ess(L):
+    s = sum(x['w'] for x in L); q2 = sum(x['w'] ** 2 for x in L)
+    return s * s / q2 if q2 else 0
+
+
+def rw_fit(L, kind, min_ess):
+    """Sets x['w'] on every item (x['d'] = date, x.get('w0') = base weight); stretches the half-life until there is enough weight."""
+    hl = HL[kind]
+    def setw(h):
+        for x in L: x['w'] = x.get('w0', 1.0) * rw(x.get('d'), kind, h)
+    if not hl or not L:
+        setw(0); return 0, ess(L)
+    need = min(min_ess, len(L) * .75); setw(hl); e = ess(L); i = 0
+    while e < need and i < 14:
+        hl *= 1.4; setw(hl); e = ess(L); i += 1
+    return hl, e
+
+
+def wmed(L, f):
+    a = sorted(((f(x), x.get('w', 1.0)) for x in L), key=lambda p: p[0])
+    if not a: return 0
+    W = sum(p[1] for p in a); c = 0
+    for v, w in a:
+        c += w
+        if c >= W / 2: return v
+    return a[-1][0]
+
+
+def rw_sample(L, M):
+    """M items drawn in proportion to weight (systematic: the same data always gives the same picks)."""
+    W = sum(x['w'] for x in L)
+    if not L or W <= 0 or not M: return []
+    stp = W / M; u = stp / 2; c = 0; out = []
+    for x in L:
+        c += x['w']
+        while u < c and len(out) < M:
+            out.append(x); u += stp
+    while len(out) < M: out.append(L[-1])
+    return out
 
 
 def q(a, p):
@@ -118,12 +189,13 @@ def clubs(sessions, prefs=None, days=0, oncourse=None, grass=None, rb=0.0):
             tside = g('totalSide')
             by.setdefault(str(g('club')), []).append(dict(carry=carry, total=g('total') if (g('total') or 0) > 0 else carry,
                                                          side=side, tside=tside if tside is not None else side,
-                                                         spd=g('clubSpeed'), surface=s.get('surface', '')))
+                                                         spd=g('clubSpeed'), surface=s.get('surface', ''), d=s.get('date')))
     oc = ((oncourse or {}).get('clubs')) or {}
     kept = {}
     for c, allx in by.items():
-        mc = med([x['carry'] for x in allx]); madc = med([abs(x['carry'] - mc) for x in allx]) * 1.4826
-        ms = med([x['side'] for x in allx]); mads = med([abs(x['side'] - ms) for x in allx]) * 1.4826
+        rw_fit(allx, 'range', 30)  # recent shots count more: filter, medians and pattern all follow the weights
+        mc = wmed(allx, lambda x: x['carry']); madc = wmed(allx, lambda x: abs(x['carry'] - mc)) * 1.4826
+        ms = wmed(allx, lambda x: x['side']); mads = wmed(allx, lambda x: abs(x['side'] - ms)) * 1.4826
         keep = [x for x in allx if x['carry'] >= mc * .6 and abs(x['carry'] - mc) <= max(3.5 * madc, 10) and abs(x['side'] - ms) <= max(4 * mads, 12)]
         if c.lower().endswith('wedge'):
             # full swings only, like the app's main club list (partials are their own clubs there)
@@ -132,7 +204,7 @@ def clubs(sessions, prefs=None, days=0, oncourse=None, grass=None, rb=0.0):
                 top = q(sp, .9); keep = [x for x in keep if not x['spd'] or x['spd'] / top >= .86]
         if len(keep) < 3: continue
         kept[c] = keep
-    mats = {c: (med([x['carry'] for x in k]), med([x['total'] for x in k])) for c, k in kept.items()}
+    mats = {c: (wmed(k, lambda x: x['carry']), wmed(k, lambda x: x['total'])) for c, k in kept.items()}
     if grass: oc = blend_oc(oc, grass_stats(grass, rb), mats)
     out = {}
     for c, keep in kept.items():
@@ -140,12 +212,13 @@ def clubs(sessions, prefs=None, days=0, oncourse=None, grass=None, rb=0.0):
         o = oc.get(c) or {}
         kc = (o.get('carry') / mat) if o.get('carry') and mat else 1.0
         kt = (o.get('total') / mt) if o.get('carry') and o.get('total') and mt else kc
-        sh = [dict(carry=x['carry'] * kc, total=x['total'] * kt, side=x['side'], tside=x['tside']) for x in keep]
+        sh = rw_sample([dict(carry=x['carry'] * kc, total=x['total'] * kt, side=x['side'], tside=x['tside'], w=x['w']) for x in keep], len(keep))
+        recent = sum(1 for x in keep if (age_days(x.get('d')) or 999) <= 60)
         C = [x['carry'] for x in sh]; T = [x['total'] for x in sh]; X = [x['tside'] for x in sh]
         out[c] = dict(club=c, name=name(c), n=len(allx), kept=len(keep), mishits=len(allx) - len(keep), shots=sh,
                       carry=med(C), total=med(T), p10=q(C, .1), p90=q(C, .9), carry_sd=st.pstdev(C), bias=st.mean(X),
                       side_sd=st.pstdev(X), left10=sum(x < -10 for x in X) / len(X), right10=sum(x > 10 for x in X) / len(X),
-                      oncourse=bool(o.get('carry')), source=o.get('why') or ('course' if o.get('carry') else 'mat'), mat=mat, surfaces=sorted({x['surface'] for x in keep if x['surface']}))
+                      oncourse=bool(o.get('carry')), recent60=recent, ess=round(ess(keep)), source=o.get('why') or ('course' if o.get('carry') else 'mat'), mat=mat, surfaces=sorted({x['surface'] for x in keep if x['surface']}))
     return dict(sorted(out.items(), key=lambda kv: -kv[1]['total']))
 
 
@@ -162,6 +235,7 @@ def bag(a):
               + (f" ({c['source']}, mat {c['mat']:.0f})" if c['oncourse'] else '') + (f"  gap {prev - c['carry']:.0f}" if prev else ''))
         prev = c['carry']
     print('\nCarry and total in yards; side: negative = left, positive = right (right-handed view). Mishits dropped per club.')
+    print(f"Recent shots count more (half-life {HL['range']} days; a club with few recent shots leans on older ones). --recent off for a plain average." if HL['range'] else 'Every session counts the same (--recent off).')
     surf = sorted({s for c in cl.values() for s in c['surfaces']})
     if surf: print('Surfaces:', ', '.join(surf), '(mat totals overstate roll for irons and wedges on real turf)')
 
@@ -234,12 +308,14 @@ def game(a):
     R = sorted([r for r in rs if r.get('n', 0) >= 9 and r.get('strokes', 0) > 0], key=lambda r: -r.get('ts', 0))[:int(a.get('last', 20))]
     if len(R) < 3:
         print('Need at least 3 rounds of 9+ holes.'); return
-    H = sum(r['n'] for r in R); k = 18 / H
-    t = lambda f: sum(f(r) for r in R) * k
+    L = [dict(r=r, d=r.get('ts') or r.get('date')) for r in R]; rw_fit(L, 'round', 6)  # recent rounds count more, like the app
+    W = {id(x['r']): x['w'] for x in L}
+    H = sum(r['n'] * W[id(r)] for r in R); k = 18 / H
+    t = lambda f: sum(f(r) * W[id(r)] for r in R) * k
     A = dict(toPar=t(lambda r: r['toPar']), gir=t(lambda r: r['st']['gir']), putts=t(lambda r: r['st']['putts']), dbl=t(lambda r: r['st']['dbl']))
-    fh = sum(r['st']['fh'] for r in R); A['fir'] = sum(r['st']['fm'] for r in R) / fh if fh else 0
-    fl, fr, fs = (sum(r['st'][x] for r in R) for x in ('fl', 'fr', 'fs'))
-    gs, gl, gr, gg = (sum(r['st'][x] for r in R) for x in ('gs', 'gl', 'gr', 'gg'))
+    fh = sum(r['st']['fh'] * W[id(r)] for r in R); A['fir'] = sum(r['st']['fm'] * W[id(r)] for r in R) / fh if fh else 0
+    fl, fr, fs = (sum(r['st'][x] * W[id(r)] for r in R) for x in ('fl', 'fr', 'fs'))
+    gs, gl, gr, gg = (sum(r['st'][x] * W[id(r)] for r in R) for x in ('gs', 'gl', 'gr', 'gg'))
     h = float(a.get('hcp', 15)); b = bench(h)
     tee = (A['fir'] - b['fir']) * 14 * .3; app = (A['gir'] - b['gir']) * .65; putt = b['putts'] - A['putts']; tot = b['toPar'] - A['toPar']
     print(f"Last {len(R)} rounds ({R[-1]['date']} to {R[0]['date']}), per 18 holes:")
@@ -252,6 +328,7 @@ def game(a):
     for lab, v in [('off the tee', tee), ('approach', app), ('around the green + penalties', tot - tee - app - putt), ('putting', putt), ('total', tot)]:
         print(f"  {lab:30}{v:+.1f}")
     print('Estimate from round totals (no shot data in 18Birdies exports); benchmark = approximate amateur averages.')
+    if HL['round']: print(f"Recent rounds count more (half-life {HL['round']} days); --recent off for a plain average.")
 
 
 # ---------- logged shots: strokes gained per shot and miss tags ----------
@@ -352,4 +429,5 @@ if __name__ == '__main__':
             a[rest[i][2:]] = rest[i + 1]; i += 2
         else:
             a['_'].append(rest[i]); i += 1
+    set_recent(a)
     dict(bag=bag, club=club, game=game, shots=shots)[cmd](a)

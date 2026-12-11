@@ -34,11 +34,12 @@ async function pull(){/* another device may have started today's round */for(let
 
 /* ---------- the plan ---------- */
 /* Tampa run: your TrackMan course rounds at this course come first (Karoo) */
-function trHist(c){const L=window.__ccCourseRounds?.rounds?.()||[],fc=C()?.findCourse;if(!L.length||!fc)return null;const tot=[];
+function trHist(c){const L=window.__ccCourseRounds?.rounds?.()||[],fc=C()?.findCourse;if(!L.length||!fc)return null;const tot=[],ws=[];
   for(const R of L){const m=fc(R.course);if(!m||(m.id!==c.id&&m.id!==c.from&&c.from!==m.id))continue;const ix=k=>R.columns.indexOf(k),hs=new Set();let n=0;
     for(const row of R.rows){hs.add(row[ix('hole')]);const cl=(row[ix('club')]||'').toLowerCase(),a=parseFloat(row[ix('auto_finish')]);n+=cl==='auto'?(a||0):cl==='penalty'?(a||1):1}
-    if(hs.size===c.holes.length)tot.push(n)}
-  return tot.length?{v:tot.reduce((a,b)=>a+b,0)/tot.length,src:`your TrackMan round${tot.length>1?'s':''} here (${tot.join(', ')})`}:null}
+    if(hs.size===c.holes.length){tot.push(n);ws.push(window.__ccRW?window.__ccRW.w(R.date,'round'):1)}}
+  const W=ws.reduce((a,b)=>a+b,0);/* recent rounds count more */
+  return tot.length?{v:W>0?tot.reduce((a,b,i)=>a+b*ws[i],0)/W:tot.reduce((a,b)=>a+b,0)/tot.length,src:`your TrackMan round${tot.length>1?'s':''} here (${tot.join(', ')}${tot.length>1&&window.__ccRW?.mode!=='off'?', newest counts most':''})`}:null}
 function hist(c){/* your scoring here (TrackMan, then 18Birdies), else your recent average over par */
   const T=trHist(c);if(T)return T;
   const f=window.__ccB18Hole;if(f){const hs=c.holes.map(h=>f(c.id,h.n));if(hs.every(h=>h&&h.avg>0))return{v:hs.reduce((s,h)=>s+h.avg,0),src:'your 18Birdies average on this course'}}
