@@ -47,8 +47,8 @@ function tmExport(opts){return (async()=>{
   const clubQ=S.club&&S.club.kind==='OBJECT'?await(async()=>{const C=await typeOf(S.club.name);const c=pick(C,['clubType','kind','type','name','displayName']);return c.length?`club{${c.join(' ')}}`:''})():pick(S,['club']).join('');
   const mDist=pick(M,['distanceToPin','distanceFromPin','distanceToHole','distanceFromHole']);
   const mQ=M?pick(M,['ballSpeed','carry','total','carrySide','totalSide','launchDirection','smashFactor','spinAxis','spinRate','launchAngle']).concat(mDist):[];
-  const shotQ=[...pick(S,['shotNumber','total','carry','launchLie','finalLie','lie','shotResult','penalty','isPenalty','penaltyStrokes','distanceToPin','distanceFromPin','distanceToHole']),clubQ,
-    await posQ(S,'finalPosition'),await posQ(S,'launchPosition'),mQ.length?`measurement{${mQ.join(' ')}}`:''].filter(Boolean).join(' ');
+  const shotQ=[...pick(S,['shotNumber','total','carry','launchLie','finalLie','lie','shotResult','shotsToAdd','penalty','isPenalty','penaltyStrokes','distanceToPin','distanceFromPin','distanceToHole']),clubQ,
+    await posQ(S,'finalPosition'),await posQ(S,'launchPosition'),await posQ(S,'dropPosition'),mQ.length?`measurement{${mQ.join(' ')}}`:''].filter(Boolean).join(' ');
   const holeQ=[...pick(H,['holeNumber','par','distance','length','grossScore','putts']),pinQ,`shots{${shotQ}}`].filter(Boolean).join(' ');
   const scQ=[...pick(SCT,['id','startedAt','createdAt','finishedAt','teeName','grossScore','par','isCompleted','numberOfHolesPlayed']),courseQ,`holes{${holeQ}}`].filter(Boolean).join(' ');
   const args=me_.scorecards;
@@ -78,7 +78,7 @@ function tmExport(opts){return (async()=>{
     if(m=c.match(/^IRON_?(\d)$|^(\d)_?IRON$/))return(m[1]||m[2])+'i';
     if(m=c.match(/^WEDGE_?(\d\d)$|^(\d\d)_?(?:DEG|WEDGE)?$/))return m[1]||m[2];
     if(/PITCH/.test(c))return'PW';if(/GAP|APPROACH/.test(c))return'GW';if(/SAND/.test(c))return'SW';if(/LOB/.test(c))return'LW';return c.toLowerCase()};
-  const LIE=l=>String(l||'').toLowerCase().replace(/_/g,' ').replace(/^bunker$/,'sand').replace(/^pine ?straw$/,'pinestraw');
+  const LIE=l=>String(l||'').toLowerCase().replace(/_/g,' ').replace(/^bunker$/,'sand').replace(/^pine ?straw$/,'pinestraw').replace(/^hole ?cup$/,'green').replace(/^deeprough$/,'deep rough').replace(/^semirough$/,'rough');
   const PEN=/water|hazard|out of bounds|^ob$|lost|penalty|unplayable/;
 
   /* one CSV row per shot; putts TrackMan finished for you become one "auto" row; penalties their own row */
@@ -89,19 +89,29 @@ function tmExport(opts){return (async()=>{
   for(const c of sorted){
     const when=new Date(c.startedAt||c.createdAt||Date.now());
     const day=`${when.getFullYear()}-${String(when.getMonth()+1).padStart(2,'0')}-${String(when.getDate()).padStart(2,'0')}`;
-    const course=(c.course&&(c.course.displayName||c.course.name||c.course.courseName))||(typeof c.course==='string'?c.course:'')||'TrackMan course';
+    const course=String((c.course&&(c.course.displayName||c.course.name||c.course.courseName))||(typeof c.course==='string'?c.course:'')||'TrackMan course').replace(/\s+/g,' ').trim();
     seen[day]=(seen[day]||0)+1;const round=seen[day]>1?`${day} #${seen[day]}`:day;nRounds++;
     for(const h of (c.holes||[]).slice().sort((a,b)=>a.holeNumber-b.holeNumber)){
       const shots=(h.shots||[]).slice().sort((a,b)=>(a.shotNumber||0)-(b.shotNumber||0));if(!shots.length)continue;
       let pin=pinK&&h[pinK];
       const hy=Y(h.distance??h.length);let n=0,pen=0;
+      /* penalty strokes: TrackMan's shotsToAdd on a shot that is played again (on the last shot it is the putts it gave),
+         else a ball that finished in water or out of bounds before another shot. A drop alone can be free relief. */
+      const penAt=shots.map((s,i)=>i<shots.length-1?(s.penaltyStrokes||s.shotsToAdd||(s.penalty===true||s.isPenalty===true?1:0)||(PEN.test(LIE(s.finalLie))?1:0)):0);
+      /* TrackMan sometimes adds a penalty to the score with only a drop to show for it: strokes beyond the putts it gave go to the last drop */
+      const given=shots[shots.length-1].shotsToAdd;
+      if(given!=null&&h.grossScore!=null){const hidden=h.grossScore-shots.length-penAt.reduce((a,b)=>a+b,0)-given;
+        if(hidden>0){let j=-1;shots.forEach((s,i)=>{if(i<shots.length-1&&s.dropPosition)j=i});
+          if(j<0)j=shots.findIndex((s,i)=>i<shots.length-1&&/^(none|unknown|)$/.test(LIE(s.finalLie)));
+          if(j>=0)penAt[j]+=hidden}}
+      const penTot=penAt.reduce((a,b)=>a+b,0);
       const isPutt=s=>CL(s.club)==='putter'||/green/i.test(String(s.launchLie||''));
       shots.forEach((s,i)=>{
         const m=s.measurement||{};const lie=LIE(s.finalLie||s.lie||s.shotResult);
         const last=i===shots.length-1;
         let left=m.distanceToPin??m.distanceFromPin??m.distanceToHole??s.distanceToPin??s.distanceFromPin??s.distanceToHole;
         if(left==null&&pin&&s.finalPosition)left=dist(s.finalPosition,pin);
-        const holed=last&&(h.grossScore==null||shots.length+pen>=h.grossScore)&&!PEN.test(lie);
+        const holed=last&&(h.grossScore==null||shots.length+penTot>=h.grossScore||/^hole ?cup$/i.test(String(s.finalLie)))&&!PEN.test(lie);
         if(holed&&(left==null||left<0.3))left=0;
         const onGreen=/green/.test(lie)||(holed&&left===0);
         const after=left==null?'':onGreen?r1(FT(left))+'ft':r1(Y(left))+'y';
@@ -109,7 +119,7 @@ function tmExport(opts){return (async()=>{
         const ld=m.launchDirection;
         rows.push([round,course,c.teeName||'',h.holeNumber,h.par,hy==null?'':Math.round(hy),++n,CL(s.club),r1(dy),holed&&left===0?'green':lie,after,'',
           r1(MPH(m.ballSpeed)),r1(Y(m.carry)),m.carrySide==null?'':Math.round(FT(m.carrySide)),ld==null?'':(Math.abs(ld).toFixed(1)+(ld<0?'L':'R')),m.smashFactor==null?'':m.smashFactor.toFixed(2),m.spinAxis==null?'':m.spinAxis.toFixed(1)]);
-        const p=s.penaltyStrokes||(s.penalty===true||s.isPenalty===true?1:0)||(PEN.test(lie)&&!last?1:0);
+        const p=penAt[i];
         if(p){rows.push([round,course,c.teeName||'',h.holeNumber,h.par,hy==null?'':Math.round(hy),++n,'penalty','','','',p,'','','','','','']);pen+=p}
       });
       const rest=h.grossScore!=null?h.grossScore-shots.length-pen:0;

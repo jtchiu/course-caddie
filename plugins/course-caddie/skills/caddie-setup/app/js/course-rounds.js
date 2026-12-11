@@ -122,14 +122,19 @@ function render(){const box=$('#trBody');if(!box)return;$('#trBase').value=T.bas
 
 /* the same round imported twice (say, read by hand first, then from the TrackMan export) has the same day, holes and strokes,
    even if the name differs; keep the first one's name (it may have been corrected) and take the new shots */
-const strokesOf=R=>{const c=R.columns,ix=k=>c.indexOf(k);let n=0;const hs=new Set();for(const r of R.rows){hs.add(r[ix('hole')]);const cl=(r[ix('club')]||'').toLowerCase(),a=parseFloat(r[ix('auto_finish')]);n+=cl==='auto'?(a||0):cl==='penalty'?(a||1):1}return n+'/'+hs.size};
-function sameRound(r){const k=strokesOf(r);return T.list.find(x=>x.date===r.date&&x.id!==r.id&&strokesOf(x)===k&&!T.list.some(y=>y!==x&&y.id===r.id))}
+const strokesOf=R=>{const c=R.columns,ix=k=>c.indexOf(k);let n=0;const hs=new Set();for(const r of R.rows){hs.add(r[ix('hole')]);const cl=(r[ix('club')]||'').toLowerCase(),a=parseFloat(r[ix('auto_finish')]);n+=cl==='auto'?(a||0):cl==='penalty'?(a||1):1}return{n,h:hs.size}};
+const GENERIC=new Set(['golf','club','course','resort','links','farms','national','country','the','and']);
+const words=s=>new Set(String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z]+/).filter(w=>w.length>3&&!GENERIC.has(w)));
+function sameRound(r,done){const k=strokesOf(r),w=words(r.course);
+  return T.list.find(x=>{if(x.date!==r.date||x.id===r.id||done?.has(x.id))return false;const o=strokesOf(x);if(o.h!==k.h)return false;
+    const shared=[...words(x.course)].some(v=>w.has(v));
+    return (o.n===k.n&&(shared||!T.list.some(y=>y!==x&&y.date===r.date)))||(shared&&Math.abs(o.n-k.n)<=1)})}
 $('#trIn')?.addEventListener('change',async e=>{const msgs=[];
   for(const f of e.target.files){try{const rs=parseRounds(await f.text());let add=0,upd=0;
-      for(const r of rs){const same=T.list.find(x=>x.id===r.id)||sameRound(r);
+      const done=new Set();for(const r of rs){const same=T.list.find(x=>x.id===r.id)||sameRound(r,done);
         if(same){upd++;if(same.id!==r.id){r.id=same.id;r.course=same.course;r.round=same.round;
           const ci=r.columns.indexOf('course'),ri=r.columns.indexOf('round');r.rows.forEach(w=>{if(ci>=0)w[ci]=same.course;if(ri>=0)w[ri]=same.round})}}
-        else add++;r.file=f.name;await put(r)}
+        else add++;r.file=f.name;done.add(r.id);await put(r)}
       msgs.push(`${f.name}: ${add} round${add===1?'':'s'} added`+(upd?`, ${upd} updated`:''))}
     catch(err){msgs.push(`${f.name}: couldn't read (${err.message})`)}}
   e.target.value='';$('#trMsg').innerHTML=msgs.map(m=>`<div class="msg">${esc(m)}</div>`).join('');render();pushBlend()});
