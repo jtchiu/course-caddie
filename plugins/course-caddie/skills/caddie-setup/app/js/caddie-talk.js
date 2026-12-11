@@ -40,6 +40,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .mcTk p{margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mcTk p b{font-weight:600}
 .tkTags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tkTags span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 8px;color:var(--mute);line-height:20px}
+.tkOut{font-size:13.5px;line-height:1.45;margin:2px 0 4px;color:var(--ink)}.tkOut span+span:before{content:' · ';color:var(--mute)}.tkOut b{font-weight:600;font-size:15px}
+.tkSum{position:sticky;top:-12px;background:var(--bg);padding:6px 2px 8px;margin:-12px -2px 0;border-bottom:1px solid var(--line);z-index:1}
+.mcTk.new{border-color:var(--acc)}
+.tkTip{margin-top:6px;padding:7px 10px;border-radius:12px;background:var(--bg);border:1px dashed var(--acc);font-size:13.5px;line-height:1.4}.tkTip b{font-weight:600;color:var(--acc)}
 .tkBox{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;order:3}
 .tkBox .tkh{display:flex;justify-content:space-between;align-items:center;gap:8px}.tkBox .tkh b{font-weight:600}
 .tkBox p{margin:6px 0 0;font-size:14px;line-height:1.45}
@@ -99,7 +103,8 @@ function brief(){const C=cc(),S=C.S,w=here();if(!w||!S)return null;const c=S.cou
     return{n:h.n,par:h.par,hcp:h.hcp??null,yds,
       plan:p?p.shots.map(s=>({club:s.club,aim:s.aim,from:r0(s.D),fly:s.fly||null,partial:!!s.partial,leaves:s.leave!=null?r0(s.leave):null})):null,
       expected:p?.exp?r1(p.exp):null,target:L?.holes?.find(x=>x.n===h.n)?.t??null,score:L?.scores?.[h.n]??null,
-      note:N?.holes?.[h.n]||null,green:greenTxt(w.cid,h.n),lastTime:past.map(e=>`${e.date}: ${e.said}`)}});
+      note:N?.holes?.[h.n]||null,green:greenTxt(w.cid,h.n),tipFromLastHole:null,lastTime:past.map(e=>`${e.date}: ${e.said}`)}});
+  for(const h of holes)h.tipFromLastHole=nextTip(w.cid,h.n-1,holes)?.text||null;
   return{v:1,app:'Course Caddie',updated:new Date().toISOString(),date:today(),golfer:S.profile?.name||$('#pname')?.value||null,
     course:{id:w.cid,name:w.name,tee:S.tee,par:holes.reduce((a,h)=>a+(h.par||0),0),yds:holes.reduce((a,h)=>a+(h.yds||0),0),holes:holes.length},
     now:{hole:w.hole,round:roundId(w.cid),liveRound:!!L},
@@ -131,26 +136,61 @@ async function put(e){const i=T.list.findIndex(x=>x.id===e.id);if(i>=0)T.list[i]
   apply();renderAll()}
 
 /* strokes -> live round, green read -> green notes (each entry once) */
-function apply(){const done=new Set(LSg('applied',[]));let ch=false;
+function applyScores(){const R=window.__ccRound;if(!R?.setScore)return;const src=LSg('scoreSrc',{});let ch=false;
+  const by={};for(const e of T.list)if(e.strokes!=null&&e.date===today()&&live(e.course)){const k=live(e.course).id+'_'+e.hole;if(!by[k]||tms(e)>tms(by[k]))by[k]=e}
+  for(const[k,e]of Object.entries(by)){const L=live(e.course),cur=L.scores?.[e.hole];if(src[k]===e.id&&cur===+e.strokes)continue;
+    const ours=src[k]&&cur!=null&&cur===src[k+'_v'];/* the score there came from an earlier note, not a chip tap */
+    if(cur==null||ours){if(R.setScore(+e.hole,+e.strokes,ours)){src[k]=e.id;src[k+'_v']=+e.strokes;ch=true}}}
+  if(ch)LSs('scoreSrc',src)}
+function apply(){applyScores();const done=new Set(LSg('applied',[]));let ch=false;
   for(const e of T.list){if(done.has(e.id))continue;
-    if(e.strokes!=null&&e.date===today()){const L=live(e.course);if(L&&window.__ccRound?.setScore){window.__ccRound.setScore(+e.hole,+e.strokes);done.add(e.id);ch=true}}
     if(e.read&&(e.read.slope||e.read.speed||e.read.grain)&&window.__ccGreens?.put){const G=window.__ccGreens,id=String(e.course+'_'+e.hole).replace(/[^\w-]/g,'_');
       const doc=JSON.parse(JSON.stringify(G.get(id)||{id,course:e.course,courseName:e.courseName,hole:+e.hole,reads:[]}));let r=doc.reads.find(x=>x.date===e.date);
       if(!r){r={date:e.date,zone:'all',text:''};doc.reads.push(r);doc.reads.sort((a,b)=>a.date.localeCompare(b.date))}
       const R=e.read;if(R.slope&&!r.slope)r.slope=R.slope;if(R.grain&&!r.grain)r.grain=R.grain;if(R.speed)r.speed=+R.speed||r.speed;
       const txt=(e.said||'').slice(0,160);if(txt&&!(r.text||'').includes(txt))r.text=r.text?r.text+' · '+txt:txt;
       G.put(doc);done.add(e.id);ch=true}
-    if(e.strokes==null&&!e.read)done.add(e.id)}
+    if(!e.read)done.add(e.id)}
   if(ch||done.size)LSs('applied',[...done].slice(-1500))}
 
 /* ---------- phone card + desktop panel ---------- */
+const FW={hit:'fairway',left:'missed left',right:'missed right',short:'short',long:'long'};
+function outcome(list,par){const L=[...list].sort((a,b)=>tms(a)-tms(b)),last=k=>[...L].reverse().find(e=>e[k]!=null&&e[k]!==''),p=[];
+  const st=last('strokes'),pu=last('putts'),fw=last('fairway'),gi=last('gir'),rd=[...L].reverse().find(e=>e.read);par=par||L.find(e=>e.par)?.par;
+  if(st){const d=+st.strokes-(par||0),w=!par?'':d<=-2?'eagle':d===-1?'birdie':d===0?'par':d===1?'bogey':d===2?'double':'+'+d;p.push(`<b>${st.strokes}</b>${w?' '+w:''}`)}
+  if(pu)p.push(`${pu.putts} putt${pu.putts==1?'':'s'}`);if(fw&&FW[fw.fairway])p.push(FW[fw.fairway]);if(gi)p.push(gi.gir?'green in reg':'missed green');
+  const pen=L.filter(e=>(e.tags||[]).includes('penalty')).length;if(pen)p.push(pen+' penalty');
+  const sh=[...L].reverse().find(e=>e.club&&e.result);if(sh)p.push(esc(sh.club)+': '+esc(sh.result));
+  if(rd&&rd.read){const r=rd.read,S={btf:'back to front',ftb:'front to back',ltr:'left to right',rtl:'right to left',flat:'flat'},V={1:'slow',2:'medium',3:'fast',4:'very fast'};const t=[S[r.slope],V[r.speed]].filter(Boolean).join(', ');if(t)p.push('green '+t)}
+  return p.length?`<div class="tkOut">${p.map(x=>`<span>${x}</span>`).join('')}</div>`:''}
+/* tip for the next hole from how this one went (shown once the hole has a score or a clear miss) */
+function nextTip(cid,n,H){const S=cc().S,c=S?.course;if(!c)return null;const nx=c.holes?.find(h=>h.n===n+1);if(!nx)return null;
+  const L=ofHole(cid,n).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b));if(!L.length)return null;
+  const last=k=>[...L].reverse().find(e=>e[k]!=null&&e[k]!=='');const st=last('strokes'),pu=last('putts'),fw=last('fairway'),h=c.holes.find(x=>x.n===n),par=h?.par||L.find(e=>e.par)?.par;
+  const res=L.map(e=>(e.result||'')+' '+(e.said||'')).join(' ').toLowerCase(),pen=L.some(e=>(e.tags||[]).includes('penalty'))||/\b(penalty|water|ob|out of bounds|lost ball|drop)\b/.test(res);
+  if(!st&&!fw&&!pen)return null;
+  let plan=null;try{const p=(H||brief()?.holes)?.find(x=>x.n===n+1)?.plan;if(p&&p[0])plan=`${p[0].club} ${p[0].aim}`}catch(e){}
+  const tee=nx.par>3,dd=st&&par?+st.strokes-par:null,out=[];
+  const missSide=fw&&(fw.fairway==='left'||fw.fairway==='right')?fw.fairway:/\b(push|pushed|slice|sliced|right)\b/.test(res)?'right':/\b(pull|pulled|hook|hooked|left)\b/.test(res)?'left':null;
+  if(pen||(dd!=null&&dd>=2))out.push(`Don't chase it back. On ${n+1}, ${plan?'play the plan: '+plan:tee?'take the club that keeps trouble out of play':'aim at the fat part of the green'}; a bogey is fine.`);
+  else if(dd!=null&&dd<=0)out.push(`Nice. Same routine on ${n+1}${plan?': '+plan:''}.`);
+  if(missSide&&tee&&!(pen||(dd!=null&&dd>=2))){const club=(fw||[...L].reverse().find(e=>e.club))?.club,k=club&&S.clubs?.find(x=>x.name.toLowerCase()===String(club).toLowerCase()),b=k?Math.round(k.bias):0;
+    const other=missSide==='right'?'left':'right';
+    out.push(k&&Math.abs(b)>=4&&(b>0)===(missSide==='right')?`Your ${k.name} averages ${Math.abs(b)} yds ${missSide}: on ${n+1}, start it at the ${other} half and commit.`:`Missed ${missSide} off the tee on ${n}: on ${n+1}, pick a target on the ${other} side and commit to it.`)}
+  else if(missSide&&!tee&&!out.length)out.push(`On the ${n+1} par 3, favour the ${missSide==='right'?'left':'right'} side of the green.`);
+  if(pu&&pu.putts>=3)out.push(`3 putts on ${n}: on ${n+1}, lag to a 3-foot circle and leave it below the hole.`);
+  if(/\bshort\b/.test(res)&&!out.some(t=>t.includes('club')))out.push(`Came up short on ${n}: take one more club into ${n+1}'s green.`);
+  if(!out.length&&dd===1)out.push(`Bogey's fine. Reset on ${n+1}${plan?': '+plan:''}.`);
+  return out.length?{n,next:n+1,text:out.slice(0,2).join(' ')}:null}
+function tipHtml(t,lead){return t?`<div class="tkTip"><b>${esc(lead||'Next, hole '+t.next)}:</b> ${esc(t.text)}</div>`:''}
 function lastLine(list){const e=list[list.length-1];return e?`<p><b>${e.src==='duet'?'You (Duet)':'You'}:</b> ${esc(e.said)}</p>`+(e.reply?`<p class="muted">${esc(e.reply)}</p>`:''):''}
 function tagsHtml(list){const s=new Set();for(const e of list)for(const t of e.tags||[])s.add(t);for(const e of list){if(e.strokes!=null)s.add('score');if(e.read)s.add('read')}
   return s.size?`<div class="tkTags">${[...s].map(t=>`<span>${esc(TAGS[t]||t)}</span>`).join('')}</div>`:''}
 function phone(){const body=$('#mcBody');if(!body)return;body.querySelector('.mcTk')?.remove();const w=here();if(!w||!body.firstElementChild||body.querySelector('.mcMsg'))return;
-  const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b));if(!now.length)return;
-  const el=document.createElement('div');el.className='mcTk';
-  el.innerHTML=`<div class="h"><span>Caddie talk on ${w.hole} · ${now.length} note${now.length===1?'':'s'}</span><button type="button" data-tkopen>Open</button></div>${lastLine(now)}${tagsHtml(now)}`;
+  const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),prev=nextTip(w.cid,w.hole-1);
+  if(!now.length){if(!prev)return;const el=document.createElement('div');el.className='mcTk';el.innerHTML=tipHtml(prev,'After '+prev.n).replace('class="tkTip"','class="tkTip" style="margin:0;border:0;padding:0;background:none"');body.appendChild(el);return}
+  const el=document.createElement('div');el.className='mcTk'+(T.flashTill>Date.now()?' new':'');
+  el.innerHTML=`<div class="h"><span>${T.flashTill>Date.now()?'New from Duet · ':''}Hole ${w.hole} · ${now.length} note${now.length===1?'':'s'}</span><button type="button" data-tkopen>Open</button></div>${outcome(now,w.h?.par)}${lastLine(now)}${tipHtml(nextTip(w.cid,w.hole))}`;
   body.appendChild(el)}
 function footBtn(){const f=$('.mcFoot');if(!f||$('#mcTalk'))return;const b=document.createElement('button');b.id='mcTalk';b.type='button';b.textContent='Talk';b.setAttribute('data-tkopen','');
   const more=$('#mcMore');more?more.before(b):f.appendChild(b)}
@@ -158,7 +198,7 @@ function panel(){const side=$('.side');if(!side)return;let box=$('#tkBox');const
   if(!box){box=document.createElement('div');box.className='tkBox';box.id='tkBox';const g=$('#gnote');if(g)g.after(box);else side.appendChild(box)}
   if(!w){box.innerHTML='';return}const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),past=ofHole(w.cid,w.hole).filter(e=>e.date!==today());
   box.innerHTML=`<div class="tkh"><b>Caddie talk · hole ${w.hole}</b><button class="btn" type="button" data-tkopen style="min-height:36px;padding:4px 14px">Talk</button></div>`+
-    (now.length?lastLine(now)+tagsHtml(now):`<p class="muted">${past.length?`${past.length} note${past.length===1?'':'s'} from earlier rounds here. `:''}Tell the caddie what you see and feel on this hole, here or in Claude Duet. Everything is saved to this round.</p>`)}
+    (now.length?outcome(now,w.h?.par)+lastLine(now)+tipHtml(nextTip(w.cid,w.hole)):tipHtml(nextTip(w.cid,w.hole-1),'After '+(w.hole-1))+`<p class="muted">${past.length?`${past.length} note${past.length===1?'':'s'} from earlier rounds here. `:''}Tell the caddie what you see and feel on this hole, here or in Claude Duet. Everything is saved to this round.</p>`)}
 let q=false;const later=()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;footBtn();phone();panel();const w=here();if(w&&(w.hole!==T.lastHole||w.cid!==T.lastC)){T.lastHole=w.hole;T.lastC=w.cid;queueBrief(w.cid!==T.lastBC?1500:4000);T.lastBC=w.cid}})};
 function renderAll(){later();if($('#tkDlg')?.open)dlgRender();card()}
 
@@ -176,10 +216,12 @@ function dlgRender(){const w=dlgHere();if(!w)return;const C=cc(),yds=w.h&&C.teeL
   let h='';
   if(past.length){const by={};for(const e of past)(by[e.date]=by[e.date]||[]).push(e);
     h+=`<details class="tkPast"><summary>What you said here before (${Object.keys(by).length} round${Object.keys(by).length===1?'':'s'})</summary>${Object.entries(by).slice(0,4).map(([d,l])=>`<p><b>${md(d)}:</b> ${l.map(e=>esc(e.said)).join(' · ')}</p>`).join('')}</details>`}
+  if(now.length)h=`<div class="tkSum">${outcome(now,w.h?.par)||'<div class="tkOut"><span>No score yet</span></div>'}</div>`+h;
   if(!now.length)h+=`<p class="tkEmpty">Say what you see and how it went: the lie, the wind, the shot you hit, the green. The caddie answers from your game plan and your own shots, and everything is saved to hole ${w.hole} of this round.</p>`;
   for(const e of now){h+=`<div class="tkM u">${esc(e.said)}</div>`;
     const meta=[new Date(tms(e)).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),e.src==='duet'?'via Duet':'',...(e.tags||[]).filter(t=>!(t==='score'&&e.strokes!=null)).map(t=>TAGS[t]||t),e.strokes!=null?`Score ${e.strokes}`:'',e.club?esc(e.club):''].filter(Boolean);
     h+=`<div class="tkMeta">${meta.map(m=>`<span>${esc(m)}</span>`).join('·')}</div>`;if(e.reply)h+=`<div class="tkM a">${esc(e.reply)}</div>`}
+  if(now.length)h+=tipHtml(nextTip(w.cid,w.hole));else h=tipHtml(nextTip(w.cid,w.hole-1),'After '+(w.hole-1))+h;
   log.innerHTML=h;keep.forEach(k=>log.appendChild(k));log.scrollTop=log.scrollHeight;
   $('#tkSend').textContent=T.sample?'Ask':'Save';$('#tkNote').hidden=!T.sample;
   $('#tkIn').placeholder=T.sample?`Tell your caddie about hole ${w.hole}`:`Note for hole ${w.hole}`}
@@ -195,10 +237,10 @@ $('#tkIn').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t
 $('#tkSpeak').checked=LSg('speak',false);$('#tkSpeak').onchange=e=>LSs('speak',e.target.checked);
 
 /* ask Claude (sample capability) with the hole's brief; tool save_details tags the entry */
-const SYS=n=>`You are the golfer's caddie, walking hole ${n} with them. They tell you what they see, feel and hit. Answer like a good caddie: short (under 50 words, it may be read aloud), calm, concrete: a club, a target, a number, one reason from their own data. Start with "Hole ${n}:" only if they mention another hole. If they just report something (a result, a feeling, a score), acknowledge it in a few words and add one useful thought for the next shot or hole. Use get_hole for this hole's plan, yardage, notes and their bag; get_round for how the round is going. Never invent numbers. Always call save_details once with what they said: tags, the club they hit, the result, strokes for the hole if they gave a score, putts, and any green read. Plain text, no markdown.`;
+const SYS=n=>`You are the golfer's caddie, walking hole ${n} with them. They tell you what they see, feel and hit. Answer like a good caddie: short (under 50 words, it may be read aloud), calm, concrete: a club, a target, a number, one reason from their own data. Start with "Hole ${n}:" only if they mention another hole. If they just report something (a result, a feeling, a score), acknowledge it in a few words and add one useful thought for the next shot or hole. Use get_hole for this hole's plan, yardage, notes and their bag; get_round for how the round is going. Never invent numbers. When they give their score for the hole, call save_details first, then call get_hole_outcome and end your answer with its next-hole tip in one sentence. Always call save_details once with what they said: tags, the club they hit, the result, strokes for the hole if they gave a score, putts, and any green read. Plain text, no markdown.`;
 function holeCtx(n){const b=brief();if(!b)return{note:'No course on screen.'};const h=b.holes.find(x=>x.n===n);let screen=null;
   try{const o=window.__ccOnb?.hole?.();if(o&&o.hole===n)screen=o}catch(e){}
-  return{course:b.course,hole:h,planReady:b.planReady,onScreenNow:screen,bag:b.bag,today:b.today,talkSoFarThisHole:ofHole(b.course.id,n).filter(e=>e.date===today()).map(e=>({said:e.said,reply:e.reply})),units:'yards; side + right, - left'}}
+  return{course:b.course,hole:h,planReady:b.planReady,onScreenNow:screen,bag:b.bag,today:b.today,tipFromLastHole:nextTip(b.course.id,n-1)?.text||null,talkSoFarThisHole:ofHole(b.course.id,n).filter(e=>e.date===today()).map(e=>({said:e.said,reply:e.reply})),units:'yards; side + right, - left'}}
 function roundCtx(){const b=brief();if(!b)return{};const R=ofRound(b.course.id,today());
   return{round:b.round,targetPerHole:b.holes.map(h=>({n:h.n,par:h.par,target:h.target,score:h.score})),talk:R.sort((a,c)=>tms(a)-tms(c)).map(e=>({hole:e.hole,said:e.said,strokes:e.strokes??null}))}}
 async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)return;const w=dlgHere();if(!w)return;
@@ -210,12 +252,13 @@ async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)
   const tools=[
     {name:'get_hole',description:`Hole ${w.hole} at ${w.name}: par, yards, the game plan's clubs and aims, notes, green read, what they said here before, their bag (carry, total, spread, bias), and the shot on screen now.`,execute:async()=>holeCtx(w.hole)},
     {name:'get_round',description:'Today\'s round so far: target and score per hole, and what they said on each hole.',execute:async()=>roundCtx()},
+    {name:'get_hole_outcome',description:`How hole ${w.hole} went so far (score, putts, misses) and the tip for the next hole based on it. Call after save_details.`,execute:async()=>{const l=ofHole(w.cid,w.hole).filter(x=>x.date===today());const tmp=l.some(x=>x.id===e.id)?l:l.concat([e]);T.list=T.list.filter(x=>x.id!==e.id).concat([e]);const t=nextTip(w.cid,w.hole);return{notes:tmp.length,strokes:e.strokes??null,putts:e.putts??null,nextHoleTip:t?.text||null}}},
     {name:'save_details',description:'Save structured details of what the golfer just said, for the round log.',input_schema:{type:'object',properties:{
       tags:{type:'array',items:{type:'string',enum:Object.keys(TAGS)}},club:{type:'string',description:'club they hit or are about to hit'},result:{type:'string',description:'what happened, a few words (e.g. pushed right into the trees)'},
-      strokes:{type:'integer',description:'their score on this hole, only if they said it'},putts:{type:'integer'},
+      strokes:{type:'integer',description:'their score on this hole, only if they said it'},putts:{type:'integer'},fairway:{type:'string',enum:['hit','left','right','short','long'],description:'tee shot on a par 4/5'},gir:{type:'boolean',description:'green in regulation, if clear'},
       read:{type:'object',properties:{slope:{type:'string',enum:['btf','ftb','ltr','rtl','flat']},speed:{type:'integer',minimum:1,maximum:4},grain:{type:'string',enum:['tof','tob','tor','tol','none']}},description:'green read relative to walking onto the green from the approach'}}},
       execute:async x=>{if(x&&typeof x==='object'){if(Array.isArray(x.tags))e.tags=x.tags.filter(t=>TAGS[t]);for(const k of['club','result'])if(x[k])e[k]=String(x[k]).slice(0,80);
-        for(const k of['strokes','putts'])if(Number.isInteger(x[k]))e[k]=x[k];if(x.read&&typeof x.read==='object')e.read={slope:x.read.slope||null,speed:x.read.speed||null,grain:x.read.grain||null}}
+        for(const k of['strokes','putts'])if(Number.isInteger(x[k]))e[k]=x[k];if(FW[x.fairway])e.fairway=x.fairway;if(typeof x.gir==='boolean')e.gir=x.gir;if(x.read&&typeof x.read==='object')e.read={slope:x.read.slope||null,speed:x.read.speed||null,grain:x.read.grain||null}}
         return{saved:true}}}];
   try{const r=await T.sample(msgs,{tools,cache:false,onText:({text:t})=>{if(t){a.classList.remove('wait');a.textContent=t;log.scrollTop=log.scrollHeight}}});
     const out=(r&&r.text||'').trim();H.push({role:'assistant',content:out||'(no answer)'});if(H.length>16)H.splice(0,H.length-16);
@@ -242,15 +285,23 @@ function card(){const p=$('#rvCard')||$('#pCard');if(!p)return;let c=$('#tkCard'
   const L=window.__ccRound?.live,sc=L&&L.id===sel.k?L.scores||{}:{};
   body.innerHTML=`<div class="tkTop2"><span class="muted">${esc(sel.name||sel.course)} · ${esc(sel.tee||'')} tees · ${md(sel.date)} · ${sel.list.length} note${sel.list.length===1?'':'s'}</span>${R.length>1?`<select id="tkRoundSel" aria-label="Round">${R.map(r=>`<option value="${esc(r.k)}"${r===sel?' selected':''}>${md(r.date)} · ${esc(r.name||r.course)}</option>`).join('')}</select>`:''}</div>`+
     Object.entries(byH).sort((a,b)=>a[0]-b[0]).map(([n,l])=>{l.sort((a,b)=>tms(a)-tms(b));const s=sc[n]??[...l].reverse().find(e=>e.strokes!=null)?.strokes,par=l.find(e=>e.par)?.par;
-      return`<div class="tkr"><div class="n"><b>${n}</b>${par?`<span>Par ${par}</span>`:''}<button class="btn" data-go-c="${esc(sel.course)}" data-go-h="${n}" style="min-height:32px;padding:2px 10px;margin-top:4px;font-size:13px">Play</button></div><div>${l.map(e=>`<p>“${esc(e.said)}”</p>${e.reply?`<p class="c">${esc(e.reply)}</p>`:''}`).join('')}${tagsHtml(l)}</div><div class="s">${s??''}${s!=null&&par?`<span>${s-par===0?'par':(s-par>0?'+':'')+(s-par)}</span>`:''}</div></div>`}).join('')}
+      return`<div class="tkr"><div class="n"><b>${n}</b>${par?`<span>Par ${par}</span>`:''}<button class="btn" data-go-c="${esc(sel.course)}" data-go-h="${n}" style="min-height:32px;padding:2px 10px;margin-top:4px;font-size:13px">Play</button></div><div>${outcome(l,par)}${l.map(e=>`<p>“${esc(e.said)}”</p>${e.reply?`<p class="c">${esc(e.reply)}</p>`:''}`).join('')}${tagsHtml(l)}</div><div class="s">${s??''}${s!=null&&par?`<span>${s-par===0?'par':(s-par>0?'+':'')+(s-par)}</span>`:''}</div></div>`}).join('')}
 document.addEventListener('change',e=>{if(e.target.id==='tkRoundSel'){T.cardRound=e.target.value;card()}});
 
 /* ---------- load + keep fresh (Duet writes while the app is open) ---------- */
-async function pull(){if(!T.db)return;try{const s=await col('holetalk').get(),L=s.docs.map(d=>({...d.data(),id:d.id})).filter(e=>e&&e.course&&e.hole!=null&&e.said&&e.id!=='zz_connector_test'&&!e.hidden);
-  const mine=T.list.filter(e=>!L.some(x=>x.id===e.id));/* written here, not synced yet */
-  const sig=JSON.stringify(L.map(e=>e.id+(e.reply||'').length+(e.strokes??''))),changed=sig!==T.sig;T.sig=sig;T.list=L.concat(mine);LSs('list',T.list.slice(-600));T.loaded=true;if(changed){apply();renderAll()}}
+function take(s){const L=s.docs.map(d=>({...d.data(),id:d.id})).filter(e=>e&&e.course&&e.hole!=null&&e.said&&e.id!=='zz_connector_test'&&!e.hidden);
+  const mine=T.list.filter(e=>!L.some(x=>x.id===e.id)&&e.src==='app'&&Date.now()-tms(e)<36e5);/* written here, not synced yet */
+  const sig=JSON.stringify(L.map(e=>e.id+(e.reply||'').length+(e.strokes??'')+(e.putts??'')+(e.hole))),changed=sig!==T.sig;
+  const fresh=T.loaded?L.filter(e=>!T.list.some(x=>x.id===e.id)&&e.src!=='app'):[];
+  T.sig=sig;T.list=L.concat(mine);LSs('list',T.list.slice(-600));T.loaded=true;
+  if(changed){apply();renderAll();if(fresh.length)flash()}}
+function flash(){T.flashTill=Date.now()+6000;later();setTimeout(later,6100)}
+function listen(){if(T.unsub||!T.db)return;try{const c=col('holetalk');if(typeof c.onSnapshot!=='function')return;
+  T.unsub=c.onSnapshot(s=>{T.snapAt=Date.now();if(!s.metadata?.fromCache||s.docs.length)take(s)},err=>{console.warn('hole talk live',err);T.unsub=null})}catch(e){console.warn(e)}}
+async function pull(){if(!T.db)return;try{take(await col('holetalk').get())}
   catch(e){console.warn('hole talk',e)}}
-setInterval(()=>{if(document.visibilityState==='visible'&&($('#play')?.classList.contains('on')||$('#tkDlg')?.open))pull()},30000);
+setInterval(()=>{if(document.visibilityState!=='visible')return;const open=$('#tkDlg')?.open,play=$('#play')?.classList.contains('on');if(!open&&!play)return;
+  T.tick=(T.tick||0)+1;if(open||T.tick%3===0)pull()},10000);/* the live listener normally gets Duet's notes first; this is the fallback */
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 new MutationObserver(later).observe($('#hNum')||document.createElement('i'),{childList:true,characterData:true,subtree:true});
 new MutationObserver(()=>{const b=$('#mcBody');if(b&&b.firstElementChild&&!b.querySelector('.mcTk'))later()}).observe($('#mcBody')||document.createElement('i'),{childList:true});
@@ -261,7 +312,7 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 window.__ccTalk={get list(){return T.list},brief,writeBrief,pull,open:dlgOpen,put};
 
 (async()=>{try{if(!window.claude?.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
-  if(db&&user){const uid=await user.id();if(uid){T.db=db;T.uid=uid;await pull();queueBrief(1500)}}}catch(e){console.warn('caddie talk db',e)}
+  if(db&&user){const uid=await user.id();if(uid){T.db=db;T.uid=uid;await pull();listen();queueBrief(1500)}}}catch(e){console.warn('caddie talk db',e)}
   try{T.sample=await claude.use('sample')}catch(e){}
   try{T.tts=await claude.use('tts');if(T.tts){$('#tkSpeakL').hidden=false;T.tts.onState?.(()=>{})}}catch(e){}
   try{T.dict=await claude.use('dictation');if(T.dict){$('#tkMic').hidden=false;
