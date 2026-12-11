@@ -1,6 +1,6 @@
 {
   "name": "course-caddie",
-  "version": "0.6.4",
+  "version": "0.6.8",
   "description": "Your own private golf caddie in Claude: sets up a Course Caddie app in your account, imports your TrackMan sessions, 18Birdies history and course scorecards, answers club, aim and strokes-gained questions from your real shots, and checks swing videos against your TrackMan numbers.",
   "author": {
     "name": "Justin"
