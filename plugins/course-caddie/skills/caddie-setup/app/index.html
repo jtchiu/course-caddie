@@ -1051,6 +1051,7 @@ async function gpOpen(){const d=$('#gpDlg');GP.half=S.hole>9&&S.course.holes.len
   await gpLoadNotes(S.course.id);setTimeout(()=>{gpRender();d.scrollTop=0},20)}
 $('#planBtn').onclick=gpOpen;$('#planBtn2').onclick=gpOpen;
 window.__cc=Object.assign(window.__cc||{},{gpPlan,gpLoadNotes,gpOpen,GP,teeLen,LS,atTee,flyTxt});/* for js/round-plan.js */
+window.__cc=Object.assign(window.__cc,{optimize,condClubs});/* for js/research.js (desktop simulation) */
 $('#gpClose').onclick=()=>{const d=$('#gpDlg');d.close?d.close():d.removeAttribute('open');render()};
 $('#gpSeg').addEventListener('click',e=>{const b=e.target.closest('[data-half]');if(!b)return;GP.half=+b.dataset.half;gpRender();$('#gpDlg').scrollTop=0});
 /* ---------- boot ---------- */
@@ -1235,6 +1236,7 @@ render();
 <script src="js/welcome.js"></script>
 <script src="js/finish-round.js"></script>
 <script src="js/par3-mode.js"></script>
+<script src="js/research.js"></script>
 <script src="js/layout.js"></script>
 </body>
 </html>
