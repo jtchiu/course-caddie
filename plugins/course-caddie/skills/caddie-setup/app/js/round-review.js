@@ -126,7 +126,7 @@ function goalCard(){let card=$('#goal');if(!card){const t=$('#gBody');if(!t)retu
   const RS=rounds();if(RS.length){const t=sum(RS.flatMap(r=>r.holes));o+=`<p class="muted" style="margin-bottom:0">From your shot log (${RS.length} round${RS.length===1?'':'s'}): ${sgn(-t.dec,2)} on decisions, ${sgn(-t.exe,2)} on execution. Decisions are the cheapest strokes toward the goal: they need no practice.</p>`}
   o+=`<p class="muted" style="margin-bottom:0">Dashed line on each chart is the ${f1(T)} handicap level; above it you are already good enough there. Same estimates as the strokes gained card above (from round totals), but always against your target.</p>`;
   body.innerHTML=o}
-async function saveGoal(t){R.goal={target:t,set:day()};saveLocal();if(R.db)try{await R.db.collection(`data/users/${R.uid}`).doc('goal').set(R.goal)}catch(e){console.warn('save goal',e)}}
+async function saveGoal(t){R.goal={...(R.goal||{}),target:t,set:day()};saveLocal();if(R.db)try{await R.db.collection(`data/users/${R.uid}`).doc('goal').set(R.goal)}catch(e){console.warn('save goal',e)}}
 document.addEventListener('change',e=>{if(e.target.id==='glT'){const v=parseFloat(e.target.value);if(isFinite(v)&&v>=0&&v<=54){saveGoal(v);goalCard()}}});
 addEventListener('cc:plan',()=>goalCard());
 
