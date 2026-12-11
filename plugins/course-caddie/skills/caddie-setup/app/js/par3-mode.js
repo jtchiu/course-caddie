@@ -1,6 +1,6 @@
 /* Par-3 mode (Dec 11, for Cypress Links): on a course where every hole is a par 3, the phone drawer becomes one tee card per hole.
    Card: club (partial wedges named by swing), the FLY distance (a partial's full-swing total is no use on a 13-yd green),
-   the aim, the safe side of the green (from water and sand around it), and score buttons as the only thing to log.
+   the aim, the safe side of the green (from water and sand around it), and one row of taps at a time: score, putts, then how the tee shot missed the green (skipped when score - putts = 1).
    A score tap starts the live round if none is on (window.__ccRound.start(), same liverounds doc, so recap and pace keep
    working) and moves to the next tee; the last score opens the finish screen (window.__ccFinish.open, js/finish-round.js). The map keeps the drawer-B conventions (shotFrame, dispersion plates); par-3 mode adds a
    dashed accent arc just outside the green on the safe side.
@@ -27,6 +27,9 @@ const css=`
  .p3Row button.par{border-color:var(--acc)}
  .p3Row button[aria-pressed=true]{border:1.5px solid var(--acc);background:var(--acc);color:var(--accInk);font-weight:600}
  .p3Row+.p3Row{margin-top:8px}
+ .p3Gm button{font-size:16px}
+ .p3Sum{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px}
+ .p3Sum button{min-height:32px;padding:0 12px;border:0;border-radius:99px;background:var(--soft);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 }
 @media(max-width:900px) and (max-height:640px){.p3Row button{min-height:44px}.p3Aim{min-height:0}}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
@@ -75,7 +78,15 @@ function scoreLine(){const L=live();if(!L)return'';const done=L.holes.filter(h=>
   const tot=done.reduce((a,h)=>a+L.scores[h.n],0),par=done.reduce((a,h)=>a+h.par,0),d=tot-par,dt=d===0?'E':(d>0?'+':'')+d;
   return done.length===L.holes.length?`Final <b>${tot}</b> (${dt}) · <button type="button" id="p3Card">Card</button>`:`Thru ${done.length} · <b>${dt}</b> (${tot})`}
 
-let more=false,advT=0;
+/* per hole, one row at a time: score, then putts, then how the tee shot missed the green.
+   On a par 3, score - putts = 1 means the tee shot was on the green, so the miss row is skipped. Putts and misses ride on the
+   live round doc (LIVE.putts{n}, LIVE.green{n}: short|long|left|right|hit), saved by round-plan.js with the scores. */
+let more=false,advT=0,force=null,forceN=null;
+const GM=[['short','Short'],['long','Long'],['left','Left'],['right','Right']],gmW={short:'short',long:'long',left:'left',right:'right',hit:'on the green'};
+function holeState(L,n){const sc=L?.scores?.[n],pu=L?.putts?.[n],gm=L?.green?.[n];
+  const needG=sc!=null&&pu!=null&&!(sc===1||sc-pu===1);
+  let step=sc==null?'score':pu==null?'putts':needG&&!gm?'green':'done';if(force&&forceN===n)step=force;
+  return{sc,pu,gm:needG?gm:sc!=null&&pu!=null?'hit':null,needG,step}}
 function render(){const on=active()&&onTee();document.body.classList.toggle('mc-p3',on);if(!on){box.innerHTML='';drawArc();return}
   const s=S(),Rs=s.lastRes,h=s.course.holes[s.hole-1];
   if(!s.clubs?.length||!Rs?.length){box.innerHTML='';document.body.classList.remove('mc-p3');return}
@@ -84,27 +95,39 @@ function render(){const on=active()&&onTee();document.body.classList.toggle('mc-
   aim=aim.replace(/^Fly it about \d+ yds\.\s*/,'').replace(/\.?\s*$/,'.');
   const sf=safeTxt(sel);
   const dist=`<div class="mcDist"><div class="c"><b>${ci.fly}</b>fly</div>${ci.full?`<div class="t"><b>${ci.full}</b>full swing</div>`:ci.tot&&ci.tot-ci.fly>=3?`<div class="t"><b>${ci.tot}</b>total</div>`:''}</div>`;
-  const L=live(),cur=L?L.scores[s.hole]:null,par=h?.par||3,last=s.hole>=s.course.holes.length;
-  const btn=v=>`<button type="button" data-p3="${v}" class="${v===par?'par':''}" aria-pressed="${cur===v}" aria-label="${v} on hole ${s.hole}${v===par?', par':''}">${v===1?'Ace':v}</button>`;
-  const big=cur!=null&&(cur>5||cur===1);
+  const n=s.hole,L=live(),H=holeState(L,n),par=h?.par||3;
+  const chip=(k,v,lab,on,cls='')=>`<button type="button" data-${k}="${v}" class="${cls}" aria-pressed="${!!on}">${lab}</button>`;
+  let label,row;
+  if(H.step==='score'){const big=H.sc!=null&&(H.sc>5||H.sc===1);label=`Score on ${n}`;
+    row=`<div class="p3Row" role="group" aria-label="Strokes on hole ${n}">${[2,3,4,5].map(v=>chip('p3',v,v,H.sc===v,v===par?'par':'')).join('')}<button type="button" data-p3more aria-expanded="${more||big}" aria-pressed="${big}">${big?H.sc===1?'Ace':H.sc:'6+'}</button></div>`+
+      (more||big?`<div class="p3Row" role="group" aria-label="More scores">${[1,6,7,8,9].map(v=>chip('p3',v,v===1?'Ace':v,H.sc===v)).join('')}</div>`:'')}
+  else if(H.step==='putts'){label=`Putts on ${n}`;row=`<div class="p3Row" role="group" aria-label="Putts on hole ${n}">${[0,1,2,3,4].map(v=>chip('p3p',v,v===4?'4+':v,H.pu===v,v===2?'par':'')).join('')}</div>`}
+  else if(H.step==='green'){label='Tee shot missed the green';row=`<div class="p3Row p3Gm" role="group" aria-label="How the tee shot missed the green">${GM.map(([v,l])=>chip('p3g',v,l,H.gm===v)).join('')}${chip('p3g','hit','On',H.gm==='hit')}</div>`}
+  else{label='Hole done';row=''}
+  const sum=H.sc!=null?`<div class="p3Sum"><button type="button" data-p3edit="score">${H.sc===1?'Ace':H.sc}</button>${H.pu!=null?`<button type="button" data-p3edit="putts">${H.pu} putt${H.pu===1?'':'s'}</button>`:''}${H.pu!=null&&H.gm?`<button type="button" data-p3edit="green">${H.gm==='hit'?'hit the green':'missed '+gmW[H.gm]}</button>`:''}</div>`:'';
   box.innerHTML=`<div class="mcCarry mcB"><button class="mcClubB" id="p3Club" ${many?`aria-haspopup="dialog" aria-label="${esc(ci.name)}. Compare clubs"`:'disabled'}>${esc(ci.name)}${many?`<i>${CHEV}</i>`:''}</button>${dist}</div>
 <div class="p3Aim">${esc(aim)}${sf?' '+sf.txt:''}</div>
-<div class="p3Sc"><div class="p3K"><span>${cur!=null?`Scored ${cur} on ${s.hole}`:last?'Score':'Score, then next tee'}</span><span>${scoreLine()}</span></div>
-<div class="p3Row" role="group" aria-label="Strokes on hole ${s.hole}">${[2,3,4,5].map(btn).join('')}<button type="button" data-p3more aria-expanded="${more||big}" aria-pressed="${big}">${big?cur===1?'Ace':cur:'6+'}</button></div>
-${more||big?`<div class="p3Row" role="group" aria-label="More scores">${[1,6,7,8,9].map(btn).join('')}</div>`:''}</div>`;
+<div class="p3Sc"><div class="p3K"><span>${label}</span><span>${scoreLine()}</span></div>${sum}${row}</div>`;
   drawArc(sf)}
-
+/* round-plan.js saves LIVE (all of it) when setScore fills a hole: re-set one score to save putts and misses too */
+function persist(L){const n=L.holes.find(h=>L.scores[h.n]!=null)?.n;if(n==null)return;const v=L.scores[n];delete L.scores[n];R().setScore(n,v)}
+function next(L,n,c){clearTimeout(advT);const nx=c.holes.find(h=>h.n>n&&L.scores[h.n]==null);
+  if(nx)advT=setTimeout(()=>{if(S()?.hole===n)C().goHole?.(c.id,nx.n)},500);
+  else if(L.holes.every(h=>L.scores[h.n]!=null)&&window.__ccFinish)advT=setTimeout(()=>{const L2=live();if(L2&&L2.holes.every(h=>L2.scores[h.n]!=null))window.__ccFinish.open(L2)},500)}/* js/finish-round.js */
 box.addEventListener('click',e=>{const t=e.target;
   if(t.closest('#p3Club:not([disabled])')){Q('#mcClubB')?.click();return}/* mobile-round's compare sheet */
   if(t.closest('#p3Card')){R()?.open?.();return}
   if(t.closest('[data-p3more]')){more=!more;render();return}
-  const b=t.closest('[data-p3]');if(!b)return;const v=+b.dataset.p3,s=S(),n=s.hole,c=s.course;
+  const s=S(),n=s.hole,c=s.course;
+  const ed=t.closest('[data-p3edit]');if(ed){clearTimeout(advT);force=ed.dataset.p3edit;forceN=n;render();return}
+  const b=t.closest('[data-p3],[data-p3p],[data-p3g]');if(!b)return;
   let L=live();if(!L&&R()?.start){R().start();L=live()}if(!L){toast('Could not start the round. Open Today from the menu to start it.');return}
-  if(L.scores[n]===v){more=false;render();return}
-  delete L.scores[n];R().setScore(n,v);more=false;render();/* setScore fills an empty hole and saves (round-plan.js) */
-  clearTimeout(advT);const nx=c.holes.find(h=>h.n>n&&L.scores[h.n]==null);
-  if(nx)advT=setTimeout(()=>{if(S()?.hole===n)C().goHole?.(c.id,nx.n)},450);
-  else if(L.holes.every(h=>L.scores[h.n]!=null)&&window.__ccFinish)advT=setTimeout(()=>{const L2=live();if(L2&&L2.holes.every(h=>L2.scores[h.n]!=null))window.__ccFinish.open(L2)},450)});/* js/finish-round.js */
+  L.putts=L.putts||{};L.green=L.green||{};
+  if(b.dataset.p3!=null){const v=+b.dataset.p3;more=false;if(L.scores[n]!==v){delete L.scores[n];R().setScore(n,v)}/* setScore fills an empty hole and saves */
+    if(L.putts[n]!=null&&L.putts[n]>=v)delete L.putts[n]}
+  else if(b.dataset.p3p!=null){const v=+b.dataset.p3p;L.putts[n]=Math.min(v,Math.max(0,(L.scores[n]||9)-1));persist(L)}
+  else{L.green[n]=b.dataset.p3g;persist(L)}
+  force=null;const H=holeState(L,n);if(H.pu!=null&&!H.needG&&L.green[n]!=='hit'){L.green[n]='hit';persist(L)}render();if(H.step==='done')next(L,n,c)});
 function toast(t){const m=Q('#mapNote');if(m){m.textContent=t;m.classList.add('mcShow');setTimeout(()=>m.classList.remove('mcShow'),5000)}}
 
 /* map: a dashed accent arc just outside the green on the safe side (drawMap rewrites #map, so redraw after it) */
