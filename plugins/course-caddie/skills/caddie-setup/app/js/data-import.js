@@ -6,7 +6,7 @@
 (()=>{
 const Q=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KIND={tm:'TrackMan range session',tr:'TrackMan course rounds',b18:'18Birdies archive'};
+const KIND={tm:'TrackMan range session',tr:'TrackMan course rounds',b18:'18Birdies archive',tmx:'TrackMan export'};
 
 const css=`
 #dimCard{margin-bottom:20px}
@@ -76,6 +76,7 @@ async function unzip(file){
 /* ---------- what is this file? ---------- */
 async function classify(f){
   const t=(await f.text()).replace(/^﻿/,'');const s=t.trimStart();
+  if(/^TrackMan export details/.test(s))return'tmx';
   if(s[0]==='{'||s[0]==='['){try{const j=JSON.parse(t),md=j&&(j.myData||j);if(Array.isArray(md?.activityData?.rounds))return'b18'}catch(e){}return null}
   const lines=s.split(/\r?\n/).slice(0,6).map(l=>l.toLowerCase().split(',').map(c=>c.trim().replace(/^"|"$/g,'')));
   const h=lines[0]||[];if(['round','course','hole','shot','club'].every(k=>h.includes(k)))return'tr';
@@ -112,13 +113,14 @@ async function importAll(list){
   if(document.querySelector('nav [data-tab=data]')?.getAttribute('aria-selected')!=='true')document.querySelector('nav [data-tab=data]')?.click();
   Q('#dimCard')?.scrollIntoView({block:'start',behavior:'smooth'});
   out.innerHTML='<div class="msg">Reading your files…</div>';
-  const groups={tm:[],tr:[],b18:[]},skipped=[],seen=new Set();
+  const groups={tm:[],tr:[],b18:[],tmx:[]},skipped=[],seen=new Set();
   try{
     let files=[];for(const f of list){if(/\.zip$/i.test(f.name)||f.type==='application/zip'||f.type==='application/x-zip-compressed'){try{for(const x of await unzip(f)){if(x.skip)skipped.push([x.skip,x.why]);else files.push(x)}}catch(e){skipped.push([f.name,`couldn't open the zip (${e.message})`])}}else files.push(f)}
     for(const f of files){const key=f.name+'|'+f.size;if(seen.has(key))continue;seen.add(key);
       let k=null;try{k=await classify(f)}catch(e){}
       if(k)groups[k].push(f);else skipped.push([f.name,/\.(csv|json|txt)$/i.test(f.name)?'not a TrackMan or 18Birdies file':'not a file this app reads'])}
     const res=[],step=(t)=>{out.innerHTML=`<div class="msg">${esc(t)}</div>`};
+    for(const f of groups.tmx){const t=await f.text();window.__ccTmx=t;const why=(t.match(/^result: (.*)$/m)||[])[1]||'none found';res.push(['tmx',[`${f.name}: no TrackMan practice sessions came in (${why}). Tap Copy export details and send them to Claude.`]])}
     if(groups.tm.length){step(`Importing ${groups.tm.length} TrackMan session${groups.tm.length>1?'s':''}…`);res.push(['tm',await runTM(groups.tm)])}
     if(groups.tr.length){step('Importing TrackMan course rounds…');res.push(['tr',await runTR(groups.tr)])}
     if(groups.b18.length){step('Importing 18Birdies rounds (this can take a minute the first time)…');res.push(['b18',await runB18(groups.b18)])}
@@ -140,12 +142,14 @@ function render(res,skipped){
   const sum=parts.length?`Added ${parts.join(', ').replace(/, ([^,]*)$/,' and $1')}.${upd}`:res.length?(trU?`Updated ${trU} course round${trU>1?'s':''} you had already; nothing new.`:'Nothing new: everything in these files was already imported.'):'No TrackMan or 18Birdies data found in these files.';
   const next=[];if(shots||res.some(r=>r[0]==='tm'))next.push('<button type="button" class="btn" data-dim-go="bag">See my bag</button>');if(tr||b18||res.some(r=>r[0]!=='tm'))next.push('<button type="button" class="btn" data-dim-go="game">See my game</button>');
   if(res.length)next.push('<button type="button" class="btn" data-dim-go="play">Go play</button>');
+  if(res.some(r=>r[0]==='tmx'))next.push('<button type="button" class="btn" data-dim-tmx>Copy export details</button>');
   const list=`<ul class="dimList">${items.join('')}</ul>`;
   Q('#dimOut').innerHTML=`<p class="dimSum">${esc(sum)}</p>${next.length?`<div class="dimNext">${next.join('')}</div>`:''}${items.length>4?`<details class="dimMore"><summary>What each of the ${items.length} files added</summary>${list}</details>`:list}`}
 
 /* ---------- wiring ---------- */
 const inp=Q('#dimIn');if(inp)inp.addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';importAll(fs)});
-document.addEventListener('click',e=>{const g=e.target.closest('[data-dim-go]');if(g){document.querySelector(`nav [data-tab=${g.dataset.dimGo}]`)?.click();window.scrollTo(0,0);return}
+document.addEventListener('click',async e=>{const x=e.target.closest('[data-dim-tmx]');if(x){try{await navigator.clipboard.writeText(window.__ccTmx||'');x.textContent='Copied. Paste it to Claude.'}catch(_){x.textContent='Copy blocked: open the .txt from the zip instead'}return}
+  const g=e.target.closest('[data-dim-go]');if(g){document.querySelector(`nav [data-tab=${g.dataset.dimGo}]`)?.click();window.scrollTo(0,0);return}
   const b=e.target.closest('[data-act=import]');if(b&&inp){e.preventDefault();e.stopImmediatePropagation();inp.click()}},true);/* every "Import" prompt opens the one picker */
 const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');let depth=0;
 window.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();depth++;overlay.classList.add('on');Q('#dimDrop')?.classList.add('on')});
