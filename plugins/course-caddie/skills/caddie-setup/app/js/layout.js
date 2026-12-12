@@ -52,7 +52,7 @@ document.head.insertAdjacentHTML('beforeend',`<style id="layoutCss">${css}</styl
 
 /* ---------- My game sections ---------- */
 const SECS=[['sum','Summary'],['last','Last round','Round'],['practice','Practice'],['trends','Trends'],['putting','Putting']];
-const BY_ID={gEmpty:'sum',goal:'sum',gKpi:'sum',rcCard:'last',rvCard:'last',stCard:'last',tkCard:'last',trCard:'last',pp:'practice',swCard:'practice',pgCard:'trends',pCard:'putting',pwCard:'putting',gnCard:'putting'};
+const BY_ID={gEmpty:'sum',goal:'sum',gKpi:'sum',rcCard:'last',dayCard:'last',rvCard:'last',stCard:'last',tkCard:'last',trCard:'last',pp:'practice',swCard:'practice',pgCard:'trends',pCard:'putting',pwCard:'putting',gnCard:'putting'};
 const BY_CHILD=[['#gSg','sum'],['#gPlan','sum'],['#gTrend','trends'],['#gMiss','trends'],['#gCourses','trends']];
 function secOf(el){
   if(BY_ID[el.id])return BY_ID[el.id];
