@@ -81,12 +81,12 @@ function cSync(){const O=window.__ccOff;const it={id:'sync',label:'Everything sy
 async function fixSync(){const O=window.__ccOff;if(!O)return;if(!navigator.onLine){notify();return}busy.sync=1;notify();try{await O.flush()}catch(e){}busy.sync=0;notify()}
 
 function cGps(){const c=course(),it={id:'gps',label:'GPS on this course',fixLabel:'Check GPS',fix:fixGps};
-  if(policyOff()||!navigator.geolocation)return{...it,ok:false,level:'bad',detail:'This viewer doesn’t pass your location to the page, so tap the map to place your ball. Open Course Caddie in the Claude phone app for GPS.'};
+  if(policyOff()||!navigator.geolocation)return{...it,ok:true,level:'warn',detail:'Optional. This viewer doesn’t pass your location to the page, so type yards with Yards or tap the map.'};
   if(c&&(!c.origin||c.demo))return{...it,ok:true,level:'warn',detail:`${c.name} has no GPS coordinates (traced from a plan), so tap the map to place your ball.`,fixLabel:null,fix:null};
   const g=gpsLast;
-  if(!g)return{...it,ok:false,level:'bad',detail:'No location yet. Tap to check GPS once before you tee off.'};
+  if(!g)return{...it,ok:true,level:'warn',detail:'Optional. No location yet: tap to check GPS, or type yards with Yards.'};
   if(g.err!=null){const why=g.err===1?'Location was refused':g.err===3?'Location timed out':'No position from the phone';
-    return{...it,ok:false,level:'bad',detail:`${why} ${ago(g.at)}. Tap to check again${g.err===1?' (iPhone Settings, Claude, Location: While Using)':', outside'}.`}}
+    return{...it,ok:true,level:'warn',detail:`Optional. ${why} ${ago(g.at)}, so type yards with Yards or tap the map. Tap to check again${g.err===1?' (iPhone Settings, Claude, Location: While Using)':', outside'}.`}}
   const acc=Math.round((g.acc||0)*YD),when=ago(g.at);
   if(!c)return{...it,ok:!!today(g.at),level:today(g.at)?'ok':'bad',detail:`Last fix ${when}, ±${acc} yds`};
   const L=window.__ccGps&&window.__ccGps.locate(c,g.lat,g.lon);

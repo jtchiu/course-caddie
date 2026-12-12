@@ -105,3 +105,47 @@ function init(){navInit();howInit();phoneInit()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 let tries=0;const t=setInterval(()=>{init();if(++tries>20||(Q('.gnav')&&Q('#howBox')&&Q('#mc')?.dataset.lay))clearInterval(t)},500);
 })();
+
+/* ---------- design audit 3 (Dec 12): on-course phone + desktop research ----------
+   1. Touch: a dialog opens focused on itself, not on its first field (Partners and games
+      put the cursor in the Index box, which pops the keyboard over the games).
+   2. Phone menu: grouped by when you need it, round actions first; Trips/Practice/Home go
+      to the bottom with the other pages. Re-sorted on every open, so late inserts land too.
+   3. Desktop Hole by hole: "Today" leaves the
+      map toolbar there (the brief and Simulate cover it), so the toolbar keeps one row. */
+(()=>{
+const Q=s=>document.querySelector(s);
+if(matchMedia('(pointer:coarse)').matches&&window.HTMLDialogElement){
+  const sm=HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal=function(...a){
+    const r=sm.apply(this,a);
+    if(!this.querySelector('[autofocus]')){const ae=document.activeElement;
+      if(ae&&ae!==this&&this.contains(ae)){if(!this.hasAttribute('tabindex'))this.tabIndex=-1;this.classList.add('a3f');this.focus({preventScroll:true})}}
+    return r};
+  document.head.insertAdjacentHTML('beforeend','<style>dialog.a3f:focus{outline:none}</style>')}
+
+const GROUPS=[
+  ['This round',['[data-fr]','[data-rp]','[data-go=plan]','[data-pg]','[data-pgj]','[data-p3t]','[data-go=cond]','[data-go=course]','[data-go=tee]','[data-qpt]']],
+  ['Before you tee off',['[data-rc-open]','[data-pw-open]','[data-off]']],
+  ['GPS and map fixes',['[data-go=gps]','[data-gpscheck]','[data-hfix=tee]','[data-hfix=green]']],
+  ['Other pages',['[data-ws]','[data-tv]','[data-pm-menu]','[data-go=bag]','[data-go=game]','[data-go=ask]','[data-go=data]','[data-onb]']]];
+function sortMenu(){
+  const ul=Q('#mcMenu ul');if(!ul)return;
+  const used=new Set(),out=[];
+  for(const [name,sels] of GROUPS){
+    const lis=[];for(const s of sels)for(const b of ul.querySelectorAll(':scope>li>'+s)){const li=b.parentElement;if(!used.has(li)){used.add(li);lis.push(li)}}
+    if(lis.length)out.push([name,lis])}
+  /* anything no group names stays, in its old order, at the end of "This round" */
+  const rest=[...ul.children].filter(li=>!used.has(li)&&!li.classList.contains('sep')&&!li.classList.contains('mcGh')&&li.querySelector('button,a'));
+  if(out[0])out[0][1].push(...rest);
+  const tail=[...ul.children].filter(li=>!used.has(li)&&!rest.includes(li)&&!li.classList.contains('sep')&&!li.classList.contains('mcGh'));
+  ul.querySelectorAll(':scope>li.sep,:scope>li.mcGh').forEach(li=>li.remove());
+  out.forEach(([name,lis],i)=>{const h=document.createElement('li');h.className='mcGh';h.setAttribute('aria-hidden','true');h.textContent=name;if(i)h.classList.add('mcGs');ul.append(h,...lis)});
+  ul.append(...tail)}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.mcMenu li.mcGh{font-size:13px;font-weight:600;color:var(--mute);padding:10px 14px 4px}
+.mcMenu li.mcGh.mcGs{border-top:1px solid var(--line);margin-top:6px;padding-top:14px}
+@media(min-width:901px){body.rs.rs-hole #rpBtn{display:none}}
+</style>`);
+document.addEventListener('click',e=>{if(e.target.closest('#mcMenuBtn'))sortMenu()},true);
+})();

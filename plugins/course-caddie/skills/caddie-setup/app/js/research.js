@@ -63,7 +63,7 @@ const css=`
  .rsH:hover{background:var(--soft)}.rsH[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--acc)}
  .rsH b{width:22px;font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}.rsH .p{flex:1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .rsH .e{font-variant-numeric:tabular-nums}.rsH i{width:8px;height:8px;border-radius:50%;flex:none;background:transparent;border:1.5px solid var(--line)}
- .rsH i.k{background:var(--flag);border-color:var(--flag)}.rsH i.ok{background:var(--acc);border-color:var(--acc)}
+ .rsH i.k{background:var(--flag);border-color:var(--flag)}.rsH i.ok{background:var(--acc);border-color:var(--acc)}.rsH i.kc{background:var(--panel);border:2.5px solid var(--acc);width:10px;height:10px}
  .rsHh{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:0 10px 6px}
  .rsSub{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:6px 10px 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}.rsSub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
  .rsHf{margin-top:auto;font-size:12px;color:var(--mute);padding:10px 8px 0;line-height:1.45}
@@ -155,7 +155,7 @@ function paint(){
 /* ---------- top bar: course and tee mirror the side panel's pickers ---------- */
 function picks(){const cs=Q('#courseSel'),ts=Q('#teeSel'),a=Q('#rsCourse'),t=Q('#rsTee');
   if(a.innerHTML!==cs.innerHTML)a.innerHTML=cs.innerHTML;a.value=cs.value;if(t.innerHTML!==ts.innerHTML)t.innerHTML=ts.innerHTML;t.value=ts.value;
-  const sh=sheet();Q('#rsTg').textContent=sh?`Plan ${f1(sh.exp)}`+(sh.hist?` · real ${f1(sh.hist.v)}`:'')+` · Target ${sh.target}`:'';}
+  const sh=sheet();Q('#rsTg').textContent=sh?`Target ${sh.target}`+` · plan ${f1(sh.exp)}`+(sh.hist?` · real rounds ${Math.round(sh.hist.v)}`:''):'';}
 Q('#rsCourse').onchange=e=>{const cs=Q('#courseSel');cs.value=e.target.value;cs.dispatchEvent(new Event('change',{bubbles:true}))};
 Q('#rsTee').onchange=e=>{const ts=Q('#teeSel');ts.value=e.target.value;ts.dispatchEvent(new Event('change',{bubbles:true}))};
 Q('#rsBar .rsT').onclick=e=>{const b=e.target.closest('[data-rs]');if(b)setTab(b.dataset.rs)};
@@ -170,7 +170,7 @@ function b18(n){const s=S();return window.__ccB18Hole?.(s.course.id,n)||null}
 
 /* ---------- Hole by hole ---------- */
 function holes(){const s=S(),P=plan(),sh=sheet(),K=keyMap(sh),D=docFor(s.course.id),box=Q('#rsHoles');
-  const sum=L=>L.reduce((a,p)=>a+(p.exp||p.par),0),exp=sum(P),row=p=>`<button class="rsH" data-n="${p.n}" aria-current="${p.n===s.hole}"><b>${p.n}</b><span class="p">${esc(p.shots.map(x=>short(x.club)).join(' · ')||'–')}</span><span class="e">${p.exp?f1(p.exp):''}</span><i class="${K[p.n]?'k':D.seen[p.n]?'ok':''}" title="${K[p.n]==='danger'?'Danger hole':K[p.n]==='chance'?'Best chance':D.seen[p.n]?'Reviewed':'Not reviewed yet'}"></i></button>`;
+  const sum=L=>L.reduce((a,p)=>a+(p.exp||p.par),0),exp=sum(P),row=p=>`<button class="rsH" data-n="${p.n}" aria-current="${p.n===s.hole}"><b>${p.n}</b><span class="p">${esc(p.shots.map(x=>short(x.club)).join(' · ')||'–')}</span><span class="e">${p.exp?f1(p.exp):''}</span><i class="${K[p.n]==='chance'?'kc':K[p.n]?'k':D.seen[p.n]?'ok':''}" title="${K[p.n]==='danger'?'Danger hole':K[p.n]==='chance'?'Best chance':D.seen[p.n]?'Reviewed':'Not reviewed yet'}"></i></button>`;
   const nine=P.length===18,F=nine?P.slice(0,9):P,B=nine?P.slice(9):[],sub=(l,L)=>`<div class="rsSub"><span>${l}</span><span>par ${L.reduce((a,p)=>a+p.par,0)} · <b>${f1(sum(L))}</b></span></div>`;
   box.innerHTML=`<p class="rsHt">Holes</p><p class="rsHs">Plan ${f1(exp)}${sh?`, target ${sh.target}`:''}</p><div class="rsHh"><span>Hole and clubs</span><span>Plan</span></div>`+F.map(row).join('')+(nine?sub('Out',F)+B.map(row).join('')+sub('In',B):'')+
    `<div class="rsHf">Red dot: a hole that decides the round. Green: you've looked at it.</div>`}
