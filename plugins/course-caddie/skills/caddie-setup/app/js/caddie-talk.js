@@ -82,6 +82,24 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #tkCard .tkr .s{text-align:right;font-weight:600;font-size:18px}
 #tkCard .tkTop2{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:4px}
 #tkCard select{min-height:40px;font-size:15px}
+@media(min-width:901px){
+ #tkDlg.dock{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;width:min(440px,40vw);border-radius:0;border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(0,0,0,.12);z-index:60}
+ .tkBox{border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:8px 0 18px;background:var(--panel)}
+ .tkBox .tkh{margin-bottom:4px}.tkBox .tkh h3{margin:0;font-size:17px;font-weight:600}
+ .tkLink{border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;min-height:36px;padding:0;cursor:pointer}
+ .tkPO{margin:4px 0 2px}
+ .tkPx{margin-top:8px}.tkPx p{margin:0;font-size:15px;line-height:1.45}.tkPx p.u{font-weight:500}.tkPx p.a{color:var(--mute);margin-top:2px}.tkPx p.a.wait{font-style:italic}.tkPx p.err{color:var(--bad);margin-top:2px}
+ .tkPF{margin-top:12px}.tkPF textarea{background:var(--bg)}
+ .tkPH2{margin:8px 0 0;font-size:13px;color:var(--mute);line-height:1.4}.tkPH2:empty{display:none}
+ .tkBox[hidden],.tkPx p[hidden]{display:none}
+ body.rs.rs-hole .tkBox{order:0}
+ #ask .akLog{min-height:calc(100dvh - 330px);justify-content:flex-end}
+ #ask .akLog .akChips{margin-bottom:auto}
+ #ask .akOut .btn{border:0;background:none;padding:0 2px;min-height:32px;color:var(--acc);font-weight:600;font-size:14px;box-shadow:none}
+ #ask .akOut{gap:18px;margin-top:2px}
+ #akMic{width:48px;height:48px}
+}
+@media(max-width:900px){.tkBox{display:none}}
 #mcTalk{display:inline-flex;align-items:center;justify-content:center;gap:6px}#mcTalk svg{width:18px;height:18px;flex:none}
 #tkQ{padding:0;border:0;outline:none;margin:0 auto auto;top:0;width:min(520px,100vw);max-width:100vw;max-height:70dvh;border-radius:0 0 22px 22px;background:var(--bg);color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.25)}
 #tkQ[open]{display:flex;flex-direction:column}#tkQ::backdrop{background:rgba(0,0,0,.35)}
@@ -220,16 +238,50 @@ function phone(){const body=$('#mcBody');if(!body)return;body.querySelector('.mc
   const el=document.createElement('div');el.className='mcTk';el.innerHTML=tipHtml(prev,'After '+prev.n).replace('class="tkTip"','class="tkTip" style="margin:0;border:0;padding:0;background:none"');body.appendChild(el)}
 function footBtn(){const f=$('.mcFoot');if(!f||$('#mcTalk'))return;const b=document.createElement('button');b.id='mcTalk';b.type='button';b.setAttribute('data-tkq','');b.setAttribute('aria-label','Chat: tap and talk');b.innerHTML=MIC+'<span>Chat</span>';
   const more=$('#mcMore');more?more.before(b):f.appendChild(b)}
+/* desktop side panel: the hole's chat inline, with its own box to type (or dictate) into */
+const PMIC=`<button class="tkIc tkMic" id="tkPMic" type="button" aria-label="Dictate" aria-pressed="false" hidden>${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'}</button>`;
 function panel(){const side=$('.side');if(!side)return;let box=$('#tkBox');const w=here();
-  if(!box){box=document.createElement('div');box.className='tkBox';box.id='tkBox';const g=$('#gnote');if(g)g.after(box);else side.appendChild(box)}
-  if(!w){box.innerHTML='';return}const now=ofHole(w.cid,w.hole).filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),past=ofHole(w.cid,w.hole).filter(e=>e.date!==today());
-  box.innerHTML=`<div class="tkh"><b>Caddie chat · hole ${w.hole}</b><button class="btn" type="button" data-tkopen style="min-height:36px;padding:4px 14px">${now.length?`Chat · ${now.length}`:'Chat'}</button></div>`+
-    (now.length?'':tipHtml(nextTip(w.cid,w.hole-1),'After '+(w.hole-1))+`<p class="muted">${past.length?`${past.length} note${past.length===1?'':'s'} from earlier rounds here. `:''}Tell the caddie what you see and feel on this hole, here or in Claude Duet. Everything is saved to this round.</p>`)}
+  if(!box){box=document.createElement('section');box.className='tkBox';box.id='tkBox';box.setAttribute('aria-label','Caddie chat');
+    box.innerHTML=`<div class="tkh"><h3 id="tkPH">Caddie chat</h3><button class="tkLink" type="button" data-tkopen id="tkPAll">Whole chat</button></div><div id="tkPB" aria-live="polite"></div>
+    <form class="tkForm tkPF" id="tkPF" autocomplete="off"><textarea id="tkPIn" rows="1" placeholder="Tell your caddie about this hole" aria-label="Tell your caddie about this hole"></textarea>${PMIC}<button class="tkSend" id="tkPGo" type="submit">Ask</button></form>
+    <p class="tkPH2" id="tkPH2"></p>`;
+    box.querySelector('#tkPF').addEventListener('submit',e=>{e.preventDefault();pSend()});
+    box.querySelector('#tkPIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();pSend()}});
+    box.querySelector('#tkPIn').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight)+'px'});
+    box.querySelector('#tkPMic').onclick=()=>micTo($('#tkPIn'),$('#tkPMic'))}
+  box.querySelector('#tkPMic').hidden=!T.dict;
+  /* on the research workstation it sits right under the hole's plan, not at the bottom of the column */
+  const top=$('#rsHole');const want=document.body.classList.contains('rs-hole')&&top?top:($('#gnote')||null);
+  if(want){if(want.nextElementSibling!==box)want.after(box)}else if(box.parentElement!==side)side.appendChild(box);
+  if(!w){$('#tkPB').innerHTML='';box.hidden=true;return}box.hidden=false;
+  const H=cc().S.course.holes?.find(x=>x.n===w.hole),all=ofHole(w.cid,w.hole),now=all.filter(e=>e.date===today()).sort((a,b)=>tms(a)-tms(b)),past=all.filter(e=>e.date!==today());
+  $('#tkPH').textContent=`Caddie chat, hole ${w.hole}`;$('#tkPAll').textContent=now.length>2?`Whole chat (${now.length})`:past.length?'Earlier rounds':'Open chat';
+  if(T.pBusy)return;/* keep the streaming answer on screen */
+  let h='';
+  if(now.length){const o=outcome(now,H?.par);if(o)h+=`<div class="tkPO">${o}</div>`;
+    for(const e of now.slice(-2))h+=`<div class="tkPx"><p class="u">${esc(e.said)}</p>${e.reply?`<p class="a">${esc(e.reply)}</p>`:''}</div>`;
+    h+=tipHtml(nextTip(w.cid,w.hole))}
+  else h+=tipHtml(nextTip(w.cid,w.hole-1),'After '+(w.hole-1));
+  $('#tkPB').innerHTML=h;
+  $('#tkPGo').textContent=T.sample?'Ask':'Save';$('#tkPIn').placeholder=T.sample?`Tell your caddie about hole ${w.hole}`:`Note for hole ${w.hole}`;
+  $('#tkPH2').textContent=now.length?'':`${past.length?`You have ${past.length} note${past.length===1?'':'s'} here from earlier rounds. `:''}Saved to hole ${w.hole} of today's round. In Claude Duet, say "Caddie, I'm on ${w.hole}".`}
+async function pSend(){const inp=$('#tkPIn'),v=inp.value.trim(),w=here();if(!v||!w||T.pBusy)return;micOff();inp.value='';inp.style.height='';
+  T.pBusy=true;$('#tkPGo').disabled=true;const B=$('#tkPB');B.querySelectorAll('.tkPx,.tkTip').forEach(x=>x.remove());
+  const x=document.createElement('div');x.className='tkPx';x.innerHTML=`<p class="u"></p><p class="a wait"></p>`;x.firstChild.textContent=v;B.appendChild(x);const a=x.lastChild;a.hidden=true;
+  try{await talk(w,v,!!T.sample,{wait:()=>{a.hidden=false;a.textContent='Thinking…'},text:t=>{a.hidden=false;a.classList.remove('wait');a.textContent=t},done:out=>{a.classList.remove('wait');if(out){a.hidden=false;a.textContent=out}},err:m=>{a.hidden=false;a.className='a err';a.textContent=m}})}
+  finally{T.pBusy=false;$('#tkPGo').disabled=false;if(!a.classList.contains('err'))panel()}}
+/* one dictation target at a time (desktop app / Chromium): the side panel box or the Ask tab box */
+const DT={el:null,btn:null,base:''};
+function micOff(){if(DT.el&&T.dict){T.dict.stop().catch(()=>{})}if(DT.btn)DT.btn.setAttribute('aria-pressed','false');DT.el=null;DT.btn=null}
+function micTo(el,btn){if(!T.dict||!el)return;if(DT.el===el){micOff();return}micOff();stopMic();DT.el=el;DT.btn=btn;DT.base=el.value?el.value.replace(/\s*$/,' '):'';btn.setAttribute('aria-pressed','true');
+  T.dict.start().catch(err=>{micOff();if(err?.code==='not_granted'){T.dict=null;document.querySelectorAll('#tkPMic,#akMic,#tkMic').forEach(b=>b.hidden=true)}})}
 let q=false;const later=()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;footBtn();phone();panel();const w=here();if(w&&(w.hole!==T.lastHole||w.cid!==T.lastC)){T.lastHole=w.hole;T.lastC=w.cid;queueBrief(w.cid!==T.lastBC?1500:4000);T.lastBC=w.cid}})};
-function renderAll(){later();if($('#tkDlg')?.open)dlgRender();card()}
+function renderAll(){later();const d=$('#tkDlg');if(d?.open){const w=here();if(d.classList.contains('dock')&&w&&w.hole!==T.dlgFollow){T.hole=T.dlgFollow=w.hole}dlgRender()}card()}
 
 /* ---------- Talk sheet ---------- */
-function dlgOpen(){const w=here();if(!w)return;T.hole=w.hole;T.cid=w.cid;const d=$('#tkDlg');if(!d.open)(d.showModal?d.showModal():d.setAttribute('open',''));
+const DESK=()=>matchMedia('(min-width:901px)').matches;
+function dlgOpen(){const w=here();if(!w)return;T.hole=w.hole;T.cid=w.cid;T.dlgFollow=w.hole;const d=$('#tkDlg');d.classList.toggle('dock',DESK());/* desktop: a drawer beside the map, not a box over it */
+  if(!d.open)(DESK()?(d.show?d.show():d.setAttribute('open','')):(d.showModal?d.showModal():d.setAttribute('open','')));
   dlgRender();duetLine();if(matchMedia('(min-width:901px)').matches)setTimeout(()=>$('#tkIn')?.focus({preventScroll:true}),60)}
 function dlgClose(){const d=$('#tkDlg');stopMic();try{T.tts?.stop?.()}catch(e){}d.close?d.close():d.removeAttribute('open')}
 function dlgHere(){const w=here();if(!w)return null;const c=cc().S.course,h=c.holes?.find(x=>x.n===T.hole);return{...w,hole:T.hole,h}}
@@ -251,8 +303,11 @@ function dlgRender(){const w=dlgHere();if(!w)return;const C=cc(),yds=w.h&&C.teeL
   log.innerHTML=h;keep.forEach(k=>log.appendChild(k));log.scrollTop=log.scrollHeight;
   $('#tkSend').textContent=T.sample?'Ask':'Save';$('#tkNote').hidden=!T.sample;
   $('#tkIn').placeholder=T.sample?`Tell your caddie about hole ${w.hole}`:`Note for hole ${w.hole}`}
-$('#tkPrev').onclick=()=>{T.hole=Math.max(1,T.hole-1);dlgRender()};
-$('#tkNext').onclick=()=>{const w=dlgHere();T.hole=Math.min(w?.n||18,T.hole+1);dlgRender()};
+/* in the desktop drawer the arrows move the whole screen to that hole */
+const dlgGo=n=>{T.hole=n;T.dlgFollow=n;const C=cc();if($('#tkDlg').classList.contains('dock')&&C.setHole)try{C.setHole(n)}catch(e){}dlgRender();duetLine()};
+$('#tkPrev').onclick=()=>dlgGo(Math.max(1,T.hole-1));
+$('#tkNext').onclick=()=>{const w=dlgHere();dlgGo(Math.min(w?.n||18,T.hole+1))};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tkDlg').open&&$('#tkDlg').classList.contains('dock')){dlgClose()}});
 $('#tkClose').onclick=dlgClose;
 $('#tkDlg').addEventListener('cancel',e=>{e.preventDefault();dlgClose()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-tkopen]'))dlgOpen()});
@@ -362,12 +417,17 @@ $('#tqX').onclick=qClose;$('#tqAll').onclick=()=>{qClose();dlgOpen()};
 $('#tkQ').addEventListener('cancel',e=>{e.preventDefault();qClose()});
 $('#tkQ').addEventListener('click',e=>{if(e.target===$('#tkQ'))qClose()});/* tap outside closes */
 document.addEventListener('click',e=>{if(e.target.closest('[data-tkq]'))qOpen()});
+/* the workstation's tabs re-lay the side column: put the panel back under the hole */
+document.addEventListener('click',e=>{if(e.target.closest('[data-rs]'))setTimeout(later,60)});addEventListener('cc:plan',()=>setTimeout(later,60));
 
 /* dictation (desktop app / Chromium only; on a phone use the keyboard's mic) */
 let micOn=false,base='';
 function stopMic(){if(micOn&&T.dict){micOn=false;T.dict.stop().catch(()=>{})}}
 $('#tkMic').onclick=()=>{if(!T.dict)return;if(micOn){stopMic();return}const inp=$('#tkIn');base=inp.value?inp.value.replace(/\s*$/,' '):'';
   T.dict.start().catch(err=>{micOn=false;$('#tkMic').setAttribute('aria-pressed','false');if(err?.code==='not_granted'){T.dict=null;$('#tkMic').hidden=true}});micOn=true;$('#tkMic').setAttribute('aria-pressed','true')};
+
+function askMic(){const f=$('#akForm');if(!f||!T.dict||$('#akMic'))return;const b=document.createElement('button');b.type='button';b.id='akMic';b.className='tkIc tkMic';b.setAttribute('aria-label','Dictate');b.setAttribute('aria-pressed','false');b.innerHTML=MIC;
+  $('#akSend')?.before(b);b.onclick=()=>micTo($('#akIn'),b);f.addEventListener('submit',micOff,true)}
 
 /* ---------- My game: the round, hole by hole ---------- */
 function card(){const p=$('#rvCard')||$('#pCard');if(!p)return;let c=$('#tkCard');
@@ -410,10 +470,10 @@ window.__ccTalk={get list(){return T.list},brief,writeBrief,pull,open:dlgOpen,ta
   if(db&&user){const uid=await user.id();if(uid){T.db=db;T.uid=uid;await pull();listen();queueBrief(1500)}}}catch(e){console.warn('caddie talk db',e)}
   try{T.sample=await claude.use('sample')}catch(e){}
   try{T.tts=await claude.use('tts');if(T.tts){$('#tkSpeakL').hidden=false;$('#tqSpL').hidden=false;T.tts.onState?.(()=>{})}}catch(e){}
-  try{T.dict=await claude.use('dictation');if(T.dict){$('#tkMic').hidden=false;
-    T.dict.onPartial?.(({text})=>{if(Q.on){$('#tqTx').value=Q.base+text;qArm()}else if(micOn)$('#tkIn').value=base+text});
-    T.dict.onFinal?.(({text})=>{if(Q.on){Q.base=(Q.base+text).replace(/\s*$/,' ');$('#tqTx').value=Q.base;qArm()}else{base=(base+text).replace(/\s*$/,' ');$('#tkIn').value=base}});
-    T.dict.onState?.(({state})=>{if(state!=='listening'){if(Q.on){Q.on=false;$('#tqDot').classList.add('off');qHint();if($('#tqTx').value.trim()&&!Q.edited)qSend()}micOn=false;$('#tkMic').setAttribute('aria-pressed','false')}})}}catch(e){}
+  try{T.dict=await claude.use('dictation');if(T.dict){$('#tkMic').hidden=false;if($('#tkPMic'))$('#tkPMic').hidden=false;askMic();
+    T.dict.onPartial?.(({text})=>{if(Q.on){$('#tqTx').value=Q.base+text;qArm()}else if(DT.el){DT.el.value=DT.base+text;DT.el.dispatchEvent(new Event('input'))}else if(micOn)$('#tkIn').value=base+text});
+    T.dict.onFinal?.(({text})=>{if(Q.on){Q.base=(Q.base+text).replace(/\s*$/,' ');$('#tqTx').value=Q.base;qArm()}else if(DT.el){DT.base=(DT.base+text).replace(/\s*$/,' ');DT.el.value=DT.base}else{base=(base+text).replace(/\s*$/,' ');$('#tkIn').value=base}});
+    T.dict.onState?.(({state})=>{if(state!=='listening'){if(Q.on){Q.on=false;$('#tqDot').classList.add('off');qHint();if($('#tqTx').value.trim()&&!Q.edited)qSend()}if(DT.btn)DT.btn.setAttribute('aria-pressed','false');DT.el=null;DT.btn=null;micOn=false;$('#tkMic').setAttribute('aria-pressed','false')}})}}catch(e){}
   if($('#tkDlg').open)dlgRender();renderAll()})();
 apply();renderAll();
 })();
