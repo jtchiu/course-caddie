@@ -82,7 +82,33 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #tkCard .tkr .s{text-align:right;font-weight:600;font-size:18px}
 #tkCard .tkTop2{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:4px}
 #tkCard select{min-height:40px;font-size:15px}
+#mcTalk{display:inline-flex;align-items:center;justify-content:center;gap:6px}#mcTalk svg{width:18px;height:18px;flex:none}
+#tkQ{padding:0;border:0;outline:none;margin:0 auto auto;top:0;width:min(520px,100vw);max-width:100vw;max-height:70dvh;border-radius:0 0 22px 22px;background:var(--bg);color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+#tkQ[open]{display:flex;flex-direction:column}#tkQ::backdrop{background:rgba(0,0,0,.35)}
+.tqIn{padding:calc(10px + env(safe-area-inset-top)) 14px 12px;display:flex;flex-direction:column;gap:8px}
+.tqTop{display:flex;align-items:center;gap:8px}.tqTop b{flex:1;font-size:16px;font-weight:600}
+.tqDot{width:12px;height:12px;border-radius:50%;background:var(--bad);flex:none;animation:tqP 1.2s ease-in-out infinite}.tqDot.off{background:var(--line);animation:none}
+@keyframes tqP{50%{opacity:.35}}
+#tqTx{width:100%;min-height:84px;max-height:32dvh;resize:none;font:inherit;font-size:17px;line-height:1.4;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-sizing:border-box}
+.tqHint{font-size:14px;color:var(--mute);line-height:1.4;margin:0}.tqHint b{color:var(--ink);font-weight:600}
+.tqBar{height:3px;border-radius:2px;background:var(--line);overflow:hidden}.tqBar i{display:block;height:100%;width:0;background:var(--acc)}
+.tqBar.run i{width:100%;transition:width var(--d,3s) linear}
+.tqRow{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tqRow .lk{border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;min-height:40px;padding:0;cursor:pointer}
+.tqRep{font-size:15.5px;line-height:1.45;padding:10px 12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);white-space:pre-wrap}.tqRep.wait{color:var(--mute)}.tqRep.err{color:var(--bad)}
+.tqSp{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute);min-height:32px}.tqSp input{width:18px;height:18px;accent-color:var(--acc)}
+.tqRep[hidden],#tkQ [hidden]{display:none}
 </style>`);
+const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+document.body.insertAdjacentHTML('beforeend',`<dialog id="tkQ" aria-labelledby="tqT"><div class="tqIn">
+ <div class="tqTop"><span class="tqDot off" id="tqDot"></span><b id="tqT">Hole</b><button class="tkIc" id="tqX" type="button" aria-label="Close">✕</button></div>
+ <textarea id="tqTx" rows="3" enterkeyhint="send" autocomplete="off" aria-label="What you say to your caddie" placeholder="Talk to your caddie"></textarea>
+ <div class="tqBar" id="tqBar"><i></i></div>
+ <p class="tqHint" id="tqHint"></p>
+ <div class="tqRep" id="tqRep" hidden aria-live="polite"></div>
+ <label class="tqSp" id="tqSpL" hidden><input type="checkbox" id="tqSp"> Read answers aloud</label>
+ <div class="tqRow"><button class="lk" id="tqAll" type="button">See this hole's chat</button><button class="tkSend" id="tqGo" type="button">Send</button></div>
+</div></dialog>`);
 document.body.insertAdjacentHTML('beforeend',`<dialog id="tkDlg" aria-labelledby="tkTitle">
  <div class="tkTop"><button class="tkIc" id="tkPrev" type="button" aria-label="Previous hole">‹</button><div class="t"><b id="tkTitle">Caddie</b><span id="tkSub"></span></div><button class="tkIc" id="tkNext" type="button" aria-label="Next hole">›</button><button class="tkIc" id="tkClose" type="button" aria-label="Close">✕</button></div>
  <div class="tkLog" id="tkLog" aria-live="polite"></div>
@@ -188,11 +214,11 @@ function tagsHtml(list){const s=new Set();for(const e of list)for(const t of e.t
   return s.size?`<div class="tkTags">${[...s].map(t=>`<span>${esc(TAGS[t]||t)}</span>`).join('')}</div>`:''}
 function phone(){const body=$('#mcBody');if(!body)return;body.querySelector('.mcTk')?.remove();const w=here();
   const now=w?ofHole(w.cid,w.hole).filter(e=>e.date===today()):[],b=$('#mcTalk');
-  if(b){b.textContent=now.length?`Chat · ${now.length}`:'Chat';b.classList.toggle('tkNew',T.flashTill>Date.now())}
+  if(b){const sp=b.querySelector('span');if(sp)sp.textContent=now.length?`Chat · ${now.length}`:'Chat';b.classList.toggle('tkNew',T.flashTill>Date.now())}
   /* notes stay in the Chat sheet (Justin, Dec 11): the card only carries the tip from the hole before */
   if(!w||!body.firstElementChild||body.querySelector('.mcMsg')||now.length)return;const prev=nextTip(w.cid,w.hole-1);if(!prev)return;
   const el=document.createElement('div');el.className='mcTk';el.innerHTML=tipHtml(prev,'After '+prev.n).replace('class="tkTip"','class="tkTip" style="margin:0;border:0;padding:0;background:none"');body.appendChild(el)}
-function footBtn(){const f=$('.mcFoot');if(!f||$('#mcTalk'))return;const b=document.createElement('button');b.id='mcTalk';b.type='button';b.textContent='Chat';b.setAttribute('data-tkopen','');
+function footBtn(){const f=$('.mcFoot');if(!f||$('#mcTalk'))return;const b=document.createElement('button');b.id='mcTalk';b.type='button';b.setAttribute('data-tkq','');b.setAttribute('aria-label','Chat: tap and talk');b.innerHTML=MIC+'<span>Chat</span>';
   const more=$('#mcMore');more?more.before(b):f.appendChild(b)}
 function panel(){const side=$('.side');if(!side)return;let box=$('#tkBox');const w=here();
   if(!box){box=document.createElement('div');box.className='tkBox';box.id='tkBox';const g=$('#gnote');if(g)g.after(box);else side.appendChild(box)}
@@ -234,7 +260,7 @@ $('#tkForm').addEventListener('submit',e=>{e.preventDefault();send(!!T.sample)})
 $('#tkNote').onclick=()=>send(false);
 $('#tkIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#tkForm').requestSubmit()}});
 $('#tkIn').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px'});
-$('#tkSpeak').checked=LSg('speak',false);$('#tkSpeak').onchange=e=>LSs('speak',e.target.checked);
+$('#tkSpeak').checked=$('#tqSp').checked=LSg('speak',false);$('#tkSpeak').onchange=$('#tqSp').onchange=e=>{LSs('speak',e.target.checked);$('#tkSpeak').checked=$('#tqSp').checked=e.target.checked};
 
 /* ask Claude (sample capability) with the hole's brief; tool save_details tags the entry */
 const SYS=n=>`You are the golfer's caddie, walking hole ${n} with them. They tell you what they see, feel and hit. Answer like a good caddie: short (under 50 words, it may be read aloud), calm, concrete: a club, a target, a number, one reason from their own data. Start with "Hole ${n}:" only if they mention another hole. If they just report something (a result, a feeling, a score), acknowledge it in a few words and add one useful thought for the next shot or hole. Use get_hole for this hole's plan, yardage, notes and their bag; get_round for how the round is going. Never invent numbers. When they give their score for the hole, call save_details first, then call get_hole_outcome and end your answer with its next-hole tip in one sentence. Always call save_details once with what they said: tags, the club they hit, the result, strokes for the hole if they gave a score, putts, and any green read. Plain text, no markdown.`;
@@ -269,25 +295,73 @@ ${talk}
 
 Reply with only this JSON (null where something wasn't said):
 ${DETAILS}`}
-async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)return;const w=dlgHere();if(!w)return;
-  $('#tkIn').value='';$('#tkIn').style.height='';stopMic();
-  const e=newEntry(w,v,'app');await put(e);if(!ask||!T.sample)return;
-  T.busy=true;$('#tkSend').disabled=true;const log=$('#tkLog'),a=document.createElement('div');a.className='tkM a wait';a.textContent='Thinking…';log.appendChild(a);log.scrollTop=log.scrollHeight;
+/* one exchange: log what was said, then (ask) get the caddie's answer. ui: {wait(), text(t), done(out), err(msg)} */
+const ERR=c=>c==='not_granted'?'The caddie needs your OK to use Claude. Your note is saved.':c==='rate_limited'?'Claude is busy. Your note is saved; ask again in a minute.':c==='session_expired'?'Sign in to Claude again to get answers. Your note is saved.':c==='sampling_disabled'||c==='capability_disabled'?'Claude answers aren\'t available in this view. Your note is saved.':`No answer this time${c?` (${c})`:''}. Your note is saved.`;
+async function talk(w,v,ask,ui){const e=newEntry(w,v,'app');
+  /* one mic for the whole app: another module (shot entry, "152, right rough") can claim what was said */
+  const ev=new CustomEvent('cc:said',{cancelable:true,detail:{text:v,hole:w.hole,course:w.cid,handled:false,reply:null,tags:null}});document.dispatchEvent(ev);
+  if(ev.detail.handled||ev.defaultPrevented){if(ev.detail.reply)e.reply=String(ev.detail.reply).slice(0,600);e.tags=(ev.detail.tags||['shot']).filter(t=>TAGS[t]);await put(e);ui.done(e.reply||'Saved.');return}
+  await put(e);if(!ask||!T.sample){ui.done(null);return}
+  ui.wait();
   const key=w.cid+'_'+w.hole,H=(T.hist[key]=T.hist[key]||ofHole(w.cid,w.hole).filter(x=>x.date===today()&&x.id!==e.id).sort((p,q)=>tms(p)-tms(q)).flatMap(x=>[{role:'user',content:x.said},...(x.reply?[{role:'assistant',content:x.reply}]:[])]));
   H.push({role:'user',content:v});if(H.length>16)H.splice(0,H.length-16);
-  try{const x=await T.sample.json(prompt(w,H),{cache:false,modelTier:'quick',onText:({text:t})=>{const m=/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(t);if(m&&m[1]){a.classList.remove('wait');try{a.textContent=JSON.parse('"'+m[1].replace(/\\$/,'')+'"')}catch(_){a.textContent=m[1]}log.scrollTop=log.scrollHeight}}});
+  try{const x=await T.sample.json(prompt(w,H),{cache:false,modelTier:'quick',onText:({text:t})=>{const m=/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(t);if(m&&m[1]){let r;try{r=JSON.parse('"'+m[1].replace(/\\$/,'')+'"')}catch(_){r=m[1]}ui.text(r)}}});
     const out=String(x&&typeof x==='object'?x.reply||'':typeof x==='string'?x:'').trim();
     if(x&&typeof x==='object'){if(Array.isArray(x.tags))e.tags=x.tags.filter(t=>TAGS[t]);for(const k of['club','result'])if(x[k])e[k]=String(x[k]).slice(0,80);
       for(const k of['strokes','putts'])if(Number.isInteger(+x[k])&&x[k]!==null&&x[k]!=='')e[k]=+x[k];if(FW[x.fairway])e.fairway=x.fairway;if(typeof x.gir==='boolean')e.gir=x.gir;
       if(x.read&&typeof x.read==='object'&&(x.read.slope||x.read.speed||x.read.grain))e.read={slope:x.read.slope||null,speed:+x.read.speed||null,grain:x.read.grain||null}}
     H.push({role:'assistant',content:out||'(no answer)'});
-    e.reply=out;a.remove();await put(e);
-    if(out&&T.tts&&$('#tkSpeak').checked)T.tts.speak(out.slice(0,1900)).catch(()=>{})}
+    e.reply=out;await put(e);ui.done(out);
+    if(out&&T.tts&&LSg('speak',false))T.tts.speak(out.slice(0,1900)).catch(()=>{})}
   catch(err){H.pop();const c=err&&err.code;
-    if(c==='invalid_json'&&err.text&&!/^\s*[{[]/.test(err.text)){e.reply=err.text.trim().slice(0,600);a.remove();await put(e)}/* it answered in plain words: keep that */
-    else{a.className='tkM err';a.textContent=c==='not_granted'?'The caddie needs your OK to use Claude. Your note is saved.':c==='rate_limited'?'Claude is busy. Your note is saved; ask again in a minute.':c==='session_expired'?'Sign in to Claude again to get answers. Your note is saved.':c==='sampling_disabled'||c==='capability_disabled'?'Claude answers aren\'t available in this view. Your note is saved.':`No answer this time${c?` (${c})`:''}. Your note is saved; tap Ask to try again.`;
-      console.warn('caddie ask',err);if(['not_granted','sampling_disabled','capability_disabled','not_declared'].includes(c)){T.sample=null;dlgRender()}}}
+    if(c==='invalid_json'&&err.text&&!/^\s*[{[]/.test(err.text)){e.reply=err.text.trim().slice(0,600);await put(e);ui.done(e.reply)}/* it answered in plain words: keep that */
+    else{ui.err(ERR(c));console.warn('caddie ask',err);if(['not_granted','sampling_disabled','capability_disabled','not_declared'].includes(c)){T.sample=null;if($('#tkDlg').open)dlgRender()}}}}
+async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)return;const w=dlgHere();if(!w)return;
+  $('#tkIn').value='';$('#tkIn').style.height='';stopMic();
+  T.busy=true;$('#tkSend').disabled=true;const log=$('#tkLog');let a=null;
+  const mk=()=>{if(!a){a=document.createElement('div');a.className='tkM a wait';a.textContent='Thinking…';log.appendChild(a);log.scrollTop=log.scrollHeight}return a};
+  try{await talk(w,v,ask,{wait:mk,text:t=>{const x=mk();x.classList.remove('wait');x.textContent=t;log.scrollTop=log.scrollHeight},done:()=>{a?.remove()},err:m=>{const x=mk();x.className='tkM err';x.textContent=m.replace(/\.$/,'')+(m.startsWith('No answer')?'; tap Ask to try again.':'')}})}
   finally{T.busy=false;$('#tkSend').disabled=false}}
+
+/* ---------- tap and talk (phone): one button, talk, it sends itself when you stop ----------
+   The Claude iPhone app offers no page dictation and its web view has no working speech API, so on iPhone the
+   button opens the keyboard on a big box: tap the keyboard's mic and talk, like dictating a message. Where the
+   viewer offers dictation (Android Chrome, desktop app) the button starts listening straight away. */
+const Q={on:false,t:null,last:'',w:null,sent:false,edited:false};
+const IDLE=()=>T.dict?2200:3000;
+function qHint(){const h=$('#tqHint');if(Q.sent)return;
+  h.innerHTML=T.dict?(Q.on?'Listening. It sends when you stop talking.':'Tap the mic to talk again, or type.'):'Tap <b>🎤</b> on your keyboard and talk, like dictating a message. It sends when you stop.'}
+function qArm(){clearTimeout(Q.t);const bar=$('#tqBar');bar.classList.remove('run');void bar.offsetWidth;
+  if(Q.edited||Q.sent||!$('#tqTx').value.trim())return;const d=IDLE();bar.style.setProperty('--d',d+'ms');bar.classList.add('run');Q.t=setTimeout(qSend,d)}
+function qStop(){clearTimeout(Q.t);$('#tqBar').classList.remove('run');if(Q.on&&T.dict){Q.on=false;T.dict.stop().catch(()=>{})}$('#tqDot').classList.add('off')}
+function qOpen(){const w=here();if(!w)return;const d=$('#tkQ'),tx=$('#tqTx');Q.w=w;Q.sent=false;Q.edited=false;Q.base='';
+  const h=cc().S.course.holes?.find(x=>x.n===w.hole);$('#tqT').textContent=`Hole ${w.hole}`+(h?.par?` · Par ${h.par}`:'');
+  tx.value='';tx.readOnly=false;$('#tqRep').hidden=true;$('#tqGo').textContent='Send';$('#tqGo').disabled=false;
+  $('#tqDot').hidden=!T.dict;if(!d.open)(d.showModal?d.showModal():d.setAttribute('open',''));
+  if(T.dict){/* start straight from the tap: nothing awaited before it */
+    Q.on=true;$('#tqDot').classList.remove('off');
+    T.dict.start().catch(err=>{Q.on=false;$('#tqDot').classList.add('off');if(err?.code==='not_granted'){T.dict=null}qHint();tx.focus()})}
+  else{$('#tqDot').classList.add('off');tx.focus()}/* opens the keyboard: its mic is one more tap */
+  qHint()}
+function qClose(){qStop();const d=$('#tkQ');d.close?d.close():d.removeAttribute('open');later()}
+async function qSend(){clearTimeout(Q.t);const tx=$('#tqTx'),v=tx.value.trim();if(!v||Q.sent)return;const w=Q.w&&here()?{...here(),hole:Q.w.hole}:here();if(!w)return;
+  qStop();Q.sent=true;tx.blur();tx.readOnly=true;$('#tqGo').disabled=true;const r=$('#tqRep'),h=$('#tqHint');
+  h.textContent=`Saved to hole ${w.hole} of this round.`;
+  const show=(t,cls)=>{r.hidden=false;r.className='tqRep'+(cls?' '+cls:'');r.textContent=t};
+  try{await talk(w,v,true,{wait:()=>show('Your caddie is thinking…','wait'),text:t=>show(t),done:out=>{if(out)show(out);else r.hidden=true},err:m=>show(m,'err')})}
+  catch(e){show('Saved. No answer this time.','err')}
+  $('#tqGo').disabled=false;$('#tqGo').textContent='Talk again';later()}
+$('#tqTx').addEventListener('input',()=>{if(Q.sent){Q.sent=false;$('#tqRep').hidden=true;$('#tqGo').textContent='Send';qHint()}qArm()});
+$('#tqTx').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();qSend()}});
+/* touching the words means you want to fix them: stop the timer until you send */
+$('#tqTx').addEventListener('pointerdown',()=>{if(document.activeElement===$('#tqTx')&&$('#tqTx').value.trim()){Q.edited=true;qArm();$('#tqHint').textContent='Fix the words, then tap Send.'}});
+$('#tqGo').onclick=()=>{if(Q.sent){Q.sent=false;$('#tqTx').value='';$('#tqTx').readOnly=false;$('#tqRep').hidden=true;$('#tqGo').textContent='Send';Q.edited=false;
+    if(T.dict){Q.on=true;$('#tqDot').classList.remove('off');Q.base='';T.dict.start().catch(()=>{Q.on=false;$('#tqDot').classList.add('off');$('#tqTx').focus()})}else $('#tqTx').focus();qHint();return}
+  qSend()};
+$('#tqX').onclick=qClose;$('#tqAll').onclick=()=>{qClose();dlgOpen()};
+$('#tkQ').addEventListener('cancel',e=>{e.preventDefault();qClose()});
+$('#tkQ').addEventListener('click',e=>{if(e.target===$('#tkQ'))qClose()});/* tap outside closes */
+document.addEventListener('click',e=>{if(e.target.closest('[data-tkq]'))qOpen()});
 
 /* dictation (desktop app / Chromium only; on a phone use the keyboard's mic) */
 let micOn=false,base='';
@@ -330,16 +404,16 @@ $('#courseSel')?.addEventListener('change',()=>setTimeout(later,50));
 /* the plan gets worked out when you open Game plan or start a round: pass it on */
 setInterval(()=>{const p=planNow(),S=cc().S;if(p&&S?.course&&T.planFor!==S.course.id+'|'+S.tee)writeBrief()},8000);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='game')card()}));
-window.__ccTalk={get list(){return T.list},brief,writeBrief,pull,open:dlgOpen,put};
+window.__ccTalk={get list(){return T.list},brief,writeBrief,pull,open:dlgOpen,talk:qOpen,put};
 
 (async()=>{try{if(!window.claude?.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   if(db&&user){const uid=await user.id();if(uid){T.db=db;T.uid=uid;await pull();listen();queueBrief(1500)}}}catch(e){console.warn('caddie talk db',e)}
   try{T.sample=await claude.use('sample')}catch(e){}
-  try{T.tts=await claude.use('tts');if(T.tts){$('#tkSpeakL').hidden=false;T.tts.onState?.(()=>{})}}catch(e){}
+  try{T.tts=await claude.use('tts');if(T.tts){$('#tkSpeakL').hidden=false;$('#tqSpL').hidden=false;T.tts.onState?.(()=>{})}}catch(e){}
   try{T.dict=await claude.use('dictation');if(T.dict){$('#tkMic').hidden=false;
-    T.dict.onPartial?.(({text})=>{if(micOn)$('#tkIn').value=base+text});
-    T.dict.onFinal?.(({text})=>{base=(base+text).replace(/\s*$/,' ');$('#tkIn').value=base});
-    T.dict.onState?.(({state})=>{if(state!=='listening'){micOn=false;$('#tkMic').setAttribute('aria-pressed','false')}})}}catch(e){}
+    T.dict.onPartial?.(({text})=>{if(Q.on){$('#tqTx').value=Q.base+text;qArm()}else if(micOn)$('#tkIn').value=base+text});
+    T.dict.onFinal?.(({text})=>{if(Q.on){Q.base=(Q.base+text).replace(/\s*$/,' ');$('#tqTx').value=Q.base;qArm()}else{base=(base+text).replace(/\s*$/,' ');$('#tkIn').value=base}});
+    T.dict.onState?.(({state})=>{if(state!=='listening'){if(Q.on){Q.on=false;$('#tqDot').classList.add('off');qHint();if($('#tqTx').value.trim()&&!Q.edited)qSend()}micOn=false;$('#tkMic').setAttribute('aria-pressed','false')}})}}catch(e){}
   if($('#tkDlg').open)dlgRender();renderAll()})();
 apply();renderAll();
 })();
