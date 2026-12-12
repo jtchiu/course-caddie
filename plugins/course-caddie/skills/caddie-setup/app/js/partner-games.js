@@ -213,6 +213,7 @@ function render(){const P=PG&&!PG.done?PG:null;sync();const c=P&&partners().leng
   let o=`<h3 id="pgmTitle">Partners and games</h3><div class="m">${esc(P?.courseName||S()?.course?.name||'')}${LIVE()?'':' · starts with your next round today'}</div>`;
   if(c&&Object.keys(P.me||{}).length){o+=`<div class="pgSec"><h3>Card</h3>${cardHtml(c,P)}</div><div class="pgSec"><h3>Games</h3><div class="pgG" style="font-size:14px">${gameLines(c,targetHole(c)?.n??S()?.hole)}</div></div><div class="pgSec"><h3>Settle up</h3>${settleHtml(c,P)}</div><details class="pgSec"${partners().length?'':' open'}><summary><b>Players and games</b></summary>${setupHtml()}</details>`}
   else o+=setupHtml();
+  {o+=`<div class="pgSec"><h3>Friends' phones</h3>${PG&&!PG.done&&PG.code?`<p class="m">Game code <b style="font-size:22px;color:var(--ink);letter-spacing:.08em">${esc(PG.code)}</b>. Each friend opens Course Caddie, taps Join a friend's game in the menu and types it. Their scores land on your card while both phones have the app open, and your phone keeps them. They need to be invited to the app by name from its Share menu (the public link isn't enough).</p><button type="button" class="pgBtn" id="pgCodeOff">Stop sharing the game</button>`:`<p class="m">Let friends enter their own scores from their phones. You still keep the card and can fix any score.</p><button type="button" class="pgBtn" id="pgCodeOn">Get a game code</button>`}</div>`}
   Q('#pgmBody').innerHTML=o;
   Q('#pgmBar').innerHTML=`${PG&&!PG.done&&partners().length?'<button type="button" class="pgBtn sp" id="pgClear">Remove partners</button>':''}<button type="button" class="pgBtn" id="pgClose">Close</button><button type="button" class="pgBtn pri" id="pgSave">Save</button>`}
 function open(){draft=JSON.parse(JSON.stringify(PG&&!PG.done?PG:blank()));if(draft.players[0]?.me&&draft.id==='next'&&!draft.players[0].ix)draft.players[0].ix=myIx();render();if(!dlg.open)dlg.showModal?dlg.showModal():dlg.setAttribute('open','');Q('#pgmBody').scrollTop=0}
@@ -225,11 +226,12 @@ function commit(){/* names must be unique and non-empty; renamed partners keep t
   draft.skins.amt=Math.max(0,+draft.skins.amt||0);draft.nassau.amt=Math.max(0,+draft.nassau.amt||0);
   keep();PG=draft;const L=LIVE();if(L){PG.id=L.id;PG.course=L.course;PG.courseName=L.courseName;PG.date=L.date;PG.holes=PG.holes||holesOf(L)}else PG.id='next';
   save();close()}
-dlg.addEventListener('click',e=>{const t=e.target;if(t===dlg)return close();
+dlg.addEventListener('click',async e=>{const t=e.target;if(t===dlg)return close();
   if(t.closest('#pgClose'))return close();
   if(t.closest('#pgSave')){if(!draft)return close();return commit()}
   if(t.closest('#pgClear')){if(PG){PG.players=PG.players.filter(p=>p.me);PG.done=true;save()}PG=null;LSs('pgames',null);return close()}
   if(t.closest('[data-pgcopy]'))return copy(t.closest('[data-pgcopy]'));
+  if(t.closest('#pgCodeOn')||t.closest('#pgCodeOff')){const on=!!t.closest('#pgCodeOn');if(!PG||PG.done){PG=JSON.parse(JSON.stringify(draft||blank()));const L=LIVE();if(L){PG.id=L.id;PG.course=L.course;PG.courseName=L.courseName;PG.date=L.date;PG.holes=holesOf(L)}else PG.id='next'}PG.code=on?newCode():null;if(draft)draft.code=PG.code;save();if(!on&&RMjoin){try{await RMjoin.presence({cc:null,code:null,v:null,cn:null,d:null,h:null,pl:null,sk:null,gl:null,bal:null,pays:null,fin:null,t:null})}catch(e){}}render();hostSync();return}
   if(!draft)return;
   const a=t.closest('[data-pgadd]');if(a&&draft.players.length<=MAXP){const n=a.dataset.pgadd;draft.players.push({n:n||'Player '+(draft.players.length+1),ix:n?+a.dataset.pgaddix:18});render();if(!n){const ins=Q('#pgmBody').querySelectorAll('[data-pgn]');const el=ins[ins.length-1];el?.focus();el?.select()}return}
   const x=t.closest('[data-pgx]');if(x){draft.players.splice(+x.dataset.pgx,1);render();return}
@@ -242,10 +244,84 @@ dlg.addEventListener('change',e=>{const t=e.target;if(!draft)return;
 dlg.addEventListener('close',()=>{draft=null;draw()});
 
 /* ---------- wiring ---------- */
-function draw(){drawStrip()}
+function draw(){drawStrip();setTimeout(()=>hostSync(),0)}
 const rs=Q('#rpStrip');if(rs)new MutationObserver(draw).observe(rs,{childList:true,attributes:true,attributeFilter:['hidden']});
 {const b=Q('#rpBody');if(b)new MutationObserver(()=>drawToday()).observe(b,{childList:true})}
 setInterval(()=>{if(!strEl.isConnected||(active()&&LIVE()&&strEl.hidden!==!!Q('#rpStrip')?.hidden))draw()},3000);
 draw();pull();
+
+/* ---------- friends' phones (game code over the room capability) ----------
+   Host = the phone with the live round: joins named room "ccg-<code>" and publishes the card in presence (role h).
+   A friend opens this app (invited to it by name: public-link viewers can't connect to rooms), Join a game, types
+   the code and their name; their presence (role p) carries their own scores as absolute state, kept in LS cc_pgjoin.
+   The host merges a friend's hole score only when the friend changes it (so a correction on the host sticks),
+   adds a new name as a partner (up to 4 players), saves to its own db. Nothing persists in the room. */
+let RM=null,RMcode=null,RMjoin=null;const seenF={};
+const room=async()=>{try{return await window.claude?.use?.('room')}catch(e){return null}};
+async function joinRoom(code){if(RMcode===code&&RMjoin)return RMjoin;const r=await room();if(!r)return null;
+  if(RMjoin&&RMcode!==code){try{await RMjoin.leave()}catch(e){}RMjoin=null}
+  try{RMjoin=await r.join('ccg-'+code);RMcode=code;return RMjoin}catch(e){console.warn('game room',e);RMjoin=null;return null}}
+function summary(){const c=calc();if(!c)return null;const P=PG,pl=P.players;
+  return{cc:'h',code:P.code,v:1,cn:String(P.courseName||'').slice(0,60),d:P.date,
+    h:c.H.map(h=>[h.n,h.par]),pl:pl.map((p,i)=>({n:p.me?hostName():p.n,ix:p.ix,me:p.me?1:0,so:c.H.map(h=>c.so(i,h)).join(''),sc:c.H.map(h=>c.g(i,h)??0)})),
+    sk:c.sk.per?Object.entries(c.sk.per).filter(([,x])=>x.i!=null).map(([n,x])=>[+n,x.i]):[],
+    gl:gameLines(c,targetHole(c)?.n??S()?.hole).replace(/<\/div>/g,'\n').replace(/<[^>]+>/g,'').replace(/\bYou\b/g,hostName()).replace(/&amp;/g,'&').slice(0,900),
+    bal:c.bal.map(Math.round),pays:c.pays.map(x=>[x.from,x.to,Math.round(x.v)]),fin:c.done?1:0,t:Date.now()}}
+let hostR=null,pubT=0;
+async function hostSync(){if(!PG||PG.done||!PG.code||!LIVE()||PG.id!==LIVE().id){if(hostR&&RMjoin){try{await RMjoin.presence({cc:null,code:null,v:null,cn:null,d:null,h:null,pl:null,sk:null,gl:null,bal:null,pays:null,fin:null,t:null})}catch(e){}}return}
+  const r=await joinRoom(PG.code);if(!r)return;
+  if(hostR!==r){hostR=r;r.onPeers(ch=>{for(const pe of ch.peers){const pr=pe.presence;if(pe.isMe||pr?.cc!=='p'||pr.code!==PG?.code)continue;fromFriend(pr)}})}
+  clearTimeout(pubT);pubT=setTimeout(()=>{const sm=summary();if(sm)r.presence(sm).catch(e=>console.warn('game presence',e))},250)}
+function fromFriend(pr){if(!PG||PG.done)return;const nm=String(pr.n||'').trim().slice(0,16);if(!nm||nm.toLowerCase()==='you')return;
+  let p=PG.players.find(x=>!x.me&&x.n.toLowerCase()===nm.toLowerCase());let ch=false;
+  if(!p){if(PG.players.length>MAXP)return;p={n:nm,ix:Math.max(-10,Math.min(54,+pr.ix||0))};PG.players.push(p);ch=true}
+  const sc=pr.sc&&typeof pr.sc==='object'?pr.sc:{},seen=seenF[p.n.toLowerCase()]??={};
+  for(const [k,v] of Object.entries(sc)){const n=+k,x=+v;if(!PG.holes?.some(h=>h.n===n)||!(x>=1&&x<=15))continue;if(seen[n]===x)continue;seen[n]=x;if(PG.sc[p.n]?.[n]!==x){(PG.sc[p.n]??={})[n]=x;ch=true}}
+  if(ch){save();draw()}}
+const hostName=()=>{const n=String(S()?.prefs?.name||window.__ccProfile?.get?.()?.name||'').trim().split(/\s+/)[0];return n?n.slice(0,16):'Card keeper'};
+const newCode=()=>String(1000+Math.floor(Math.random()*9000));
+
+/* friend side */
+let JN=LSg('pgjoin',null);if(JN&&JN.date!==iso())JN=null;let jR=null,jHole=null,jHost=null;
+document.body.insertAdjacentHTML('beforeend','<dialog id="pgjDlg" aria-labelledby="pgjTitle"><div class="pg" id="pgjBody"></div><div class="pgBar" id="pgjBar"></div></dialog>');
+const jd=Q('#pgjDlg');document.head.insertAdjacentHTML('beforeend','<style>#pgjDlg{padding:0;border:0;outline:none;border-radius:22px;width:min(480px,100vw);max-width:100vw;max-height:100dvh;background:var(--bg);color:var(--ink);overflow:hidden;flex-direction:column}#pgjDlg[open]{display:flex}#pgjDlg::backdrop{background:rgba(0,0,0,.45)}@media(max-width:520px){#pgjDlg{border-radius:0;width:100vw;height:100dvh}}</style>');
+{const li=Q('#mcMenu [data-pg]')?.closest('li')||Q('#mcMenu li');if(li)li.insertAdjacentHTML('afterend','<li><button data-pgj="1">Join a friend\'s game</button></li>')}
+Q('#mcMenu')?.addEventListener('click',e=>{if(!e.target.closest('[data-pgj]'))return;Q('#mcMenu').close?.();jOpen()});
+function jOpen(){if(!jd.open){jd.showModal?jd.showModal():jd.setAttribute('open','')}jDraw();if(JN?.code)jConnect()}
+function jClose(){jd.close?jd.close():jd.removeAttribute('open')}
+async function jConnect(){const r=await joinRoom(JN.code);if(!r){jHost=null;JN.err='no';jDraw();return}JN.err=null;
+  if(jR!==r){jR=r;r.onPeers(ch=>{const h=ch.peers.filter(p=>p.presence?.cc==='h'&&p.presence.code===JN?.code).sort((a,b)=>(b.presence.t||0)-(a.presence.t||0))[0];jHost=h?h.presence:null;if(jd.open)jDraw()})}
+  jPub()}
+function jPub(){if(!jR||!JN)return;jR.presence({cc:'p',code:JN.code,n:JN.n,ix:JN.ix,sc:JN.sc||{},t:Date.now()}).catch(()=>{})}
+function jSave(){LSs('pgjoin',JN);jPub()}
+function jDraw(){const B=Q('#pgjBody');let o=`<h3 id="pgjTitle">Join a friend's game</h3>`;
+  if(!JN?.code){o+=`<p class="m">Ask the friend keeping the card for the 4-digit game code. Your scores go to their phone while you both have the app open, and their phone keeps them.</p>
+    <div class="pgPl hd"><span>Your name</span><span>Index</span><span></span><span></span></div><div class="pgPl"><input id="pgjN" maxlength="16" autocomplete="off" value="${esc(LSg('pgjme',{}).n||'')}"><input id="pgjI" inputmode="decimal" value="${esc(LSg('pgjme',{}).ix??'')}"><span></span><span></span></div>
+    <div class="pgOpt"><span>Game code</span><input id="pgjC" inputmode="numeric" maxlength="4" style="width:96px"></div><p class="m" id="pgjE"></p>`;
+    B.innerHTML=o;Q('#pgjBar').innerHTML='<button class="pgBtn" id="pgjX">Close</button><button class="pgBtn pri" id="pgjGo">Join</button>';return}
+  const H=jHost;o+=`<div class="m">Game ${esc(JN.code)} · you are ${esc(JN.n)}${H?' · '+esc(H.cn):''}</div>`;
+  if(JN.err)o+=`<p class="m">This phone can't reach the game room. Friends need to be invited to the app by name (a shared link isn't enough), and signed in to Claude.</p>`;
+  else if(!H)o+=`<p class="m">Waiting for the card keeper's phone. Their app needs to be open. Keep entering your scores; they're saved on this phone and go across when you're both connected.</p>`;
+  const holes=H?.h||Array.from({length:18},(_,i)=>[i+1,4]),idx=Math.max(0,holes.findIndex(h=>h[0]===jHole)),cur=holes[jHole==null?Math.max(0,holes.findIndex(h=>JN.sc?.[h[0]]==null)):idx]||holes[0];jHole=cur[0];
+  const me=H?.pl?.findIndex(p=>p.n.toLowerCase()===JN.n.toLowerCase()),so=me>=0?+H.pl[me].so[holes.indexOf(cur)]||0:0,v=JN.sc?.[cur[0]],lo=Math.max(1,cur[1]-1);
+  o+=`<div class="pgHd" style="margin-top:12px"><button type="button" data-pgjm="-1" aria-label="Previous hole">‹</button><div class="t" style="text-align:center"><b>Hole ${cur[0]}</b> · par ${cur[1]}${so?` · <span class="pgDot">${'●'.repeat(so)}</span> you get ${so>1?so+' strokes':'a stroke'}`:''}</div><button type="button" data-pgjm="1" aria-label="Next hole">›</button></div>
+    <div class="pgCh" style="margin-top:8px">${Array.from({length:6},(_,j)=>lo+j).map((x,j)=>`<button type="button" data-pgjv="${x}" class="${x===cur[1]?'par':''}" aria-pressed="${v===x}">${x}${j===5?'+':''}</button>`).join('')}</div>`;
+  if(H){const halves=holes.length>9?[holes.slice(0,Math.ceil(holes.length/2)),holes.slice(Math.ceil(holes.length/2))]:[holes],sk=new Map((H.sk||[]).map(x=>[x[0],x[1]]));
+    o+=`<div class="pgSec"><h3>Card</h3>`+halves.map(nh=>`<div class="pgTw"><table class="pgT"><tr><th></th>${nh.map(h=>`<th>${h[0]}</th>`).join('')}</tr><tr class="mt"><td>Par</td>${nh.map(h=>`<td>${h[1]}</td>`).join('')}</tr>${(H.pl||[]).map((p,i)=>`<tr><td>${esc(p.n)}</td>${nh.map(h=>{const k=holes.indexOf(h),x=p.sc?.[k]||0;return`<td><span class="${sk.get(h[0])===i?'sk':''} ${+p.so?.[k]?'so':''}">${x||''}</span></td>`}).join('')}</tr>`).join('')}</table></div>`).join('')+`</div>`;
+    o+=`<div class="pgSec"><h3>Games</h3><p class="m" style="white-space:pre-line">${esc((H.gl||'').trim())}</p><div class="pgBox"><div class="m" style="margin:0 0 4px">${H.fin?'Final':'If it ended now'}</div><div class="pgBal">${(H.pl||[]).map((p,i)=>`<span>${esc(p.n)}</span><span class="v ${H.bal?.[i]>0?'up':H.bal?.[i]<0?'dn':''}">${money(+H.bal?.[i]||0)}</span>`).join('')}</div></div>${(H.pays||[]).length?`<div class="pgBox">${H.pays.map(x=>`<div class="pgL"><span>${esc(H.pl[x[0]]?.n)} pays ${esc(H.pl[x[1]]?.n)}</span><span>$${+x[2]}</span></div>`).join('')}</div>`:''}</div>`}
+  B.innerHTML=o;Q('#pgjBar').innerHTML='<button class="pgBtn sp" id="pgjLeave">Leave game</button><button class="pgBtn pri" id="pgjX">Close</button>'}
+jd.addEventListener('click',async e=>{const t=e.target;if(t===jd)return jClose();
+  if(t.closest('#pgjX'))return jClose();
+  if(t.closest('#pgjLeave')){if(jR){try{await jR.presence({cc:null,code:null,n:null,ix:null,sc:null,t:null})}catch(e){}}JN=null;LSs('pgjoin',null);jHost=null;jHole=null;jDraw();return}
+  if(t.closest('#pgjGo')){const n=Q('#pgjN').value.trim().slice(0,16),ix=parseFloat(Q('#pgjI').value),c=Q('#pgjC').value.trim();
+    if(!n||n.toLowerCase()==='you'){Q('#pgjE').textContent='Type your name as the others know you.';return}
+    if(!/^\d{4}$/.test(c)){Q('#pgjE').textContent='The game code is 4 digits.';return}
+    LSs('pgjme',{n,ix:isFinite(ix)?ix:''});JN={code:c,n,ix:isFinite(ix)?ix:18,sc:{},date:iso()};jSave();jDraw();jConnect();return}
+  const m=t.closest('[data-pgjm]');if(m){const hs=jHost?.h||Array.from({length:18},(_,i)=>[i+1,4]),i=hs.findIndex(h=>h[0]===jHole);jHole=hs[Math.max(0,Math.min(hs.length-1,i+ +m.dataset.pgjm))][0];jDraw();return}
+  const b=t.closest('[data-pgjv]');if(b&&JN){(JN.sc??={})[jHole]=+b.dataset.pgjv;jSave();const hs=jHost?.h||Array.from({length:18},(_,i)=>[i+1,4]),i=hs.findIndex(h=>h[0]===jHole);if(i<hs.length-1)setTimeout(()=>{jHole=hs[i+1][0];jDraw()},350);jDraw()}});
+if(location.hash==='#join')setTimeout(jOpen,600);
+addEventListener('hashchange',()=>{if(location.hash==='#join')jOpen()});
+if(JN?.code)jConnect();
+
 window.__ccGames={open,calc,get party(){return PG}};
 })();
