@@ -183,7 +183,7 @@ function holePanel(){const s=S(),n=s.hole,p=plan().find(x=>x.n===n),box=Q('#rsHo
   const res=[];if(note)res.push(esc(note));if(h)res.push(`In 18Birdies you average ${f1(h.avg)} on this hole${h.hot?', one of your three most up-and-down holes':''}.`);
   if(K[n]==='danger')res.push('One of the two hardest holes on your numbers. Bogey keeps you on target.');if(K[n]==='chance')res.push('Your best scoring chance on the plan. Commit to the club.');
   const tee=s.tee,tag=K[n]==='danger'?'<span class="tag d">Danger hole</span>':K[n]==='chance'?'<span class="tag g">Best chance</span>':'';
-  box.innerHTML=`<header class="rsHd"><h2>Hole ${n}</h2><p>Par ${p.par}, ${p.yds} yds from the ${esc(tee)} tees${p.hcp?`. Stroke index ${p.hcp}`:''}.</p>
+  box.innerHTML=`<header class="rsHd"><h2>Hole ${n}</h2><p>Par ${p.par}, ${p.yds} yds from the ${esc(tee)} tees${p.pl&&Math.abs(p.pl-p.yds)>=3?`, plays like ${p.pl} with today's wind and temperature`:''}${p.hcp?`. Stroke index ${p.hcp}`:''}.</p>
    <dl class="rsKs"><div><dt>Plan</dt><dd>${p.exp?f1(p.exp):'–'}</dd></div>${th?`<div><dt>Target</dt><dd>${f1(th.t)}</dd></div>`:''}${h?`<div><dt>Your average</dt><dd>${f1(h.avg)}</dd></div>`:''}${tag}</dl></header>
    <section class="rsSec"><h3>The plan</h3>${steps?`<ol class="rsPlan">${steps}</ol>`:'<p class="rsM">Import your shots and the caddie plans every shot here.</p>'}</section>
    ${res.length?`<section class="rsSec"><h3>What you know about this hole</h3><ul class="rsKnow">${res.map(r=>`<li>${r}</li>`).join('')}</ul></section>`:''}`;
@@ -213,7 +213,7 @@ function brief(){const s=S(),c=s.course,P=plan(),sh=sheet(),K=keyMap(sh),box=Q('
   const keyHtml=(sh?.keys||[]).map(k=>{const p=P.find(x=>x.n===k.n);return`<button class="rsKey" data-n="${k.n}"><b class="n">${k.n}</b><span><span class="${k.kind==='danger'?'d':'g'}">${k.kind==='danger'?'Danger':'Best chance'}</span> · par ${k.par}, ${k.yds}. ${esc(p?.shots.map(x=>x.club).join(', then ')||'')}. ${k.kind==='danger'?'Bogey is on target.':'Par is on target.'}</span></button>`}).join('');
   const T=sh?.holes||[],tOf=n=>T.find(h=>h.n===n);
   const hasAvg=P.some(p=>b18(p.n));
-  const rows=P.map(p=>{const h=b18(p.n),t=tOf(p.n),nt=D.notes[p.n];return`<tr data-n="${p.n}" class="${K[p.n]==='danger'?'dz':K[p.n]==='chance'?'bc':''}"><td><b>${p.n}</b></td><td>${p.par}</td><td class="r">${p.yds}</td><td>${esc(p.shots.map(x=>short(x.club)+(x.fly?' ~'+x.fly:'')).join(' · ')||'–')}${nt?`<span class="nt">${esc(nt)}</span>`:''}</td><td class="r">${p.exp?f1(p.exp):''}</td>${hasAvg?`<td class="r">${h?f1(h.avg):'–'}</td>`:''}<td class="r">${t?f1(t.t):''}</td></tr>`}).join('');
+  const rows=P.map(p=>{const h=b18(p.n),t=tOf(p.n),nt=D.notes[p.n];return`<tr data-n="${p.n}" class="${K[p.n]==='danger'?'dz':K[p.n]==='chance'?'bc':''}"><td><b>${p.n}</b></td><td>${p.par}</td><td class="r">${p.yds}${p.pl&&Math.abs(p.pl-p.yds)>=3?`<div class="rsM" style="margin:0;font-size:12px">plays ${p.pl}</div>`:''}</td><td>${esc(p.shots.map(x=>short(x.club)+(x.fly?' ~'+x.fly:'')).join(' · ')||'–')}${nt?`<span class="nt">${esc(nt)}</span>`:''}</td><td class="r">${p.exp?f1(p.exp):''}</td>${hasAvg?`<td class="r">${h?f1(h.avg):'–'}</td>`:''}<td class="r">${t?f1(t.t):''}</td></tr>`}).join('');
   const real=sh?.hist;
   box.innerHTML=`<div class="rsG"><div class="rsCol">
    <div class="rsC"><h3>How to play ${esc(c.name.replace(/^.*?: /,''))}</h3>${keys.length?`<ul>${keys.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:'<p class="rsM">No course notes yet. The plan table has every club and aim.</p>'}</div>

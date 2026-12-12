@@ -39,7 +39,7 @@ const css=`
  .mcCarry{display:block}.mcRow1{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.mcRow1 .mcClubB{min-width:0;flex:0 1 auto;padding-bottom:4px;white-space:nowrap}.mcAimBox{margin-top:10px;font-size:15px;line-height:1.3;min-height:calc(2em*1.3);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.mcAimBox .mcAim{display:inline;margin:0;-webkit-line-clamp:unset}.mcAimBox .mcNote{display:inline;margin:0;font-size:inherit}
  .mcB .mcClubB{display:flex;min-height:40px}.mcDist{display:flex;gap:22px;align-items:baseline;margin-top:2px}.mcDist div{display:flex;align-items:baseline;gap:5px;font-size:14px;color:var(--mute);white-space:nowrap}.mcDist b{font-size:clamp(40px,11.5vw,46px);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.mcDist .c b{font-weight:600;color:var(--ink)}.mcDist .t b{font-weight:400;color:var(--mute)}
  .mcCarry .mcClubB{font-size:clamp(21px,6.2vw,28px);min-height:44px;line-height:1.05}
- .mcPin{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:center}.mcPin b{color:var(--ink);font-weight:600;font-size:16px;margin-left:3px}
+ .mcPin{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:center}.mcPin b{color:var(--ink);font-weight:600;font-size:16px;margin-left:3px}.mcPin .mcPl{display:block;text-align:right;font-size:12px;line-height:1.1}
  body.mc-aimmode .holebar,body.mc-aimmode .mcBar,body.mc-aimmode .mcTools,body.mc-aimmode .viewReset{display:none!important}
  .mcAimBar{display:none;position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top,0px));align-items:center;gap:8px;background:var(--over);border-radius:99px;padding:4px 4px 4px 16px}
  body.mc-aimmode .mcAimBar{display:flex}
@@ -172,7 +172,7 @@ function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),r
   const note=isTop?(top.manual?(top.e-top.bestE>0.005?`Your own aim costs ${(top.e-top.bestE).toFixed(2)} strokes`:'Your own aim, same as the best'):''):`${esc(top.club.name)} is best by ${(sel.e-top.e).toFixed(2)} strokes`;
   const L=sel.leave;
   const next=L?`<div class="mcNext"><span class="k">Then</span><b>${lv(L.mid)}</b><i>${rng(L)}</i>PINSLOT</div>`:'<div class="mcNext">PINSLOT</div>';
-  const pin=`<div class="mcPin" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b></div>`;
+  const pin=`<div class="mcPin" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b>${(()=>{const F=window.__cc?.condF?.();if(!F)return'';const pl=Math.round(D/(F.kw*F.kT));return Math.abs(pl-D)>=2?`<small class="mcPl">plays ${pl}</small>`:''})()}</div>`;
   const cc=sel.club,carry=Math.round(cc.fly||cc.carry||0),tot=Math.round(cc.total||0);
   const many=R.filter(r=>!r.manual).length>1;
   const club=`<button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button>`;
