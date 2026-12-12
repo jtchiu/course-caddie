@@ -66,6 +66,8 @@ async function save(wk){try{localStorage.setItem('cc_pplog',JSON.stringify(PP.lo
 document.addEventListener('change',e=>{const id=e.target.dataset?.pp;if(id){const wk=week(),v=e.target.value.trim();PP.log[wk]=PP.log[wk]||{};
     if(v==='')delete PP.log[wk][id];else PP.log[wk][id]=Math.max(0,Math.min(200,+v));save(wk);render()}
   else if(e.target.id==='ppMin'){PP.min=+e.target.value;try{localStorage.setItem('cc_ppmin',PP.min)}catch(_){}render()}});
+/* for js/practice-mode.js: the week's sessions and drills, and writing a drill score into this week's log */
+window.__ccPP={build,week,NAME,met,get log(){return PP.log},set(wk,id,v){PP.log[wk]=PP.log[wk]||{};if(v==null)delete PP.log[wk][id];else PP.log[wk][id]=Math.max(0,Math.min(200,+v));save(wk);render()}};
 window.addEventListener('cc:plan',e=>{PP.d=e.detail;render()});window.addEventListener('cc:recap',()=>render());
 if(window.__ccPlan){PP.d=window.__ccPlan;render()}
 (async()=>{try{if(!window.claude?.use)return;const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;const uid=await user.id();if(!uid)return;

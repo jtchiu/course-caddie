@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Course Caddie</title>
-<meta name="claude:search" content="A golf caddie app that opens on a welcome screen to pick a course and tee, check in and start a round; then pick a hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Golfers load their TrackMan sessions, TrackMan rounds and 18Birdies history into a private profile, or try a sample golfer; My bag shows carries and misses per club, My game shows strokes gained and what to practice, an Ask tab chats with Claude about your own data, and a Talk sheet logs what you tell your caddie on each hole. Looks like a calm digital yardage book: paper and pine by day, deep greens at night.">
+<meta name="claude:search" content="A golf caddie app that opens on a welcome screen to pick a course and tee, check in and start a round; then pick a hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Golfers load their TrackMan sessions, TrackMan rounds and 18Birdies history into a private profile, or try a sample golfer; My bag shows carries and misses per club, My game shows strokes gained and what to practice, a Practice mode runs a simulator session target by target and scores the TrackMan file against the plan, an Ask tab chats with Claude about your own data, and a Talk sheet logs what you tell your caddie on each hole. Looks like a calm digital yardage book: paper and pine by day, deep greens at night.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="js/offline.js"></script>
 <script src="js/profile.js"></script>
@@ -229,7 +229,7 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
   <aside class="side">
     <div class="picks"><select id="courseSel" aria-label="Course"></select><select id="teeSel" aria-label="Tee box"></select></div>
     <form class="typed" id="typedF" autocomplete="off"><input type="number" id="tyD" inputmode="numeric" min="5" max="650" placeholder="Type yards to pin" aria-label="Yards to the pin"><select id="tyLie" aria-label="Lie"><option value="fairway">Fairway</option><option value="rough">Rough</option><option value="sand">Bunker</option><option value="trees">Trees</option><option value="tee">Tee</option></select><button class="btn pri">Go</button><button type="button" class="btn" id="tyX" hidden>Map</button></form>
-    <details class="condbox" id="condBox"><summary id="condSum">Conditions: calm, 75°F, normal ground</summary><div class="condf"><label>Wind, mph<input type="number" id="cMph" inputmode="numeric" min="0" max="40" placeholder="0"></label><label>Wind direction<select id="cFrom"></select></label><label>Temperature, °F<input type="number" id="cTemp" inputmode="numeric" min="30" max="110"></label><label>Ground<select id="cFirm"><option value="soft">Soft (wet)</option><option value="normal">Normal</option><option value="firm">Firm</option><option value="vfirm">Very firm</option></select></label></div><p class="muted" style="font-size:13px;margin:8px 0 0">Set wind against the shot you are facing. Into the wind costs about 1% of carry per mph, helping adds about 0.5% per mph, and wind widens your pattern. Crosswind drifts the ball about 4.5 yds per 10 mph on a 100-yd carry. Temperature moves carry about 0.8% per 10°F from 75°F. Firm ground stretches your roll and soft ground cuts it. The game plan card uses temperature and ground only. <button type="button" class="btn" id="cReset" style="min-height:32px;padding:4px 12px">Reset</button></p></details>
+    <details class="condbox" id="condBox"><summary id="condSum">Conditions: calm, 75°F, normal ground</summary><div id="wxBox" hidden></div><div class="condf"><label>Wind, mph<input type="number" id="cMph" inputmode="numeric" min="0" max="40" placeholder="0"></label><label>Wind from<select id="cFrom"></select></label><label>Temperature, °F<input type="number" id="cTemp" inputmode="numeric" min="30" max="110"></label><label>Ground<select id="cFirm"><option value="soft">Soft (wet)</option><option value="normal">Normal</option><option value="firm">Firm</option><option value="vfirm">Very firm</option></select></label></div><p class="muted" style="font-size:13px;margin:8px 0 0">Pick a compass direction (N, SE...) and the caddie turns it on every shot using the hole's direction from the map, or pick a direction relative to the shot you are facing. Into the wind costs about 1% of carry per mph, helping adds about 0.5% per mph, and wind widens your pattern. Crosswind drifts the ball about 4.5 yds per 10 mph on a 100-yd carry. Temperature moves carry about 0.8% per 10°F from 75°F. Firm ground stretches your roll and soft ground cuts it. The game plan card uses the forecast or a compass wind hole by hole; a wind set relative to one shot is left out of it. <button type="button" class="btn" id="cReset" style="min-height:32px;padding:4px 12px">Reset</button></p></details>
     <button class="btn" id="planBtn">Game plan card</button>
     <div class="dist"><b class="num" id="dPin">–</b><div class="fb"><span class="num" id="dFront">–</span> front<br><span class="num" id="dBack">–</span> back</div></div>
     <div class="lab">yards to the pin</div>
@@ -447,26 +447,28 @@ function renderWM(){const box=$('#wmCard');if(!box)return;const W=(S.clubs||[]).
   $('#wmSub').textContent='Carry / total in yards for each wedge and swing length, from your own tagged shots (on-course carry applied where you set it). Grey cells are estimates from your full swing; the caddie only uses real shots for those once you have 3 or more. From 40 to 100 yds the Play tab compares every club and swing here.'}
 
 /* ---------- L1 playing conditions: wind, temperature, ground ---------- */
-const COND=Object.assign({mph:0,from:0,temp:75,firm:'normal'},LS.get('cond',{}));let CONDGP=false;
+const COND=Object.assign({mph:0,from:0,wfrom:null,temp:75,firm:'normal'},LS.get('cond',{}));let CONDGP=false;
 const FIRM={soft:.5,normal:1,firm:1.6,vfirm:2.2},FIRMTXT={soft:'soft',normal:'normal',firm:'firm',vfirm:'very firm'};
+const CDIR=['From N','From NNE','From NE','From ENE','From E','From ESE','From SE','From SSE','From S','From SSW','From SW','From WSW','From W','From WNW','From NW','From NNW'];
 const WDIR=[[0,'Into you'],[45,'Into, from the right'],[90,'From the right'],[135,'Helping, from the right'],[180,'Helping'],[225,'Helping, from the left'],[270,'From the left'],[315,'Into, from the left']];
 function condF(){/* wind is relative to the shot: 0 = straight into you, 90 = from the right */
-  const mph=CONDGP?0:Math.max(0,Math.min(40,+COND.mph||0)),a=(+COND.from||0)*Math.PI/180,head=mph*Math.cos(a),cross=mph*Math.sin(a),T=+COND.temp||75;
-  const kw=head>=0?Math.max(.6,1-.01*head):Math.min(1.2,1-.005*head),kT=1+.0008*(T-75),kr=(FIRM[COND.firm]||1)*(head>=0?Math.max(.3,1-.02*head):Math.min(1.6,1-.015*head));
+  const WX=window.__ccWx?.at?.(CONDGP)||null;/* js/weather.js: forecast or compass wind turned against this shot's direction on the map */
+  const mph=WX?WX.mph:CONDGP?0:Math.max(0,Math.min(40,+COND.mph||0)),a=(WX?WX.rel:+COND.from||0)*Math.PI/180,head=mph*Math.cos(a),cross=mph*Math.sin(a),T=WX?.temp??(+COND.temp||75),firm=WX?.firm||COND.firm;
+  const kw=head>=0?Math.max(.6,1-.01*head):Math.min(1.2,1-.005*head),kT=1+.0008*(T-75),kr=(FIRM[firm]||1)*(head>=0?Math.max(.3,1-.02*head):Math.min(1.6,1-.015*head));
   const DY=window.__ccDay||null;/* pre-round check-in (js/round-plan.js): dk distance, ds spread, dx yds right per 100 yds carry */
-  return{mph,head,cross,kw,kT,kr,sp:(1+.006*mph)*(DY?.ds||1),dk:DY?.dk||1,dx:DY?.dx||0,on:mph>0||T!==75||COND.firm!=='normal'||!!DY}}
+  return{mph,head,cross,kw,kT,kr,T,firm,wx:WX,sp:(1+.006*mph)*(DY?.ds||1),dk:DY?.dk||1,dx:DY?.dx||0,on:mph>0||T!==75||firm!=='normal'||!!DY}}
 function condClub(c,F){const dk=F.dk||1,m=c.carry*F.kw*F.kT*dk,ms=mean(c.shots.map(s=>s.side)),tf=s=>{const cc=m+(s.carry*F.kw*F.kT*dk-m)*F.sp,sd=ms+(s.side-ms)*F.sp-.0045*F.cross*cc+(F.dx||0)*cc/100;return{carry:cc,total:cc+Math.max(0,s.total-s.carry)*F.kr,side:sd,tside:sd+(s.tside-s.side)}};
   return{...c,...mkClub(c.id,c.name,c.short,c.shots.map(tf),c.bad,c.n),base0:c}}
 const CC={};
-function condClubs(){const F=condF(),key=[F.mph,F.head.toFixed(2),F.kT,F.kr,COND.firm,F.dk,F.sp,F.dx].join();
+function condClubs(){const F=condF(),key=[F.mph,F.head.toFixed(2),F.cross.toFixed(2),F.kT,F.kr,F.firm,F.dk,F.sp,F.dx].join();
   if(CC.c!==S.clubs||CC.w!==S.wclubs||CC.k!==key){CC.c=S.clubs;CC.w=S.wclubs;CC.k=key;CC.F=F;CC.full=F.on?(S.clubs||[]).map(c=>condClub(c,F)):S.clubs||[];CC.part=F.on?(S.wclubs||[]).map(c=>condClub(c,F)):S.wclubs||[]}return CC}
-function condTxt(){const m=Math.round(+COND.mph||0);return(m?m+' mph '+(WDIR.find(x=>x[0]===+COND.from)||WDIR[0])[1].toLowerCase():'calm')+', '+(+COND.temp||75)+'°F, '+FIRMTXT[COND.firm]+' ground'}
+function condTxt(){const W=window.__ccWx?.txt?.();if(W)return W;const m=Math.round(+COND.mph||0);return(m?m+' mph '+(WDIR.find(x=>x[0]===+COND.from)||WDIR[0])[1].toLowerCase():'calm')+', '+(+COND.temp||75)+'°F, '+FIRMTXT[COND.firm]+' ground'}
 function condHtml(top,D){const F=condF();if(!F.on||!top?.club||top.putt)return'';const b=top.club.partial?null:top.club.base0;
-  return`<div class="cnd"><b>Plays like ${Math.round(D/(F.kw*F.kT))} yds</b> · ${esc(condTxt())}.${b?` Your ${esc(top.club.name)} carries ${Math.round(top.club.carry)} today (${Math.round(b.carry)} normally) and totals ${Math.round(top.club.total)} (${Math.round(b.total)}).`:''}${Math.abs(F.cross)>=3?` The crosswind moves it about ${Math.round(Math.abs(.0045*F.cross*top.club.carry))} yds ${F.cross>0?'left':'right'}; the aim above already allows for it.`:''}${window.__ccDayTxt?` Today's check-in: ${esc(window.__ccDayTxt)}.`:''}</div>`}
-$('#cFrom').innerHTML=WDIR.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
-const condUI=()=>{$('#cMph').value=COND.mph||'';$('#cFrom').value=COND.from;$('#cTemp').value=COND.temp;$('#cFirm').value=COND.firm;$('#condSum').textContent='Conditions: '+condTxt()};condUI();
-$('#condBox').addEventListener('change',()=>{COND.mph=Math.max(0,Math.min(40,Math.round(+$('#cMph').value||0)));COND.from=+$('#cFrom').value;const t=Math.round(+$('#cTemp').value);COND.temp=t>=30&&t<=110?t:75;COND.firm=$('#cFirm').value;LS.set('cond',COND);condUI();S.cache=null;render()});
-$('#cReset').onclick=()=>{Object.assign(COND,{mph:0,from:0,temp:75,firm:'normal'});LS.set('cond',COND);condUI();render()};
+  return`<div class="cnd"><b>Plays like ${Math.round(D/(F.kw*F.kT))} yds</b> · ${esc(F.wx?.shot||condTxt())}.${b?` Your ${esc(top.club.name)} carries ${Math.round(top.club.carry)} today (${Math.round(b.carry)} normally) and totals ${Math.round(top.club.total)} (${Math.round(b.total)}).`:''}${Math.abs(F.cross)>=3?` The crosswind moves it about ${Math.round(Math.abs(.0045*F.cross*top.club.carry))} yds ${F.cross>0?'left':'right'}; the aim above already allows for it.`:''}${window.__ccDayTxt?` Today's check-in: ${esc(window.__ccDayTxt)}.`:''}</div>`}
+$('#cFrom').innerHTML='<optgroup label="Compass, turned for each shot">'+CDIR.map((t,i)=>`<option value="c${i*22.5}">${t}</option>`).join('')+'</optgroup><optgroup label="Against the shot you face">'+WDIR.map(([v,t])=>`<option value="r${v}">${t}</option>`).join('')+'</optgroup>';
+const condUI=()=>{$('#cMph').value=COND.mph||'';$('#cFrom').value=COND.wfrom!=null?'c'+COND.wfrom:'r'+COND.from;$('#cTemp').value=COND.temp;$('#cFirm').value=COND.firm;$('#condSum').textContent='Conditions: '+condTxt()};condUI();
+$('#condBox').addEventListener('change',()=>{COND.mph=Math.max(0,Math.min(40,Math.round(+$('#cMph').value||0)));{const v=$('#cFrom').value;if(v[0]==='c')COND.wfrom=+v.slice(1);else{COND.wfrom=null;COND.from=+v.slice(1)}}const t=Math.round(+$('#cTemp').value);COND.temp=t>=30&&t<=110?t:75;COND.firm=$('#cFirm').value;LS.set('cond',COND);condUI();S.cache=null;render()});
+$('#cReset').onclick=()=>{Object.assign(COND,{mph:0,from:0,wfrom:null,temp:75,firm:'normal'});LS.set('cond',COND);condUI();render()};
 function ellipse(x,y){const mx=mean(x),my=mean(y);let a=0,b=0,c=0;for(let i=0;i<x.length;i++){const dx=x[i]-mx,dy=y[i]-my;a+=dx*dx;b+=dx*dy;c+=dy*dy}
   const n=x.length||1;a/=n;b/=n;c/=n;const t=(a+c)/2,d=Math.sqrt(((a-c)/2)**2+b*b),l1=t+d,l2=Math.max(t-d,0.01),ang=Math.atan2(l1-a,b||1e-9);
   return{mx,my,r1:Math.sqrt(l1),r2:Math.sqrt(l2),ang:b===0?(a>=c?0:Math.PI/2):ang}}
@@ -794,6 +796,7 @@ function render(){histLine();
   if(S.aimAt&&res.length&&!res[0].putt&&dist(S.aimAt,S.ball)>3){const i=res.findIndex(r=>r.club.id===S.sel),b=res[i],B=S.ball,P=S.pin,u=[(P[0]-B[0])/D,(P[1]-B[1])/D],dd=dist(S.aimAt,B),f=[(S.aimAt[0]-B[0])/dd,(S.aimAt[1]-B[1])/dd];
     const a=Math.round(-Math.atan2(u[0]*f[1]-u[1]*f[0],u[0]*f[0]+u[1]*f[1])*180/Math.PI)||0,m={...b,...play(b.club,B,f,holeData(),P,b.club.sample),a,f,manual:true,bestE:b.e};res.splice(i,1);res.unshift(m)}
   S.lastRes=res;
+  window.__ccWx?.ui?.();
   drawMap(res);
   const rec=$('#rec');
   $('#sampleBar').hidden=!S.sampleOn;
@@ -1021,10 +1024,10 @@ function gpHole(n){
   return{n,par:h.par,hcp:h.hcp,yds:Math.round(teeLen(h,S.tee)),shots,exp};
 }
 function gpPlan(){
-  const key=[S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length+':'+Math.round(c.carry*10)+':'+Math.round(c.total*10)+':'+Math.round((c.bias||0)*10)).join()].join('|');/* carries in the key: on-course carries and grass days load after boot */
+  const key=[S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,window.__ccWx?.key?.()||'',JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length+':'+Math.round(c.carry*10)+':'+Math.round(c.total*10)+':'+Math.round((c.bias||0)*10)).join()].join('|');/* carries in the key: on-course carries and grass days load after boot */
   if(GP.cache.key===key)return GP.cache.plan;
   const keep={hole:S.hole,ball:S.ball,pin:S.pin,aimAt:S.aimAt,sel:S.sel};
-  let plan;CONDGP=true;/* wind changes direction hole to hole, so the plan uses temperature and ground only */try{plan=S.course.holes.map(h=>gpHole(h.n))}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}
+  let plan;CONDGP=true;/* a wind set against one shot is left out; a forecast or compass wind (js/weather.js) is turned for each hole */try{plan=S.course.holes.map(h=>gpHole(h.n))}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}
   GP.cache={key,plan};return plan;
 }
 async function gpLoadNotes(cid){if(cid in GP.notes)return GP.cur=GP.notes[cid];let v=null;
@@ -1051,7 +1054,7 @@ async function gpOpen(){const d=$('#gpDlg');GP.half=S.hole>9&&S.course.holes.len
   await gpLoadNotes(S.course.id);setTimeout(()=>{gpRender();d.scrollTop=0},20)}
 $('#planBtn').onclick=gpOpen;$('#planBtn2').onclick=gpOpen;
 window.__cc=Object.assign(window.__cc||{},{gpPlan,gpLoadNotes,gpOpen,GP,teeLen,LS,atTee,flyTxt});/* for js/round-plan.js */
-window.__cc=Object.assign(window.__cc,{optimize,condClubs});/* for js/research.js (desktop simulation) */
+window.__cc=Object.assign(window.__cc,{optimize,condClubs,condF,COND,condUI});/* for js/research.js (desktop simulation) */
 $('#gpClose').onclick=()=>{const d=$('#gpDlg');d.close?d.close():d.removeAttribute('open');render()};
 $('#gpSeg').addEventListener('click',e=>{const b=e.target.closest('[data-half]');if(!b)return;GP.half=+b.dataset.half;gpRender();$('#gpDlg').scrollTop=0});
 /* ---------- boot ---------- */
@@ -1222,6 +1225,7 @@ render();
 <script src="js/grass-day.js"></script>
 <script src="js/round-learn.js"></script>
 <script src="js/shot-track.js"></script>
+<script src="js/quick-pos.js"></script>
 <script src="js/swing-notes.js"></script>
 <script src="js/data-import.js"></script>
 <script src="js/tm-export.js"></script>
@@ -1230,13 +1234,18 @@ render();
 <script src="js/onboarding.js"></script>
 <script src="js/club-check.js"></script>
 <script src="js/gps-check.js"></script>
+<script src="js/weather.js"></script>
 <script src="js/hole-fix.js"></script>
 <script src="js/caddie-talk.js"></script>
 <script src="js/ready-check.js"></script>
 <script src="js/welcome.js"></script>
-<script src="js/finish-round.js"></script>
+<script src="js/finish-round.js"></script><script src="js/partner-games.js"></script>
+<script src="js/day-recap.js"></script>
+<script src="js/trip.js"></script>
 <script src="js/par3-mode.js"></script>
 <script src="js/research.js"></script>
+<script src="js/handicap-path.js"></script>
+<script src="js/practice-mode.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/desktop.js"></script>
 </body>
