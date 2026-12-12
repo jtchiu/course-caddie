@@ -1,6 +1,6 @@
 ---
 name: caddie-import
-description: Add a golfer's own data to their Course Caddie app from chat - TrackMan CSV exports, an 18Birdies data archive, a course scorecard, or a course lined up with satellite imagery so GPS works. Use when someone sends golf data files, asks to load, add or update their shots, rounds or a course, or wants GPS on a course that has none.
+description: Add a golfer's own data to their Course Caddie app from chat - TrackMan CSV exports, an 18Birdies data archive, a course scorecard, or a course lined up with satellite imagery so GPS works. Use when someone sends golf data files, asks to load, add or update their shots, rounds or a course, or wants GPS on a course that has none, or asks for the forecast (wind, temperature, rain) for a round so the picks allow for it.
 ---
 
 # Import golf data into Course Caddie
@@ -69,6 +69,20 @@ GPS only works on a course that has an `origin` [lat, lon] and holes in its yard
 7. **Check by eye.** `python3 -I scripts/sat_map.py check WORK/course_geo.json --dir WORK` draws the result on the imagery (`--hole N` for a close-up). Red lines must run from the tee boxes to the greens, red rings sit on greens. Look at every hole; nudge picks and refit until they do.
 8. **Save.** `fit` also writes `WORK/docs.json`: one document. Write it with `db_write` op `set` at `data/users/<id>/<path_suffix>`. A built-in course is saved as the golfer's own copy (`u-map-<course id>`, `from` = the built-in id, name ending "(my map)"), which the app uses in place of the built-in; their own course keeps its id. The course gets `origin`, `center`, `geo: "imagery"` and a note with the imagery credit (Esri, Maxar, Earthstar Geographics).
 9. **Tell them** how far off to expect (about 10-15 yds on greens from picks at zoom 17), which holes were guessed, and to run **Check GPS** from the phone menu at the course: it shows the hole and yards the app thinks they are on. `python3 -I scripts/sat_map.py where WORK/course_geo.json LAT LON` does the same check here for any point.
+
+## Forecast for a round (wind and weather)
+
+The app turns a forecast into every pick: wind speed and direction for the hour each hole is played, turned against that shot's direction on the course map (into, helping or across changes hole by hole), plus temperature, and soft ground after rain. A page can't call a weather service itself, so you fetch the forecast and write it to their data. Courses need a map lined up with GPS (`origin` in the course); on others the wind is left out and the app says so.
+
+1. Ask, or read from their trip plans, the course, date and tee time. Course id and lat/lon: the course's `origin` in the app's `data/courses.json` (or the club's address).
+2. Fetch the hourly forecast from Open-Meteo (free, no key), the day before the round through the round day:
+   `https://api.open-meteo.com/v1/forecast?latitude=LAT&longitude=LON&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability,precipitation&wind_speed_unit=mph&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=America%2FNew_York&start_date=YYYY-MM-DD&end_date=YYYY-MM-DD`
+   (use the course's time zone; several courses at once with comma-separated latitude and longitude, which returns a list). If your web fetch is refused, open it in a browser tool and read the page text. Save the JSON to a file.
+3. `python3 -I scripts/wx_doc.py forecast.json --course <courseId> --name "<course name>" --date YYYY-MM-DD --tee HH:MM [--index N]` prints the document.
+4. `db_write` op `set` at `data/users/<id>/lists/weather/<courseId>` (read it first for `ifVersion` if it exists).
+5. Tell them the headline: wind by hour across the round, temperature, rain chance, and whether rain the day before makes the ground soft. In the app, Play > Wind and conditions shows it hole by hole; they can switch the forecast off, change the tee time, or type a wind like 10 mph from NW (a compass direction is also turned for each shot).
+
+Refresh the evening before and the morning of the round: forecasts change. Document: `{course, name, lat, lon, tz, utcOff, date, tee, source, fetched, rain24, hours:[{t, temp, mph, gust, from, pop, rain}]}`, `from` in compass degrees the wind blows from, `t` local wall time.
 
 ## Rules
 
