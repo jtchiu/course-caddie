@@ -103,7 +103,9 @@ const css=`
  #dkAsk p{font-size:13px;color:var(--mute);margin:12px 0 0}
 }
 @media(min-width:1281px){
- #bag .bag>.fig{position:sticky;top:20px;align-self:start}
+ /* dispersion chart: as tall as the club table beside it, and wider */
+ #bag .bag{grid-template-columns:minmax(340px,1fr) minmax(720px,1.3fr);align-items:stretch}
+ #bag .bag>.fig{align-self:stretch;min-height:520px}
 }
 @media(min-width:1600px){
  #bag .wrap,#game .wrap,#data .wrap{max-width:1440px}
