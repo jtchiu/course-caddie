@@ -145,7 +145,7 @@ function fallbackItems(){const s=S(),off=window.__ccOff,w=off?.state?.warmed,tod
 function paintReady(){const box=Q('#wsReady'),rd=window.__ccReady;
   if(rd&&!readyUnsub&&rd.onChange){readyUnsub=rd.onChange(()=>{if(!el.hidden)paintReady()})||true}
   const items=rd?.items?rd.items():fallbackItems();
-  box.innerHTML=items.map((x,i)=>`<button type="button" class="wsRow" data-i="${i}"${x.fix?'':' disabled'}><i class="${x.ok===true?'y':x.ok===false?'n':''}" aria-hidden="true"></i><span>${esc(x.label)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</span><em>${x.ok===true?'Done':x.fix?esc(x.fixLabel||'Open'):''}</em></button>`).join('');
+  box.innerHTML=items.map((x,i)=>`<button type="button" class="wsRow" data-i="${i}"${x.fix?'':' disabled'}><i class="${x.ok===true&&x.level!=='warn'?'y':x.ok===false?'n':''}" aria-hidden="true"></i><span>${esc(x.label)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</span><em>${x.ok===true&&x.level==='warn'?(x.fix?esc(x.fixLabel||'Open'):'Optional'):x.ok===true?'Done':x.fix?esc(x.fixLabel||'Open'):''}</em></button>`).join('');
   box._items=items;Q('#wsReadyC').hidden=!items.length}
 Q('#wsReady').addEventListener('click',e=>{const b=e.target.closest('.wsRow');if(!b)return;const x=Q('#wsReady')._items?.[+b.dataset.i];if(x?.fix)x.fix()});
 
@@ -177,7 +177,7 @@ function open(){Q('#wsDate').textContent=new Date().toLocaleDateString(undefined
   for(const d of document.querySelectorAll('dialog[open]'))try{d.close()}catch(e){}
   el.hidden=false;document.documentElement.style.overflow='hidden';
   const wait=()=>{if(S()?.course){applyTeeMem();paint()}else setTimeout(wait,200)};wait();locate();
-  setTimeout(()=>Q('#wsStart').focus({preventScroll:true}),60)}
+  /* design audit 3: no auto-focus on Start: with no tap or key yet it drew a red ring round the button, which read as an error */}
 function close(){el.hidden=true;document.documentElement.style.overflow='';const p=document.querySelector('nav [data-tab=play]');if(p&&p.getAttribute('aria-selected')!=='true')p.click();window.__ccRefresh?.()}
 /* dialogs opened from here (course picker, warm-up, GPS check) must sit above #ws: hide it while one is open, then come back */
 const dlgObs=new MutationObserver(()=>{const any=[...document.querySelectorAll('dialog[open]')].length>0;
