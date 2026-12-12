@@ -7,9 +7,9 @@
    rounds (recap-progress.js: TrackMan course rounds, the shot log) and 18Birdies (LS cc_b18) for that date.
    Shows: after Finish round when the day has 2+ rounds (finish-round.js), a "Day recap" card on My game (Last round section)
    for any day with 2+ rounds, and a link on the welcome screen's Last round line.
-   Practice: window.__ccDay.practice(date) gives the day's drills in the __ccRecap shape; recap-progress.js publishes it instead
+   Practice: window.__ccDayRecap.practice(date) gives the day's drills in the __ccRecap shape; recap-progress.js publishes it instead
    of one round's when the round it shows is on a multi-round day, so the weekly plan leads with the whole day.
-   API: window.__ccDay = {rounds(date), days(), open(date?, {home}), close(), practice(date), text(date)}. */
+   API: window.__ccDayRecap = {rounds(date), days(), open(date?, {home}), close(), practice(date), text(date)}. */
 (()=>{
 const Q=s=>document.querySelector(s),C=()=>window.__cc||{},S=()=>C().S;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -195,5 +195,5 @@ addEventListener('cc:roundDone',()=>{keep(LSg('lastRound',null));refresh();setTi
 addEventListener('cc:shots',()=>setTimeout(refresh,50));
 (async()=>{for(let i=0;i<40&&!S()?.db;i++)await new Promise(r=>setTimeout(r,250));load()})();
 
-window.__ccDay={rounds,days,open,close,practice,text,analyse,get loaded(){return loaded}};
+window.__ccDayRecap={rounds,days,open,close,practice,text,analyse,get loaded(){return loaded}};
 })();

@@ -101,7 +101,7 @@ function recap(){const box=$('#rcBody');if(!box)return;const RS=measured(),card=
     publish(dayPub(r.date)||{k:r.k,label:`${r.date} ${r.name}`,items:big.map((x,i)=>({drill:ex[i].drill,s:-x.sg,why:`Hole ${x.hole}: ${ex[i].why}`}))})}
   box.innerHTML=o;if(!big.length)publish(dayPub(r.date))}
 /* a day with more than one round: the practice plan takes the whole day's drills (js/day-recap.js), not one round's */
-function dayPub(date){try{return window.__ccDay?.practice?.(date)||null}catch(e){return null}}
+function dayPub(date){try{return window.__ccDayRecap?.practice?.(date)||null}catch(e){return null}}
 const R={sel:null};let lastPub='';
 function publish(p){const key=JSON.stringify(p);if(key===lastPub)return;lastPub=key;window.__ccRecap=p;dispatchEvent(new CustomEvent('cc:recap',{detail:p}))}
 

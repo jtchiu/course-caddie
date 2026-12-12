@@ -103,7 +103,7 @@ function render(){const L=R,st=sum(L),day=new Date(L.date+'T12:00').toLocaleDate
   else if(rr)o+=`<p class="frNote" style="margin:0">No logged shot cost more than a fifth of a stroke. Nothing new for the practice plan.</p>`;
   else o+=`<p class="frNote" style="margin:0">${n?'Your logged shots are still being read. Full recap on My game has them.':'You didn\'t log shots today, so there\'s no shot-by-shot recap. The holes above come from your scores.'} Next round, tap Log this shot on the Play tab and mark where each one finished.</p>`;
   o+=`</div>`;
-  const DY=window.__ccDay,others=DY?.rounds?DY.rounds(L.date).filter(x=>x.id!==L.id&&x.course!==L.course):[];
+  const DY=window.__ccDayRecap,others=DY?.rounds?DY.rounds(L.date).filter(x=>x.id!==L.id&&x.course!==L.course):[];
   if(others.length){const all=[...others,L],tot=others.reduce((a,x)=>a+x.score,0)+st.score;
     o+=`<div class="frSec"><h3>Today: ${all.length} rounds</h3><p class="frNote" style="margin:0">${others.map(x=>`${esc(x.courseName||x.name||x.course)} ${x.score}`).join(', ')}, and ${st.score} here: <b style="color:var(--ink)">${tot}</b> for the day.${isLive()?' Finish round shows the day recap.':''}</p><button type="button" class="btn" id="frDay" style="margin-top:10px">Day recap</button></div>`}
   Q('#frBody').innerHTML=o;drawSync();
@@ -131,9 +131,9 @@ async function endLive(){const RD=window.__ccRound;if(!isLive())return;markParti
   await RD.open?.();for(let i=0;i<40&&!Q('#rpEnd');i++)await new Promise(r=>setTimeout(r,100));Q('#rpEnd')?.click();saveDone(R)}
 async function done(){const live=isLive();if(R)record(R);close();if(live){window.__ccFinishSkip=true;try{await endLive()}finally{window.__ccFinishSkip=false}}
   /* second (or later) round of the day: show the whole day before going home */
-  const DY=window.__ccDay;if(R&&DY?.rounds&&DY.rounds(R.date).length>1&&DY.open(R.date,{home:true}))return;
+  const DY=window.__ccDayRecap;if(R&&DY?.rounds&&DY.rounds(R.date).length>1&&DY.open(R.date,{home:true}))return;
   window.__ccWelcome?.open?.()}
-Q('#frBody').addEventListener('click',e=>{if(!e.target.closest('#frDay'))return;const live=isLive();if(R&&!live)record(R);close();window.__ccDay?.open(R?.date,{home:!live})});
+Q('#frBody').addEventListener('click',e=>{if(!e.target.closest('#frDay'))return;const live=isLive();if(R&&!live)record(R);close();window.__ccDayRecap?.open(R?.date,{home:!live})});
 Q('#frDone').addEventListener('click',done);
 Q('#frBack').addEventListener('click',close);
 Q('#frRecap').addEventListener('click',()=>{const live=isLive();if(R&&!live)record(R);close();Q('nav [data-tab=game]')?.click();window.__ccSec?.('last',true);setTimeout(()=>Q('#rcCard')?.scrollIntoView({block:'start'}),60)});
