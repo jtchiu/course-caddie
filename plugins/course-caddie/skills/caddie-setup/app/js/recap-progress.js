@@ -51,11 +51,20 @@ function tmRounds(){const CR=window.__ccCourseRounds;if(!CR)return[];const B=bas
     return{k:'tm|'+R.id,src:'tm',date:R.date,course:R.course,name:R.course,items,nh:hs.length,strokes:hs.reduce((a,h)=>a+(h.strokes||0),0),par:hs.reduce((a,h)=>a+h.par,0)}}).filter(Boolean)}
 function measured(){const L=[...tmRounds(),...logRounds()].filter(r=>r.items.length);
   /* the same round logged in the app and imported from TrackMan counts once: keep the one with more holes */
+  /* two rounds on one day at different courses (Cypress Links in the morning, Rocky Point after) stay two rounds */
   const by=new Map();for(const r of L){const k=r.date;const o=by.get(k);if(!o)by.set(k,[r]);else o.push(r)}
-  const out=[];for(const rs of by.values()){rs.sort((a,b)=>b.nh-a.nh);out.push(rs[0]);for(const r of rs.slice(1))if(!sameCourse(r,rs[0]))out.push(r)}
+  const out=[];for(const rs of by.values()){rs.sort((a,b)=>b.nh-a.nh);const keep=[];for(const r of rs)if(!keep.some(k=>sameCourse(r,k)))keep.push(r);out.push(...keep)}
   return out.sort((a,b)=>b.date.localeCompare(a.date)||b.k.localeCompare(a.k))}
 const tok=s=>String(s||'').toLowerCase().replace(/\(.*?\)|\b(golf|club|course|links|country|cc|the)\b/g,' ').split(/[^a-z0-9]+/).filter(w=>w.length>2);
-const sameCourse=(a,b)=>{const A=tok(a.name),B=new Set(tok(b.name));return A.some(w=>B.has(w))};
+/* which app course a round is: its id when it has one, else the course whose whole name is in the round's name (or the other way) */
+function courseId(r){const cs=(window.__cc?.S?.courses||[]).filter(c=>!c.demo);if(!r)return null;{const c=cs.find(c=>c.id===r.course);if(c)return c.from||c.id}
+  const R=new Set(tok(r.name||r.course));if(!R.size)return null;let best=null,bs=0;
+  for(const c of cs){const C=tok(c.name);if(!C.length)continue;if(C.every(w=>R.has(w))&&C.length>bs){best=c;bs=C.length}}if(best)return best.from||best.id;
+  const sub=cs.filter(c=>{const C=new Set(tok(c.name));return[...R].every(w=>C.has(w))});return sub.length===1?(sub[0].from||sub[0].id):null}
+/* same course: same app course when both are known; else one name's words all in the other's ("Karoo" and "Cabot Citrus Farms: Karoo"),
+   so Cabot Karoo and Cabot Wedge, or Bethpage Black and Red, are different courses */
+const sameCourse=(a,b)=>{const ia=courseId(a),ib=courseId(b);if(ia&&ib)return ia===ib;const A=tok(a.name),B=tok(b.name);if(!A.length||!B.length)return false;
+  const SA=new Set(A),SB=new Set(B);return A.every(w=>SB.has(w))||B.every(w=>SA.has(w))};
 const per18=r=>{const c={tee:0,app:0,arg:0,putt:0};for(const x of r.items)c[x.cat]+=x.sg;const k=18/Math.max(1,r.nh);for(const a of AK)c[a]*=k;c.total=AK.reduce((s,a)=>s+c[a],0);return c};
 
 /* ---------- what a costly shot says, and which drill fixes it ---------- */
@@ -89,8 +98,10 @@ function recap(){const box=$('#rcBody');if(!box)return;const RS=measured(),card=
   else{const ex=big.map(explain);o+=`<h3 style="margin-top:16px">The ${big.length===1?'shot':big.length+' shots'} that cost the most</h3><ol class="rcs">${big.map((x,i)=>{const e=ex[i],ga=window.__cc?.goAttr?.(x.course,x.hole);
       return`<li><div class="rh"><b><span class="rcn">${i+1}</span>${ga?`<button type="button" class="lnk"${ga}>Hole ${x.hole}</button>`:'Hole '+x.hole}${x.cat!=='putt'&&x.n?`, shot ${x.n}`:''}</b><span class="rc">${sgn(x.sg,2)} strokes</span></div><div>${e.what}.</div><div class="muted">Why it cost: ${e.why}.</div><div class="rf">Practice: <b>${esc(DRILL[e.drill])}</b>. ${esc(e.fix)}</div></li>`}).join('')}</ol>`;
     o+=`<p class="muted" style="margin-bottom:0">${$('#pp')&&!$('#pp').hidden?'These drills now lead your weekly practice plan in Practice, with time for each.':'Import your 18Birdies archive to get the full weekly practice plan; these drills go to the top of it.'} Strokes are against an average amateur from the same spot, so the TrackMan card and this one agree.</p>`;
-    publish({k:r.k,label:`${r.date} ${r.name}`,items:big.map((x,i)=>({drill:ex[i].drill,s:-x.sg,why:`Hole ${x.hole}: ${ex[i].why}`}))})}
-  box.innerHTML=o;if(!big.length)publish(null)}
+    publish(dayPub(r.date)||{k:r.k,label:`${r.date} ${r.name}`,items:big.map((x,i)=>({drill:ex[i].drill,s:-x.sg,why:`Hole ${x.hole}: ${ex[i].why}`}))})}
+  box.innerHTML=o;if(!big.length)publish(dayPub(r.date))}
+/* a day with more than one round: the practice plan takes the whole day's drills (js/day-recap.js), not one round's */
+function dayPub(date){try{return window.__ccDay?.practice?.(date)||null}catch(e){return null}}
 const R={sel:null};let lastPub='';
 function publish(p){const key=JSON.stringify(p);if(key===lastPub)return;lastPub=key;window.__ccRecap=p;dispatchEvent(new CustomEvent('cc:recap',{detail:p}))}
 
@@ -143,5 +154,5 @@ addEventListener('cc:shots',draw);addEventListener('cc:plan',()=>setTimeout(draw
   const get=async c=>{try{return(await db.collection(`data/users/${uid}/lists/${c}`).get()).docs.map(d=>d.data())}catch(e){return[]}};
   const[sh,tr,pu,b]=await Promise.all([get('shots'),get('courserounds'),get('putts'),get('rounds18b')]);Object.assign(DB,{shots:sh,trounds:tr,putts:pu,b18:b});draw()}catch(e){console.warn('recap db unavailable',e)}})();
 draw();setTimeout(draw,2500);
-window.__ccRecapProgress={measured,months,explain,draw};
+window.__ccRecapProgress={measured,months,explain,draw,courseId,sameCourse,DRILL,publish};
 })();

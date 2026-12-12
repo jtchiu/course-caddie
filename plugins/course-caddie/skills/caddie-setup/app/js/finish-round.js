@@ -62,8 +62,9 @@ function costly(L,done){const d=done.map(h=>({h,s:L.scores[h.n],t:Math.round(h.t
   return{bad:d.filter(o=>o.s>o.t).sort((a,b)=>b.x-a.x||(b.s-b.h.par)-(a.s-a.h.par)).slice(0,3),good:d.filter(o=>o.s<o.t)}}
 function shotsToday(L){const api=window.__ccShots;let n=0;try{n=(api?.list?.()||[]).filter(s=>s&&s.date===L.date&&s.course===L.course).length}catch(e){}return n}
 function recapRound(L){const RP=window.__ccRecapProgress;if(!RP?.measured)return null;let rs=[];try{rs=RP.measured()}catch(e){return null}
-  const nm=String(L.courseName||'').toLowerCase();
-  return rs.find(r=>r.date===L.date&&(r.course===L.course||(nm&&String(r.name||'').toLowerCase().split(/\W+/).some(w=>w.length>3&&nm.includes(w)))))||null}
+  /* match this round's course exactly, so a second round that day (another course) never borrows this one's shots */
+  const me={course:L.course,name:L.courseName||L.course},same=r=>RP.sameCourse?RP.sameCourse(r,me):r.course===L.course;
+  return rs.find(r=>r.date===L.date&&(r.course===L.course||same(r)))||null}
 
 /* ---------- sync state from offline.js ---------- */
 function sync(){const O=window.__ccOff;if(!O)return{k:'',t:'Saved on this device.',s:'Your scores are in your account when you have signal.'};
@@ -102,6 +103,9 @@ function render(){const L=R,st=sum(L),day=new Date(L.date+'T12:00').toLocaleDate
   else if(rr)o+=`<p class="frNote" style="margin:0">No logged shot cost more than a fifth of a stroke. Nothing new for the practice plan.</p>`;
   else o+=`<p class="frNote" style="margin:0">${n?'Your logged shots are still being read. Full recap on My game has them.':'You didn\'t log shots today, so there\'s no shot-by-shot recap. The holes above come from your scores.'} Next round, tap Log this shot on the Play tab and mark where each one finished.</p>`;
   o+=`</div>`;
+  const DY=window.__ccDay,others=DY?.rounds?DY.rounds(L.date).filter(x=>x.id!==L.id&&x.course!==L.course):[];
+  if(others.length){const all=[...others,L],tot=others.reduce((a,x)=>a+x.score,0)+st.score;
+    o+=`<div class="frSec"><h3>Today: ${all.length} rounds</h3><p class="frNote" style="margin:0">${others.map(x=>`${esc(x.courseName||x.name||x.course)} ${x.score}`).join(', ')}, and ${st.score} here: <b style="color:var(--ink)">${tot}</b> for the day.${isLive()?' Finish round shows the day recap.':''}</p><button type="button" class="btn" id="frDay" style="margin-top:10px">Day recap</button></div>`}
   Q('#frBody').innerHTML=o;drawSync();
   Q('#frBack').hidden=!isLive();Q('#frDone').textContent=isLive()?'Finish round':'Done'}
 const isLive=()=>{const L=window.__ccRound?.live;return!!(L&&!L.done&&R&&L.id===R.id)};
@@ -126,7 +130,10 @@ async function endLive(){const RD=window.__ccRound;if(!isLive())return;markParti
   /* fallback: the Today card's End round button */
   await RD.open?.();for(let i=0;i<40&&!Q('#rpEnd');i++)await new Promise(r=>setTimeout(r,100));Q('#rpEnd')?.click();saveDone(R)}
 async function done(){const live=isLive();if(R)record(R);close();if(live){window.__ccFinishSkip=true;try{await endLive()}finally{window.__ccFinishSkip=false}}
+  /* second (or later) round of the day: show the whole day before going home */
+  const DY=window.__ccDay;if(R&&DY?.rounds&&DY.rounds(R.date).length>1&&DY.open(R.date,{home:true}))return;
   window.__ccWelcome?.open?.()}
+Q('#frBody').addEventListener('click',e=>{if(!e.target.closest('#frDay'))return;const live=isLive();if(R&&!live)record(R);close();window.__ccDay?.open(R?.date,{home:!live})});
 Q('#frDone').addEventListener('click',done);
 Q('#frBack').addEventListener('click',close);
 Q('#frRecap').addEventListener('click',()=>{const live=isLive();if(R&&!live)record(R);close();Q('nav [data-tab=game]')?.click();window.__ccSec?.('last',true);setTimeout(()=>Q('#rcCard')?.scrollIntoView({block:'start'}),60)});
@@ -146,5 +153,11 @@ document.addEventListener('click',e=>{
   const m=Q('#mcMenu'),li=Q('#frMenuLi'),sync=()=>{const L=window.__ccRound?.live;li.hidden=!(L&&!L.done&&Object.keys(L.scores||{}).length)};
   new MutationObserver(sync).observe(m,{attributes:true,attributeFilter:['open']});sync();
   m.addEventListener('click',e=>{if(!e.target.closest('[data-fr]'))return;m.close?.();open()})}}
-window.__ccFinish={open,close,get round(){return R}};
+/* starting a round at another course while this morning's round is still open: finish that one first, so the two stay
+   separate rounds (its own liverounds doc, marked done, in cc:roundDone) instead of the new round replacing it */
+function closeOther(courseId){const RD=window.__ccRound,L=RD?.live;if(!L||L.done||!courseId||L.course===courseId||!Object.keys(L.scores||{}).length)return;
+  markPartial(L);const snap={...clone(L),done:true};record(snap);const d=RD.end?.();saveDone(d||snap)}
+{const RD=window.__ccRound;if(RD?.start&&!RD.start.__fr){const orig=RD.start,w=function(P){try{closeOther((P&&P.course)||window.__cc?.S?.course?.id)}catch(e){console.warn('finish other round',e)}return orig.apply(this,arguments)};w.__fr=1;RD.start=w}}
+document.addEventListener('click',e=>{if(e.target.closest('#rpStart'))try{closeOther(window.__cc?.S?.course?.id)}catch(err){}},true);
+window.__ccFinish={open,close,closeOther,get round(){return R}};
 })();

@@ -80,7 +80,7 @@ function paintCourse(){const s=S(),c=s?.course;if(!c)return;
   const rec=recTee(c);
   Q('#wsTees').innerHTML=c.teeSets.map(x=>`<button type="button" data-tee="${esc(x.name)}" aria-pressed="${x.name===s.tee}">${esc(x.name)}${rec&&rec.t.name===x.name?' ·\u00a0suggested':''}</button>`).join('');
   Q('#wsTees').hidden=c.teeSets.length<2;
-  if(c.holes.length!==18)nine=null;Q('#wsNine').hidden=c.holes.length!==18||!!liveNow();
+  if(c.holes.length!==18)nine=null;Q('#wsNine').hidden=c.holes.length!==18||liveNow()?.course===c.id;
   Q('#wsNine').innerHTML=[[null,'18 holes'],['front','Front 9'],['back','Back 9']].map(([v,l])=>`<button type="button" data-nine="${v||''}" aria-pressed="${nine===v}">${l}</button>`).join('');
   const n=Q('#wsTeeNote'),ch=courseHcp(t,par,c);
   n.hidden=!rec&&ch==null;
@@ -154,6 +154,8 @@ function paintLast(){const f=LSg('lastFinish',null),e=Q('#wsLast');if(!f||!f.sco
   const c=(S()?.courses||[]).find(x=>x.id===f.course);e.hidden=false;
   e.innerHTML=`Last round: <b>${esc(f.score)}</b> at ${esc(c?.name||f.courseName||f.course||'')}${f.target?`, target ${esc(f.target)}`:''}${f.date?` · ${esc(f.date)}`:''}`}
 function paintGo(){const L=liveNow(),s=S(),b=Q('#wsStart');
+  /* a round still open at another course with scores in it (Cypress this morning, Rocky Point now): start here; finish-round.js closes the other one */
+  if(L&&L.course!==s?.course?.id&&s?.clubs?.length&&Object.keys(L.scores||{}).length){b.textContent=`Start round · finishes ${String(L.courseName||'the other round').replace(/\s*\(.*\)$/,'').replace(/\s+Golf (Course|Club)$/i,'')}`;b.dataset.mode='start';return}
   if(L){const nx=L.holes.find(h=>L.scores[h.n]==null);b.textContent=L.course===s?.course?.id?`Resume round${nx?' at hole '+nx.n:''}`:`Resume round at ${L.courseName||'your course'}`;b.dataset.mode='resume';return}
   if(!s?.clubs?.length){b.textContent='Open the map';b.dataset.mode='map';return}
   b.textContent=nine?`Start ${nine==='front'?'front':'back'} 9`:'Start round';b.dataset.mode='start'}
