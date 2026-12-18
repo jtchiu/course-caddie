@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Course Caddie MCP server: protocol, baselines, TrackMan delivery and swing analysis checks.
+
+Run from the repo root: python3 -I tests/test_swing_mcp.py
+Synthetic data only (this repo is public).
+"""
+import copy, json, os, random, shutil, subprocess, sys, tempfile
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MCP = os.path.join(ROOT, 'plugins/course-caddie/mcp')
+sys.path.insert(0, MCP)
+import server, swing_model as sm
+
+CSV = 'Club,Carry,Total,Carry Side,Ball Speed,Launch Angle,Spin Rate,Club Path,Face Angle,Face To Path,Attack Angle,Impact Offset\n'
+
+
+def csv_rows(rng):
+    out = CSV
+    for club, bs, la, rpm, n in (('7Iron', 112, 17, 6400, 24), ('Driver', 150, 12, 2600, 12)):
+        for _ in range(n):
+            path = rng.gauss(-3, 1); face = path + rng.gauss(3, 1.5)
+            out += f'{club},{bs * 1.3 + rng.gauss(0, 3):.1f},{bs * 1.4:.1f},{(face - path) * 3 + rng.gauss(0, 2):.1f},{bs + rng.gauss(0, 2):.1f},' \
+                   f'{la + rng.gauss(0, 1):.1f},{rpm + rng.gauss(0, 200):.0f},{path:.1f},{face:.1f},{face - path:.1f},-4.2,{rng.gauss(10, 3):.1f}\n'
+    return out
+
+
+def baseline():
+    return dict(golfer='Example Pro', club='7Iron', view='dtl', model='test-model', source='filmed for this test',
+                rights='synthetic', tempo=dict(backswing_s=.75, downswing_s=.25), sequence=['hips', 'torso', 'arms', 'club'],
+                segments=[dict(segment='hips', phase=p, movement='Hips stay back and turn.') for p in sm.PHASES])
+
+
+def analysis(bid):
+    segs = [dict(segment='spine', phase=p, observed='Like the baseline.', drift=0, confidence='medium') for p in sm.PHASES]
+    segs.append(dict(segment='hips', phase='downswing', t=.95, observed='Hips move toward the ball.',
+                     baseline='Hips stay back.', drift=2, direction='toward the ball', confidence='high', tm_link='impactOffset'))
+    segs.append(dict(segment='head', phase='impact', observed='Head rises.', baseline='Head level.', drift=3,
+                     direction='up', confidence='medium'))
+    return dict(date='2026-12-18', club='7Iron', view='dtl', model='test-model', saw_video=True, baseline_id=bid,
+                capture=dict(fps=240, slow_motion=True, camera_ok=True, issues=[]),
+                tempo=dict(backswing_s=.84, downswing_s=.28), sequence=['torso', 'hips', 'arms', 'club'], segments=segs,
+                summary='Hips move toward the ball.', priority=dict(segment='hips', phase='downswing', why='first'))
+
+
+def main():
+    G = sm.club_group
+    assert [G(c) for c in ('Driver', '3Wood', '4Hybrid', '4Iron', '5Iron', '7Iron', '8Iron', 'PitchingWedge', '60Wedge', 'Putter', 'x')] == \
+        ['driver', 'woods_hybrids', 'woods_hybrids', 'long_irons', 'mid_irons', 'mid_irons', 'short_irons', 'wedges_full',
+         'wedges_full', 'putter', None]
+    assert G('56 Wedge', 'partial') == 'wedges_partial' and G('7 iron') == 'mid_irons'
+    # the example in the guide tool follows the rules, apart from showing only two of the phases
+    e = sm.check_analysis(server.EXAMPLE)
+    assert len(e) == 1 and e[0].startswith('segments: no entry for phase'), e
+
+    d = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(d, 'trackman'))
+        open(os.path.join(d, 'trackman', 'range-2026-12-01.csv'), 'w').write(csv_rows(random.Random(3)))
+        # over stdio, as a client would
+        msgs = [dict(jsonrpc='2.0', id=1, method='initialize', params=dict(protocolVersion='2025-03-26', capabilities={})),
+                dict(jsonrpc='2.0', method='notifications/initialized'),
+                dict(jsonrpc='2.0', id=2, method='tools/list'),
+                dict(jsonrpc='2.0', id=3, method='tools/call', params=dict(name='get_club_delivery', arguments=dict(club='7 iron'))),
+                dict(jsonrpc='2.0', id=4, method='nope')]
+        r = subprocess.run([sys.executable, '-I', os.path.join(MCP, 'server.py')], input='\n'.join(map(json.dumps, msgs)) + '\nnot json\n',
+                           capture_output=True, text=True, env=dict(os.environ, COURSE_CADDIE_HOME=d), timeout=60)
+        out = [json.loads(x) for x in r.stdout.splitlines()]
+        assert [o.get('id') for o in out] == [1, 2, 3, 4, None], r.stdout + r.stderr
+        assert out[0]['result']['protocolVersion'] == '2025-03-26' and out[0]['result']['capabilities'] == {'tools': {}}
+        names = [t['name'] for t in out[1]['result']['tools']]
+        assert names == list(server.TOOLS) and len(names) == 8
+        assert all(t['inputSchema']['type'] == 'object' for t in out[1]['result']['tools'])
+        tm = json.loads(out[2]['result']['content'][0]['text'])
+        assert not out[2]['result']['isError'] and tm['club'] == '7Iron' and tm['club_group'] == 'mid_irons'
+        assert tm['metrics']['clubPath']['med'] < -2 and tm['metrics']['faceToPath']['med'] > 1.5 and tm['look_for']
+        assert tm['side_driven_by']['faceToPath'] > .5, tm['side_driven_by']
+        assert out[3]['error']['code'] == -32601 and out[4]['error']['code'] == -32700
+
+        store = sm.Store(d)
+        def call(name, **a):
+            r = server.handle(dict(jsonrpc='2.0', id=9, method='tools/call', params=dict(name=name, arguments=a)), store)['result']
+            return (r['content'][0]['text'] if r['isError'] else json.loads(r['content'][0]['text'])), r['isError']
+
+        g, err = call('get_analysis_guide', club='7Iron', view='dtl')
+        assert not err and '## Grading drift' in g['guide'] and g['club_group'] == 'mid_irons' and g['baselines'] == []
+        for n in sm.PHASES + sm.SEGMENTS:
+            assert f'`{n}`' in g['guide'], f'guide does not name {n}'
+
+        lb, _ = call('list_baselines')
+        assert lb['baselines'] == [] and len(lb['missing']) == len(sm.GROUPS) * 2
+        bad = baseline(); del bad['rights']; bad['segments'][0]['phase'] = 'backstroke'
+        t, err = call('add_baseline', baseline=bad)
+        assert err and 'rights: required' in t and "segments[0].phase: 'backstroke'" in t
+        b, err = call('add_baseline', baseline=baseline())
+        assert not err and b['saved'] == 'mid-irons-dtl-example-pro', b
+        assert call('add_baseline', baseline=baseline())[0]['saved'] == 'mid-irons-dtl-example-pro-2'
+        assert call('add_baseline', baseline=baseline(), replace=True)[0]['saved'] == 'mid-irons-dtl-example-pro'
+        gb, _ = call('get_baseline', id=b['saved'])
+        assert gb['tempo']['ratio'] == 3.0 and gb['schema'] == sm.BASELINE and gb['handed'] == 'right'
+        assert call('get_baseline', id='../x')[1] and call('get_baseline')[1]
+        lb, _ = call('list_baselines', club='6Iron', view='dtl')
+        assert len(lb['baselines']) == 2 and lb['missing'] == []
+
+        a = analysis(b['saved'])
+        for change, want in ((lambda x: x.pop('saw_video'), 'saw_video: required'),
+                             (lambda x: x.update(baseline_id='nope'), "no baseline 'nope'"),
+                             (lambda x: x.pop('baseline_id'), 'baseline_id: required when segments carry a drift grade'),
+                             (lambda x: x['segments'].pop(0), 'no entry for phase address'),
+                             (lambda x: x['segments'][-1].pop('direction'), 'segments[10].direction: required'),
+                             (lambda x: x['segments'][-1].update(drift=4), 'segments[10].drift: 4 is not one of'),
+                             (lambda x: x['segments'][-1].update(value=12), 'value: must be a number and come with a unit'),
+                             (lambda x: x['segments'][-1].update(tm_link='spin'), "tm_link: 'spin'"),
+                             (lambda x: x.update(view='side'), "view: 'side'"),
+                             (lambda x: x.update(club='Mallet'), 'club_group: could not tell'),
+                             (lambda x: x['tempo'].update(downswing_s=0), 'tempo: needs'),
+                             (lambda x: x.update(date='Dec 18'), 'date: required')):
+            x = copy.deepcopy(a); change(x)
+            t, err = call('save_swing_analysis', analysis=x)
+            assert err and want in t, (want, t)
+        assert store.all('analyses') == []
+        s, err = call('save_swing_analysis', analysis=a)
+        assert not err and s['saved'] == '2026-12-18-7iron-dtl', s
+        ds = s['drift_summary']
+        assert ds['max'] == 3 and ds['by_segment'] == {'head': 3, 'spine': 0, 'hips': 2} and ds['by_phase']['downswing'] == 2
+        assert ds['first_clear'] == dict(segment='hips', phase='downswing', drift=2, direction='toward the ball')
+        assert call('save_swing_analysis', analysis=a)[0]['saved'] == '2026-12-18-7iron-dtl-2'
+        # no baseline: movement only, no grades
+        n = copy.deepcopy(a); del n['baseline_id']; n['club'] = 'Driver'
+        n['segments'] = [dict(segment='head', phase=p, observed='Steady.', confidence='low') for p in sm.PHASES]
+        assert call('save_swing_analysis', analysis=n)[0]['drift_summary']['max'] is None
+        L, _ = call('list_swing_analyses')
+        assert [x['id'] for x in L['analyses']] == ['2026-12-18-driver-dtl', '2026-12-18-7iron-dtl-2', '2026-12-18-7iron-dtl']
+        assert [x['id'] for x in call('list_swing_analyses', club_group='driver')[0]['analyses']] == ['2026-12-18-driver-dtl']
+        assert len(call('list_swing_analyses', club='7 Iron')[0]['analyses']) == 2
+        assert call('list_swing_analyses', view='fo')[0]['analyses'] == []
+        full, _ = call('get_swing_analysis', id='2026-12-18-7iron-dtl')
+        assert full['tempo']['ratio'] == 3.0 and full['club_group'] == 'mid_irons' and full['schema'] == sm.ANALYSIS
+
+        t, err = call('get_club_delivery', club='Putter')
+        assert err and 'clubs with data: 7Iron, Driver' in t
+        shutil.rmtree(os.path.join(d, 'trackman'))
+        t, err = call('get_club_delivery', club='7Iron')
+        assert err and 'no TrackMan data found' in t
+    finally:
+        shutil.rmtree(d)
+    print('swing mcp: ok')
+
+
+if __name__ == '__main__':
+    main()

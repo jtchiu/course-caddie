@@ -125,10 +125,11 @@ def analyse(rows, club):
         if len(p) < 6:
             return None
         x, y = zip(*p)
-        try:
-            return round(st.correlation(x, y), 2)
-        except st.StatisticsError:
+        mx, my = st.fmean(x), st.fmean(y)  # Pearson by hand: statistics.correlation needs Python 3.10
+        sxx, syy = sum((v - mx) ** 2 for v in x), sum((v - my) ** 2 for v in y)
+        if not sxx or not syy:
             return None
+        return round(sum((u - mx) * (v - my) for u, v in zip(x, y)) / (sxx * syy) ** .5, 2)
     out['side_driven_by'] = dict(faceAngle=corr('faceAngle', 'carrySide'), faceToPath=corr('faceToPath', 'carrySide'),
                                  clubPath=corr('clubPath', 'carrySide'))
     out['look_for'] = cues(out)
