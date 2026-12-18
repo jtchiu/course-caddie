@@ -192,6 +192,7 @@ select{-webkit-appearance:none;appearance:none;padding-right:36px;background-ima
 select[multiple],select[size]:not([size="1"]){background-image:none!important;padding-right:12px}
 select:focus-visible,input[type=date]:focus-visible,input[type=time]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .bnav{display:none}
+.gnav button[hidden]{display:none}
 @media(max-width:900px){
  .bnav{display:flex}
  #bag[data-sec=dist] [data-b]:not([data-b=dist]),#bag[data-sec=wedges] [data-b]:not([data-b=wedges]),#bag[data-sec=grass] [data-b]:not([data-b=grass]),#bag[data-sec=curve] [data-b]:not([data-b=curve]){display:none!important}
