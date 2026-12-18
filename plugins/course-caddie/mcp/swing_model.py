@@ -84,7 +84,7 @@ def _common(d, errs):
     _one_of(d, 'view', list(VIEWS), errs)
     _one_of(d, 'handed', ['right', 'left'], errs, need=False)
     _text(d, 'model', errs)
-    g = d.get('club_group') or club_group(d.get('club'))
+    g = d.get('club_group') or club_group(d.get('club'), d.get('swing'))
     if g not in GROUPS:
         errs.append(f'club_group: could not tell the group for club {d.get("club")!r}; set one of {", ".join(GROUPS)}')
     t = d.get('tempo')
@@ -171,7 +171,7 @@ def finish(d, kind):
     """Fill the derived fields of a checked document."""
     d = dict(d)
     d['schema'] = ANALYSIS if kind == 'analysis' else BASELINE
-    d['club_group'] = d.get('club_group') or club_group(d.get('club'))
+    d['club_group'] = d.get('club_group') or club_group(d.get('club'), d.get('swing'))
     d.setdefault('handed', 'right')
     t = d.get('tempo')
     if t:

@@ -20,6 +20,7 @@ Watch the swing through at full speed first for rhythm and sequence, then phase 
 
 **Phases** (use these names): `address`, `takeaway`, `backswing`, `top`, `transition`, `downswing`, `impact`, `follow_through`, `finish`.
 For chips, pitches and putts use the same names: `backswing` is the backstroke, `downswing` the forward stroke.
+For a wedge swung less than full, set `swing` to `partial` or `chip` in the result so it is compared with a partial-wedge baseline.
 
 **Segments** (use these names):
 
