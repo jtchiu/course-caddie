@@ -213,9 +213,13 @@ class Store:
     def put(self, kind, base, doc, replace=False):
         os.makedirs(self._dir(kind), exist_ok=True)
         id_, n = base, 1
-        while not replace and os.path.exists(self._path(kind, id_)):
-            n += 1
-            id_ = f'{base}-{n}'
+        while not replace:
+            try:  # claim the id, so two sessions saving at once cannot pick the same one
+                os.close(os.open(self._path(kind, id_), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except FileExistsError:
+                n += 1
+                id_ = f'{base}-{n}'
         doc = dict(doc, id=id_)
         tmp = self._path(kind, id_) + '.tmp'
         with open(tmp, 'w') as f:
