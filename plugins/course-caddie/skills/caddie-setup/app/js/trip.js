@@ -380,7 +380,9 @@ Q('#mcMenu')?.addEventListener('click',e=>{if(!e.target.closest('[data-tv]'))ret
 {const r=Q('#wsRail')||Q('nav.rail .brand');if(r)r.insertAdjacentHTML('afterend','<button type="button" id="tvRail" class="wsRail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-14 4 9 3-5 5 10z"/></svg>Trips</button>')}
 Q('#tvRail')?.addEventListener('click',()=>open());
 {const w=Q('#ws .wsTop');if(w){w.insertAdjacentHTML('beforeend','<button type="button" id="wsTv" class="btn" hidden style="min-height:40px">Trip</button>');Q('#wsTv').onclick=()=>open()}}
-function paintWs(){const b=Q('#wsTv');if(!b)return;const t=current();b.hidden=!t;if(t)b.textContent=t.name.length>18?'Trip':t.name}
+function paintWs(){const b=Q('#wsTv');if(!b)return;const t=current();b.hidden=!t;if(t)b.textContent=t.name.length>18?'Trip':t.name;
+  /* phones have no Trips tab, so Home always offers it */
+  if(!t&&matchMedia('(max-width:900px)').matches){b.hidden=false;b.textContent='Trips'}}
 subs.push(paintWs);
 
 /* ---------- boot ---------- */

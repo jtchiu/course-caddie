@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Course Caddie</title>
 <meta name="claude:search" content="A golf caddie app that opens on a welcome screen to pick a course and tee, check in and start a round; then pick a hole, place your ball on the hole map, and it recommends a club and aim point from your own TrackMan shot dispersion. Golfers load their TrackMan sessions, TrackMan rounds and 18Birdies history into a private profile, or try a sample golfer; My bag shows carries and misses per club, My game shows strokes gained and what to practice, a Practice mode runs a simulator session target by target and scores the TrackMan file against the plan, an Ask tab chats with Claude about your own data, and a Talk sheet logs what you tell your caddie on each hole. Looks like a calm digital yardage book: paper and pine by day, deep greens at night.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23244030'/%3E%3Cpath d='M12 25V7l11 4.5L12 16' fill='none' stroke='%23F3F0E8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="js/offline.js"></script>
 <script src="js/profile.js"></script>
@@ -272,7 +273,7 @@ button.lnk.go,.lnk[data-go-c]{white-space:nowrap}
     <h2>Where your strokes go</h2>
     <p class="muted" id="gSub">Import your 18Birdies round history to see which part of your game costs the most strokes.</p>
     <div class="row">
-      <label class="btn pri" for="b18In" style="display:inline-flex;align-items:center">Import 18Birdies archive</label><input id="b18In" type="file" accept=".json,application/json" hidden>
+      <button type="button" class="btn pri" data-act="import">Import rounds</button><input id="b18In" type="file" accept=".json,application/json" hidden>
       <label id="gWinL">Rounds <select id="gWin"><option value="10">Last 10</option><option value="20" selected>Last 20</option><option value="365">Last 12 months</option><option value="all">All</option></select></label>
       <label class="rwL" title="Each round counts less the older it is: averages, strokes gained, targets and the practice plan all follow it.">Recent rounds count more <select class="rwSel" data-k="round"><option value="strong">Strongly (half-life 2 months)</option><option value="normal">Yes (half-life 3 months)</option><option value="mild">A little (half-life 6 months)</option><option value="off">No, all the same</option></select></label>
       <label id="gCmpL">Compare with <select id="gCmp"><option value="0">Scratch</option><option value="5">5 handicap</option><option value="10">10 handicap</option><option value="15">15 handicap</option><option value="20">20 handicap</option><option value="25">25 handicap</option></select></label>

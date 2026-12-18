@@ -201,9 +201,11 @@ function withHole(n,fn){/* run fn with the ball on the tee of hole n, then put e
   try{s.typed=null;s.hole=n;s.cache=null;s.ball=[...(h.tees[s.tee]||Object.values(h.tees)[0])];s.pin=[...h.pin];s.aimAt=null;s.sel=null;return fn()}finally{Object.assign(s,keep);s.cache=null}}
 
 /* ---------- Round brief ---------- */
+const NQ={};
 function brief(){const s=S(),c=s.course,P=plan(),sh=sheet(),K=keyMap(sh),box=Q('#rsBrief'),D=docFor(c.id),N=C().GP?.notes?.[c.id];
-  if(!s.clubs?.length){box.innerHTML=`<div class="rsC" style="max-width:640px;margin:40px auto"><h3>Import your shots first</h3><p>The brief plans every hole from your own TrackMan shots. Add them on the Data tab, then come back.</p></div>`;return}
-  if(!N&&!(c.id in (C().GP?.notes||{})))C().gpLoadNotes?.(c.id).then(()=>{if(TAB==='brief')brief()});
+  if(!s.clubs?.length){box.innerHTML=`<div class="rsC" style="max-width:640px;margin:40px auto"><h3>Import your shots first</h3><p>The brief plans every hole from your own TrackMan shots. Add them on the Data tab, then come back.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="import">Import your shots</button><button type="button" class="btn" data-act="sample">Try the sample golfer</button></div></div>`;return}
+  /* ask for the saved notes once per course and connection; repaint only when notes came back (without a database the answer is never cached, and repainting on every answer looped forever) */
+  const nk=c.id+'|'+(s.db?1:0);if(!N&&!(c.id in (C().GP?.notes||{}))&&!NQ[nk]&&C().gpLoadNotes){NQ[nk]=1;C().gpLoadNotes(c.id).then(v=>{if(v&&TAB==='brief'&&S().course.id===c.id)brief()}).catch(()=>{})}
   const keys=[...(N?.keys||[])],big=[...s.clubs].filter(k=>Math.abs(k.bias)>=5).sort((a,b)=>Math.abs(b.bias)-Math.abs(a.bias)).slice(0,3).map(k=>`${k.name} ${Math.round(Math.abs(k.bias))} ${k.bias<0?'L':'R'}`);
   if(big.length)keys.push(`Biggest average misses in your bag: ${big.join(', ')}. The aims already allow for them.`);
   if(!c.features)keys.push('No hazards mapped on this course yet: clubs come from yardages and your dispersion only.');

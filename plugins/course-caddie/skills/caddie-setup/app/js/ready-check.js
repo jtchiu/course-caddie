@@ -63,9 +63,9 @@ function cOffline(){const O=window.__ccOff,c=course();const nm=c?c.name:'the cou
   if(!O)return{...it,ok:null,level:'wait',detail:'Offline mode is not loaded.',fix:null,fixLabel:null};
   if(busy.offline)return{...it,ok:null,level:'wait',detail:`Saving ${nm} and your data on this phone…`,fix:null,fixLabel:null};
   const w=O.state&&O.state.warmed,maps=w&&(w.rows||[]).find(r=>r[0]==='Course maps'),mapsOk=maps&&!/not saved/.test(String(maps[1]));
-  if(!w)return{...it,ok:false,level:'bad',detail:warmErr||`Nothing saved on this phone yet. Tap to save ${nm} and your data while you have signal.`};
-  if(!today(w.at))return{...it,ok:false,level:'bad',detail:warmErr||`Last saved ${ago(w.at)}. Save again today, with signal, so scores and shots from the course keep working.`};
-  if(!w.fresh||!mapsOk)return{...it,ok:false,level:'warn',detail:warmErr||`Saved ${ago(w.at)} but with no signal, so it may be an older copy. Save again with a bar or two.`};
+  if(!w)return{...it,ok:false,level:'bad',fail:!!warmErr,detail:warmErr||`Nothing saved on this phone yet. Tap to save ${nm} and your data while you have signal.`};
+  if(!today(w.at))return{...it,ok:false,level:'bad',fail:!!warmErr,detail:warmErr||`Last saved ${ago(w.at)}. Save again today, with signal, so scores and shots from the course keep working.`};
+  if(!w.fresh||!mapsOk)return{...it,ok:false,level:'warn',fail:!!warmErr,detail:warmErr||`Saved ${ago(w.at)} but with no signal, so it may be an older copy. Save again with a bar or two.`};
   return{...it,ok:true,level:'ok',detail:`${nm} and your data saved ${ago(w.at)}`,fix:null,fixLabel:null}}
 async function fixOffline(){const O=window.__ccOff;if(!O||busy.offline)return;
   if(!navigator.onLine){warmErr='No signal right now. Save when you have a bar or two.';notify();return}
@@ -76,17 +76,23 @@ function cSync(){const O=window.__ccOff;const it={id:'sync',label:'Everything sy
   const n=O.pending(),st=O.state||{},f=(st.failed||[]).length;
   if(busy.sync||st.flushing)return{...it,ok:null,level:'wait',detail:`Sending ${n} change${n===1?'':'s'} to your account…`,fix:null,fixLabel:null};
   if(n)return{...it,ok:false,level:'warn',detail:`${n} change${n>1?'s':''} saved on this phone, not yet in your account.`+(navigator.onLine?'':' They sync on their own when you get a signal.')};
-  if(f)return{...it,ok:false,level:'warn',detail:`${f} change${f>1?'s were':' was'} refused by your account and kept off the queue. Open Play without signal for details.`,fixLabel:'Details',fix:()=>{closeDlg();Q('#offBtn')?.click()||Q('#offPill')?.click()}};
+  if(f)return{...it,ok:false,level:'warn',fail:true,detail:`${f} change${f>1?'s were':' was'} refused by your account and kept off the queue. Open Play without signal for details.`,fixLabel:'Details',fix:()=>{closeDlg();Q('#offBtn')?.click()||Q('#offPill')?.click()}};
   return{...it,ok:true,level:'ok',detail:st.lastSync?`Last sync ${ago(st.lastSync)}`:'Nothing waiting',fix:null,fixLabel:null}}
 async function fixSync(){const O=window.__ccOff;if(!O)return;if(!navigator.onLine){notify();return}busy.sync=1;notify();try{await O.flush()}catch(e){}busy.sync=0;notify()}
 
+/* how to allow location, for the device in hand */
+const touch=matchMedia('(pointer:coarse)').matches;
+function allowHow(){const ua=navigator.userAgent||'';
+  if(/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1))return'iPhone Settings, Claude, Location: While Using';
+  if(/Android/.test(ua))return'phone Settings, Apps, Claude or your browser, Permissions, Location';
+  return'allow Location for this site in your browser’s address bar'}
 function cGps(){const c=course(),it={id:'gps',label:'GPS on this course',fixLabel:'Check GPS',fix:fixGps};
   if(policyOff()||!navigator.geolocation)return{...it,ok:true,level:'warn',detail:'Optional. This viewer doesn’t pass your location to the page, so type yards with Yards or tap the map.'};
   if(c&&(!c.origin||c.demo))return{...it,ok:true,level:'warn',detail:`${c.name} has no GPS coordinates (traced from a plan), so tap the map to place your ball.`,fixLabel:null,fix:null};
   const g=gpsLast;
-  if(!g)return{...it,ok:true,level:'warn',detail:'Optional. No location yet: tap to check GPS, or type yards with Yards.'};
-  if(g.err!=null){const why=g.err===1?'Location was refused':g.err===3?'Location timed out':'No position from the phone';
-    return{...it,ok:true,level:'warn',detail:`Optional. ${why} ${ago(g.at)}, so type yards with Yards or tap the map. Tap to check again${g.err===1?' (iPhone Settings, Claude, Location: While Using)':', outside'}.`}}
+  if(!g)return{...it,ok:true,level:'warn',detail:`Optional. No location yet: ${touch?'tap':'click'} to check GPS, or type yards with Yards.`};
+  if(g.err!=null){const why=g.err===1?'Location was refused':g.err===3?'Location timed out':touch?'No position from the phone':'No position from this computer';
+    return{...it,ok:true,level:'warn',detail:`Optional. ${why} ${ago(g.at)}, so type yards with Yards or tap the map. ${touch?'Tap':'Click'} to check again${g.err===1?' ('+allowHow()+')':', outside'}.`}}
   const acc=Math.round((g.acc||0)*YD),when=ago(g.at);
   if(!c)return{...it,ok:!!today(g.at),level:today(g.at)?'ok':'bad',detail:`Last fix ${when}, ±${acc} yds`};
   const L=window.__ccGps&&window.__ccGps.locate(c,g.lat,g.lon);
@@ -109,7 +115,7 @@ const ready=()=>!items().some(x=>x.ok===false);
 
 /* ---------- change notification ---------- */
 const subs=new Set();let lastKey='',tm=0;
-const key=a=>a.map(x=>x.id+':'+x.ok+':'+x.level+':'+x.detail).join('|');
+const key=a=>a.map(x=>x.id+':'+x.ok+':'+x.level+':'+(x.fail?1:0)+':'+x.detail).join('|');
 function notify(){const a=items(),k=key(a);if(k===lastKey)return a;lastKey=k;
   for(const f of subs){try{f(a)}catch(e){}}
   try{window.dispatchEvent(new CustomEvent('cc:ready',{detail:{items:a,ready:!a.some(x=>x.ok===false)}}))}catch(e){}
@@ -129,7 +135,7 @@ const css=`.rcList{display:flex;flex-direction:column;gap:0;margin:0}
 .rcRow{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:4px 12px;width:100%;padding:12px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .rcRow:last-child{border-bottom:0}.rcRow[disabled]{cursor:default}.rcRow:not([disabled]):hover{background:var(--soft)}
 .rcRow i{width:10px;height:10px;border-radius:50%;background:var(--mute);grid-row:1/3}
-.rcRow[data-l=ok] i{background:#4F8A5B}.rcRow[data-l=warn] i{background:#D49A2A}.rcRow[data-l=bad] i{background:#C0533A}
+.rcRow[data-l=ok] i{background:#4F8A5B}.rcRow[data-l=warn] i{background:#D49A2A}.rcRow[data-l=todo] i{background:none;box-shadow:inset 0 0 0 1.6px var(--mute)}.rcRow[data-f] i{background:#C0533A;box-shadow:none}
 .rcRow[data-l=wait] i{background:var(--mute);animation:rcP 1.2s ease-in-out infinite}@keyframes rcP{50%{opacity:.3}}
 .rcRow b{font-weight:600;font-size:15px}.rcRow small{grid-column:2;color:var(--mute);font-size:13.5px;line-height:1.35}
 .rcRow em{grid-row:1/3;grid-column:3;font-style:normal;font-size:14px;font-weight:600;color:var(--acc);white-space:nowrap}
@@ -144,7 +150,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>${css}</style>`);
 function listHtml(a){const bad=a.filter(x=>x.ok===false).length,wait=a.some(x=>x.ok==null);
   const head=bad?`${bad} thing${bad>1?'s':''} to sort before you tee off`:wait?'Checking…':'Ready to play';
   return`<p class="rcHead" data-r="${bad||wait?'no':'yes'}" role="status">${esc(head)}</p><div class="rcList">`+a.map(x=>
-    `<button type="button" class="rcRow" data-rc="${x.id}" data-l="${x.level}"${x.fix?'':' disabled'}><i></i><b>${esc(x.label)}</b><small>${esc(x.detail||'')}</small>${x.fix&&x.fixLabel?`<em>${esc(x.fixLabel)}</em>`:''}</button>`).join('')+'</div>'}
+    `<button type="button" class="rcRow" data-rc="${x.id}" data-l="${x.level==='bad'?'todo':x.level}"${x.fail?' data-f="1"':''}${x.fix?'':' disabled'}><i></i><b>${esc(x.label)}</b><small>${esc(x.detail||'')}</small>${x.fix&&x.fixLabel?`<em>${esc(x.fixLabel)}</em>`:''}</button>`).join('')+'</div>'}
 function render(el){if(!el)return()=>{};const paint=a=>{el.innerHTML=listHtml(a||items())};paint();
   if(!el.__rc){el.__rc=1;el.addEventListener('click',e=>{const b=e.target.closest('.rcRow');if(!b||b.disabled)return;const x=items().find(i=>i.id===b.dataset.rc);if(x&&x.fix)x.fix()})}
   const off=onChange(paint);return off}
