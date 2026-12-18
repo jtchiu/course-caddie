@@ -139,6 +139,12 @@ def main():
         full, _ = call('get_swing_analysis', id='2026-12-18-7iron-dtl')
         assert full['tempo']['ratio'] == 3.0 and full['club_group'] == 'mid_irons' and full['schema'] == sm.ANALYSIS
 
+        # the same export as session docs and as a CSV counts once
+        doc = server.trackman_to_docs.parse(open(os.path.join(d, 'trackman', 'range-2026-12-01.csv')).read(), 'range-2026-12-01.csv')
+        one = call('get_club_delivery', club='7Iron')[0]
+        json.dump([doc], open(os.path.join(d, 'sessions.json'), 'w'))
+        assert call('get_club_delivery', club='7Iron')[0]['shots'] == one['shots']
+        os.remove(os.path.join(d, 'sessions.json'))
         t, err = call('get_club_delivery', club='Putter')
         assert err and 'clubs with data: 7Iron, Driver' in t
         shutil.rmtree(os.path.join(d, 'trackman'))
