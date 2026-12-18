@@ -35,7 +35,7 @@ def sessions(store):
     if os.path.exists(p):
         prefs = os.path.join(store.root, 'prefs.json')
         rows += swing_tm.load(p, prefs if os.path.exists(prefs) else None)
-    key = lambda x: tuple(x.get(k) for k in ('date', 'club', 'shot', 'carry', 'ballSpeed'))
+    key = lambda x: tuple(x.get(k) for k in trackman_to_docs.COLS if k != 'session')  # every measured value
     seen = {key(r) for r in rows}  # a CSV that is also in sessions.json must not count twice
     for f in sorted(glob.glob(os.path.join(store.root, 'trackman', '*.csv'))):
         try:
