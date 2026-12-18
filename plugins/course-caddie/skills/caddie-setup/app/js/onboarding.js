@@ -196,7 +196,8 @@ function bubble(cls,t){const d=document.createElement('div');d.className='akMsg 
 /* no chat here: the example questions stay and each opens Claude with the question and the golfer's data filled in */
 function noChat(why){const f=Q('#akForm');if(f)f.hidden=true;Q('#ask')?.classList.add('akNoChat');Q('#akOpen')?.classList.add('pri');
   Q('#akNote').textContent=why||'Chat isn\'t available in this view. Pick a question or open Claude: it starts a new chat with your bag and game already filled in.'}
-function askOut(q){const t=`${q}\n\n${summaryText().replace(/\n\nBe my caddie and coach\.[\s\S]*$/,'')}`.slice(0,6000);
+function askOut(q){let h='';try{h=`The hole on screen: ${JSON.stringify(hole())}\n\n`}catch(e){}
+  const t=`${q}\n\n${h}${summaryText().replace(/\n\nBe my caddie and coach\.[\s\S]*$/,'')}`.slice(0,6000);
   copy(t,Q('#akMsg'),'Question and your data copied, in case the new chat opens empty.');
   window.open('https://claude.ai/new?q='+encodeURIComponent(t),'_blank','noopener')}
 async function ask(text){
