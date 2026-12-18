@@ -105,6 +105,8 @@ def main():
         a = analysis(b['saved'])
         for change, want in ((lambda x: x.pop('saw_video'), 'saw_video: required'),
                              (lambda x: x.update(baseline_id='nope'), "no baseline 'nope'"),
+                             (lambda x: x.update(club='Driver'), 'is mid_irons dtl, this swing is driver dtl'),
+                             (lambda x: x.update(view='fo'), 'this swing is mid_irons fo'),
                              (lambda x: x.pop('baseline_id'), 'baseline_id: required when segments carry a drift grade'),
                              (lambda x: x['segments'].pop(0), 'no entry for phase address'),
                              (lambda x: x['segments'][-1].pop('direction'), 'segments[10].direction: required'),

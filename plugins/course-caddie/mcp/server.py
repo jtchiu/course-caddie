@@ -130,8 +130,13 @@ def t_delivery(a, store):
 def t_save(a, store):
     d = a.get('analysis')
     errs = sm.check_analysis(d)
-    if not errs and d.get('baseline_id') and not store.get('baselines', d['baseline_id']):
-        errs.append(f'baseline_id: no baseline {d["baseline_id"]!r}')
+    if not errs and d.get('baseline_id'):
+        b, g = store.get('baselines', d['baseline_id']), sm.finish(d, 'analysis')['club_group']
+        if not b:
+            errs.append(f'baseline_id: no baseline {d["baseline_id"]!r}')
+        elif (b.get('club_group'), b.get('view')) != (g, d['view']):
+            errs.append(f'baseline_id: {d["baseline_id"]!r} is {b.get("club_group")} {b.get("view")}, '
+                        f'this swing is {g} {d["view"]}; use a baseline for the same club group and view')
     if errs:
         raise Fail('analysis not saved:\n- ' + '\n- '.join(errs))
     d = sm.finish(d, 'analysis')
