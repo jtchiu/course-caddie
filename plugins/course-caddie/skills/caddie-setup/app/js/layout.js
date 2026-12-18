@@ -309,6 +309,7 @@ document.head.insertAdjacentHTML('beforeend',`<style id="uxMap">
 .tools .tSeg .btn{background:transparent;border-color:transparent;box-shadow:none;min-height:38px}
 .tools .tSeg .btn[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
 .tools .tSeg+.btn{margin-left:8px}
+.mapRow{pointer-events:none}.mapRow .mapInfo{pointer-events:auto}
 .mapInfo{position:relative;display:none}
 @media(min-width:901px){.mapInfo:not([hidden]){display:inline-flex}.mapfoot{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.mapfoot .mapRow{display:flex;align-items:center;gap:6px;max-width:100%}}
 .mapInfo>button{width:32px;height:32px;border-radius:50%;border:0;background:var(--over);color:var(--ink);font:600 15px/1 inherit;cursor:pointer;display:grid;place-items:center;position:relative}
