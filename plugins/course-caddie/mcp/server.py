@@ -149,7 +149,7 @@ def t_save(a, store):
 
 
 def t_list(a, store):
-    g = a.get('club_group') or (sm.club_group(a['club']) if a.get('club') else None)
+    g = a.get('club_group')  # a club alone matches by name, so full and partial wedge swings both show
     ck = lambda c: sm.slug(c).replace('-', '')
     k = ck(a['club']) if a.get('club') and not a.get('club_group') else None
     L = [d for d in store.all('analyses')

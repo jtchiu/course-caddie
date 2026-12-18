@@ -143,6 +143,7 @@ def main():
         pw = dict(analysis(wb['saved']), club='56Wedge', swing='partial', date='2026-12-01')
         assert call('save_swing_analysis', analysis=pw)[0]['club_group'] == 'wedges_partial'
         assert 'this swing is wedges_full dtl' in call('save_swing_analysis', analysis=dict(pw, swing='full'))[0]
+        assert [x['club_group'] for x in call('list_swing_analyses', club='56 Wedge')[0]['analyses']] == ['wedges_partial']
         full, _ = call('get_swing_analysis', id='2026-12-18-7iron-dtl')
         assert full['tempo']['ratio'] == 3.0 and full['club_group'] == 'mid_irons' and full['schema'] == sm.ANALYSIS
 
