@@ -53,6 +53,7 @@ a.btn{display:inline-flex;align-items:center;color:var(--ink);text-decoration:no
 .akForm textarea{flex:1;min-height:48px;max-height:160px;resize:vertical;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:16px}
 .akForm textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .akNote{font-size:13px;color:var(--mute);margin:0}
+#ask.akNoChat .akLog{margin-bottom:12px}#ask.akNoChat .akChips::before{content:"Try asking";flex:0 0 100%;font-size:13px;color:var(--mute)}#ask.akNoChat .akOut{margin-top:12px}.akChips .btn{min-height:44px;text-align:left}
 .akOut{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 @media(max-width:900px){.akForm{bottom:calc(72px + env(safe-area-inset-bottom,0px))}#ask .wrap{padding-bottom:96px}}
 @media(max-width:600px){.ldTop{grid-template-columns:26px minmax(0,1fr)}.ldN{grid-column:2}.ldList details{margin-left:0}}
@@ -192,10 +193,14 @@ function mountAsk(){
   Q('#akIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();Q('#akForm').requestSubmit()}});
 }
 function bubble(cls,t){const d=document.createElement('div');d.className='akMsg '+cls;d.textContent=t;Q('#akLog').appendChild(d);d.scrollIntoView({block:'end',behavior:'smooth'});return d}
-function noChat(why){const f=Q('#akForm');if(f)f.hidden=true;const c=Q('#akChips');if(c)c.hidden=true;const lg=Q('#akLog');if(lg&&!lg.querySelector('.akMsg'))lg.hidden=true;Q('#akOpen')?.classList.add('pri');
-  Q('#akNote').textContent=why||'Chat isn\'t available in this view. Open Claude instead: it starts a new chat with your bag and game already filled in.'}
+/* no chat here: the example questions stay and each opens Claude with the question and the golfer's data filled in */
+function noChat(why){const f=Q('#akForm');if(f)f.hidden=true;Q('#ask')?.classList.add('akNoChat');Q('#akOpen')?.classList.add('pri');
+  Q('#akNote').textContent=why||'Chat isn\'t available in this view. Pick a question or open Claude: it starts a new chat with your bag and game already filled in.'}
+function askOut(q){const t=`${q}\n\n${summaryText().replace(/\n\nBe my caddie and coach\.[\s\S]*$/,'')}`.slice(0,6000);
+  copy(t,Q('#akMsg'),'Question and your data copied, in case the new chat opens empty.');
+  window.open('https://claude.ai/new?q='+encodeURIComponent(t),'_blank','noopener')}
 async function ask(text){
-  if(busy)return;if(!sample){noChat();return}
+  if(busy)return;if(!sample){noChat();askOut(text);return}
   busy=true;Q('#akSend').disabled=true;Q('#akChips')?.remove();
   bubble('u',text);const a=bubble('a wait','Thinking…');
   hist.push({role:'user',content:text});

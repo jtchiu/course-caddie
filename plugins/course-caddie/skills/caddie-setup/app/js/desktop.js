@@ -19,11 +19,12 @@ const RAIL=92;
 const css=`
 .dkSide{display:contents}
 #dkAsk{display:none}
+/* Home and Trips are destinations like the tabs: the rail shows which one is open, at every width */
+body.dk-ov nav.rail button[aria-selected=true]{background:transparent;color:var(--mute)}
+nav.rail .wsRail[aria-current=page]{background:var(--panel);color:var(--ink)}
 @media(min-width:901px){
  /* ---- full-window pages open beside the rail ---- */
  #ws,#pm,#tv{left:${RAIL}px}
- body.dk-ov nav.rail button[aria-selected=true]{background:transparent;color:var(--mute)}
- nav.rail .wsRail[aria-current=page]{background:var(--panel);color:var(--ink)}
 
  /* ---- Home ---- */
  #ws .wsIn{max-width:1160px;padding:36px 40px 40px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(340px,1fr);gap:16px 24px;align-content:start;align-items:start}
@@ -58,11 +59,13 @@ const css=`
  #tv .tvTop h2{font-size:30px}
  #tv .go{position:static;background:none;padding:6px 0 0;grid-template-columns:minmax(0,360px) auto;justify-content:start;align-items:center;gap:12px}
  #tv .tvC{padding:16px 18px}
+ /* Trips is a rail destination here, so it needs no Close */
+ #tv .tvTop [data-a=close]{display:none}
 }
 @media(min-width:1200px){
  /* ---- My bag: cards under the chart pair up ---- */
- #bag .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;grid-template-areas:"h h" "p p" "r r" "b b" "gr curve" "rl curve" "wm wm"}
- #bag .wrap>h2{grid-area:h}#bag .wrap>#bagSub{grid-area:p}#bag .wrap>.row{grid-area:r}#bag .wrap>.bag{grid-area:b}
+ #bag .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;grid-template-areas:"h h" "p p" "ph ph" "r r" "b b" "gr curve" "rl curve" "wm wm"}
+ #bag .wrap>h2{grid-area:h}#bag .wrap>#bagSub{grid-area:p}#bag .wrap>#bagSub+details.how{grid-area:ph}#bag .wrap>.row{grid-area:r}#bag .wrap>.bag{grid-area:b}
  #bag .wrap>*{grid-column:1/-1}
  #bag .wrap>.card{margin-top:16px!important}
  #bag #grCard{grid-area:gr;grid-column:auto}
@@ -126,12 +129,13 @@ const open=id=>{const e=Q(id);return!!e&&!e.hidden};
 function railState(){const ws=open('#ws'),pm=open('#pm'),tv=open('#tv');
   document.body.classList.toggle('dk-ov',ws||pm||tv);
   const h=Q('#wsRail'),t=Q('#tvRail');
-  if(h){if(!tv&&(ws||pm))h.setAttribute('aria-current','page');else h.removeAttribute('aria-current')}
+  /* phones have no Trips tab: Trips opens from Home, so Home stays lit */
+  if(h){if((!tv&&(ws||pm))||(tv&&!desk.matches))h.setAttribute('aria-current','page');else h.removeAttribute('aria-current')}
   if(t){if(tv)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}}
 const mo=new MutationObserver(railState);
 for(const id of ['#ws','#pm','#tv'])if(Q(id))mo.observe(Q(id),{attributes:true,attributeFilter:['hidden']});
 railState();
-Q('nav.rail')?.addEventListener('click',e=>{if(!desk.matches)return;
+Q('nav.rail')?.addEventListener('click',e=>{
   const tab=e.target.closest('[data-tab]'),home=e.target.closest('#wsRail'),trips=e.target.closest('#tvRail');
   if(tab){if(open('#tv'))window.__ccTrip?.close();if(open('#pm'))window.__ccPractice?.close();
     const ws=Q('#ws');if(ws&&!ws.hidden){ws.hidden=true;document.documentElement.style.overflow='';setTimeout(()=>window.__ccRefresh?.(),0)}}

@@ -40,9 +40,32 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #ws .wsRow:not(:disabled):hover{background:var(--soft)}
 #ws .wsRow i{width:18px;height:18px;border-radius:50%;border:1.6px solid var(--mute)}
 #ws .wsRow i.y{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 3px var(--panel)}
-#ws .wsRow i.n{border-color:var(--bad)}
+#ws .wsRow i.n{border-color:var(--bad);background:var(--bad);box-shadow:inset 0 0 0 3px var(--panel)}
 #ws .wsRow small{display:block;color:var(--mute);font-size:13px}
 #ws .wsRow em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+#ws .wsRow em.act{display:inline-flex;align-items:center;min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);font-size:14px;font-weight:500}
+#ws .wsRow:hover em.act{border-color:var(--mute)}
+#ws .wsKeys .wsHole{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;margin:0 2px;padding:0 9px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);font:inherit;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;vertical-align:middle}
+#ws .wsKeys .wsHole::after{content:"";position:absolute;inset:-6px -4px}
+#ws .wsKeys .wsHole:hover{border-color:var(--mute)}
+#ws .wsKeys li{line-height:2.4}
+#ws .wsTodo{display:none}
+#ws .wsH{font-size:22px;font-weight:500;line-height:1.2;letter-spacing:-.01em;margin:0 0 6px}
+#ws .wsLead{font-size:15px;line-height:1.45;margin:0;max-width:60ch}
+#ws .wsFirst{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#ws .wsFirst .btn{min-height:48px;padding:0 20px;font-size:16px}
+/* first run: nothing to plan yet, so the pre-round controls wait until there are shots */
+#ws.wsEmpty .wsIn>.wsC:not(#wsPlan),#ws.wsEmpty .dkSide>*:not(.wsGo),#ws.wsEmpty #wsStart,#ws.wsEmpty #wsTodo{display:none!important}
+#ws.wsEmpty #wsPlan{padding:22px 20px}
+@media(max-width:900px){
+ /* the tab bar's Play does what "Just look at the map" did */
+ #ws .wsSkip{display:none}
+ #ws .wsTodo:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 6px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+ #ws .wsTodo span{color:var(--acc);font-weight:600}
+ #ws .wsGo{padding-bottom:12px;margin-bottom:-34px}
+ #ws.wsEmpty .wsGo{display:none}
+ #ws .pmSeg button{min-height:44px}
+}
 #ws .wsGo{margin-top:auto;display:grid;gap:4px;padding-top:10px;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 14px);margin-bottom:calc(-1 * max(34px,calc(16px + env(safe-area-inset-bottom,0px))));padding-bottom:max(20px,calc(8px + env(safe-area-inset-bottom,0px)))}
 #ws .wsTrip{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 #ws .wsStart{min-height:56px;border:0;border-radius:16px;background:var(--acc);color:var(--accInk);font:inherit;font-size:17px;font-weight:600;cursor:pointer}
@@ -51,15 +74,16 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #ws .wsLast{font-size:14px;color:var(--mute);padding:0 4px}
 #ws .wsLast b{color:var(--ink);font-weight:500}
 @media(min-width:901px){#ws .wsIn{padding-top:40px}}
+@media(min-width:901px){#ws.wsEmpty .wsIn{display:flex;align-items:stretch;max-width:720px}#ws.wsEmpty #wsPlan{padding:28px}#ws.wsEmpty .wsH{font-size:28px}#ws.wsEmpty .wsGo{margin-top:4px;justify-items:start}}
 </style>`);
-document.body.insertAdjacentHTML('beforeend',`<div id="ws" role="dialog" aria-modal="true" aria-label="Welcome" hidden><div class="wsIn">
+document.body.insertAdjacentHTML('beforeend',`<div id="ws" role="region" aria-label="Home" hidden><div class="wsIn">
 <div class="wsTop"><b>Course Caddie</b><span id="wsDate"></span></div>
 <div class="wsC"><div class="wsCourse"><div><h2 id="wsName">Loading courses…</h2><div class="wsK" id="wsWhere"></div></div><button class="btn wsChg" id="wsChg" type="button">Change</button></div><div class="wsChips" id="wsTees" role="group" aria-label="Tee box"></div><p class="wsSub" id="wsTeeNote" hidden></p><div class="wsChips" id="wsNine" role="group" aria-label="Holes"></div><div class="wsTrip" id="wsTrip" hidden></div></div>
 <div class="wsC" id="wsPlan"><p class="wsSub">Working out today's target…</p></div>
 <div class="wsC" id="wsCk"></div>
 <div class="wsC" id="wsReadyC"><div class="wsLbl">Before you tee off</div><div id="wsReady" class="wsRows"></div></div>
 <div class="wsLast" id="wsLast" hidden></div>
-<div class="wsGo"><button class="wsStart" id="wsStart" type="button">Start round</button><button class="wsSkip" id="wsSkip" type="button">Just look at the map</button></div>
+<div class="wsGo"><button type="button" class="wsTodo" id="wsTodo" hidden></button><button class="wsStart" id="wsStart" type="button">Start round</button><button class="wsSkip" id="wsSkip" type="button">Just look at the map</button></div>
 </div></div>`);
 const el=Q('#ws');let here=null,planT=0,planKey='',readyUnsub=null,nine=null;/* null = all holes, 'front' or 'back' */
 
@@ -115,12 +139,12 @@ function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
   if(!s?.course){box.innerHTML='<p class="wsSub">Loading…</p>';return}
   if(L&&L.course===s.course.id){const done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);
     box.innerHTML=`<div class="wsK">Round in progress</div><div class="wsTgt"><b>${done.length?tot:L.target}</b><span>${done.length?`thru ${done.length}, ${Math.round(tot-tg)===0?'on plan':Math.abs(Math.round(tot-tg))+(tot>tg?' behind plan':' ahead of plan')}`:'target'}</span></div><p class="wsSub">${done.length?`Target ${L.target} · `:''}${esc(L.tee)} tees</p>`;return}
-  if(!s.clubs?.length){box.innerHTML=`<div class="wsK">Today's target</div><p class="wsSub" style="color:var(--ink)">Load your TrackMan shots and the caddie works out a target and a plan for every hole.</p><div class="wsChips"><button type="button" data-ws-go="data">Load my data</button></div>`;return}
+  if(!s.clubs?.length){box.dataset.ok='';planKey='';box.innerHTML=`<h2 class="wsH">Start with your own shots</h2><p class="wsLead">Import your TrackMan shot exports (.csv) and the caddie works out your real distances, a target score and a plan for every hole. No files yet? The sample golfer shows how it all works.</p><div class="wsFirst"><button type="button" class="btn pri" data-act="import">Import your shots</button><button type="button" class="btn" data-act="sample">Try the sample golfer</button></div>`;return}
   const key=planSig()+'|'+nine;if(key===planKey&&box.dataset.ok)return;
   planKey=key;box.dataset.ok='';box.innerHTML='<p class="wsSub">Working out today’s target…</p>';clearTimeout(planT);
   planT=setTimeout(()=>{let P=null;try{P=R()?.sheet?.({nine})}catch(e){console.warn('welcome plan',e)}
     if(!P){box.innerHTML='<p class="wsSub">No plan for this course yet.</p>';return}
-    const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<a data-ws-hole="${n}">${n}</a>`;
+    const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<button type="button" class="wsHole" data-ws-hole="${n}" aria-label="Hole ${n}">${n}</button>`;
     box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
       `<p class="wsSub">${P.hist?`Real rounds ${Math.round(P.hist.v)} · potential ${Math.round(P.exp)}${P.hist.sim?` · TrackMan rounds here ${Math.round(P.hist.sim.v)}`:''}`:`Your potential from the plan · load 18Birdies rounds to add how you really score`}</p>`+
       `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: ${tw(Math.max(...d.map(k=>k.t-k.par)))} there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
@@ -145,8 +169,11 @@ function fallbackItems(){const s=S(),off=window.__ccOff,w=off?.state?.warmed,tod
 function paintReady(){const box=Q('#wsReady'),rd=window.__ccReady;
   if(rd&&!readyUnsub&&rd.onChange){readyUnsub=rd.onChange(()=>{if(!el.hidden)paintReady()})||true}
   const items=rd?.items?rd.items():fallbackItems();
-  box.innerHTML=items.map((x,i)=>`<button type="button" class="wsRow" data-i="${i}"${x.fix?'':' disabled'}><i class="${x.ok===true&&x.level!=='warn'?'y':x.ok===false?'n':''}" aria-hidden="true"></i><span>${esc(x.label)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</span><em>${x.ok===true&&x.level==='warn'?(x.fix?esc(x.fixLabel||'Open'):'Optional'):x.ok===true?'Done':x.fix?esc(x.fixLabel||'Open'):''}</em></button>`).join('');
-  box._items=items;Q('#wsReadyC').hidden=!items.length}
+  box.innerHTML=items.map((x,i)=>`<button type="button" class="wsRow" data-i="${i}"${x.fix?'':' disabled'}><i class="${x.ok===true&&x.level!=='warn'?'y':x.fail?'n':''}" aria-hidden="true"></i><span>${esc(x.label)}${x.detail?`<small>${esc(x.detail)}</small>`:''}</span>${x.fix&&!(x.ok===true&&x.level!=='warn')?`<em class="act">${esc(x.fixLabel||'Open')}</em>`:`<em>${x.ok===true&&x.level==='warn'?'Optional':x.ok===true?'Done':''}</em>`}</button>`).join('');
+  box._items=items;Q('#wsReadyC').hidden=!items.length;
+  /* phones: the list sits below the fold, so say how much is left right above Start */
+  const n=items.filter(x=>x.ok===false).length,td=Q('#wsTodo');td.hidden=!n;td.innerHTML=n?`${n} to do before you tee off <span>Review</span>`:''}
+Q('#wsTodo').onclick=()=>Q('#wsReadyC').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 Q('#wsReady').addEventListener('click',e=>{const b=e.target.closest('.wsRow');if(!b)return;const x=Q('#wsReady')._items?.[+b.dataset.i];if(x?.fix)x.fix()});
 
 /* ---------- last round + start ---------- */
@@ -168,10 +195,12 @@ Q('#wsSkip').onclick=close;
 el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 
 /* ---------- open / close ---------- */
-function paint(){paintCourse();paintTrip();paintPlan();paintCk();paintReady();paintLast();paintGo()}
+function paint(){hadClubs=!!S()?.clubs?.length;el.classList.toggle('wsEmpty',!hadClubs&&!liveNow());paintCourse();paintTrip();paintPlan();paintCk();paintReady();paintLast();paintGo()}
 function locate(){if(here||!navigator.geolocation)return;
   const go=()=>navigator.geolocation.getCurrentPosition(p=>{here={lat:p.coords.latitude,lon:p.coords.longitude};if(!el.hidden)paintCourse()},()=>{},{timeout:10000,maximumAge:300000});
   try{navigator.permissions?.query({name:'geolocation'}).then(s=>{if(s.state!=='denied')go()},go)}catch(e){go()}}
+let hadClubs=false;
+setInterval(()=>{if(!el.hidden&&S()?.course&&!!S().clubs?.length!==hadClubs)paint()},400);/* shots arrived (import or sample) or left: redraw Home */
 setInterval(()=>{if(el.hidden||!S()?.course||!S().clubs?.length||liveNow())return;if(planSig()+'|'+nine!==planKey){const s=S();if(C().GP)C().GP.cache={};paintPlan()}},2000);
 function open(){Q('#wsDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
   for(const d of document.querySelectorAll('dialog[open]'))try{d.close()}catch(e){}
@@ -194,7 +223,6 @@ addEventListener('cc:profile',()=>{if(!el.hidden)paintCourse()});
 Q('#mcMenu')?.addEventListener('click',e=>{if(!e.target.closest('[data-ws]'))return;Q('#mcMenu').close();open()});
 {const r=Q('nav.rail .brand');if(r)r.insertAdjacentHTML('afterend','<button type="button" id="wsRail" class="wsRail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Home</button>')}
 Q('#wsRail')?.addEventListener('click',open);
-document.head.insertAdjacentHTML('beforeend','<style>@media(max-width:900px){#wsRail{display:none}}</style>');
 
 window.__ccWelcome={open,close:closeRaw};
 /* on launch: straight into today's round if one is going, else the welcome screen */
