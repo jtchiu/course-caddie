@@ -175,7 +175,7 @@ function leakLi(r){const s=r.shot,m=s?.miss;
 function render(){const card=ensure();if(!card)return;const R=rounds(),res=resolver(),clubs=(root.__cc?.S?.clubs)||[],sample=!!root.__cc?.S?.sampleOn;
   const A=HT.analyse(R,res,sample?[]:clubs);V.last=A;const sel=Q('#htSel'),body=Q('#htBody');
   if(!A.courses.some(c=>c.id===V.course))V.course='';
-  sel.innerHTML='<option value="">All mapped courses</option>'+A.courses.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} (${c.rounds} round${c.rounds===1?'':'s'})</option>`).join('');sel.value=V.course;sel.parentElement.hidden=A.courses.length<2;
+  sel.innerHTML='<option value="">All mapped courses</option>'+A.courses.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} (${c.rounds} round${c.rounds===1?'':'s'})</option>`).join('');sel.value=V.course;sel.parentElement.hidden=!A.courses.length;
   const skipped=A.skipped.reduce((s,x)=>s+x.rounds,0),skipTxt=skipped?` ${skipped} round${skipped===1?' is':'s are'} left out: ${A.skipped.slice(0,4).map(x=>`${esc(x.course)} (${x.rounds}, ${WHY[x.why]})`).join('; ')}${A.skipped.length>4?' and others':''}. Add a course on the Play tab's course picker to bring its rounds in.`:'';
   if(!A.holes){body.innerHTML=`<p class="empty-note" style="margin-top:8px">This needs rounds on a course the app has a map of, because 18Birdies does not export hole pars or yardages.${skipTxt}</p>`;return}
   const c=V.course?A.courses.find(x=>x.id===V.course):null,T=c||A,bl=c?c.blow:A.blow;
