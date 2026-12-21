@@ -155,15 +155,20 @@ def save_putting(d, store):
     d = store.put('putting', f'putting-{d["date"]}-{sm.slug(format(d["distance_ft"], "g"))}ft-{d["view"]}', d)
     out = dict(saved=d['id'], club_group='putter', repeatability=d['repeatability'])
     # the same clip analyzed again: do two reads of it agree?
-    runs = [x for x in near if d.get('source') and x.get('source') == d['source'] and len(x['strokes']) == len(d['strokes'])]
+    runs = [x for x in near if d.get('source') and x.get('source') == d['source']]
     if runs:
         x = runs[0]
         ch = sm.putting_change(d, x)['measures']
-        gap = lambda k: round(sum(abs(p[k] - q[k]) for p, q in zip(d['strokes'], x['strokes'])) / len(d['strokes']), 3)
-        differ = [k for k, v in ch.items() if v['change'] != 'same']
-        out['same_clip'] = dict(id=x['id'], model=x.get('model'), grades_agree=not differ, differ=differ,
+        n = [len(x['strokes']), len(d['strokes'])]
+
+        def gap(k):
+            g = [abs(p[k] - q[k]) for p, q in zip(d['strokes'], x['strokes']) if k in p and k in q]
+            return round(sum(g) / len(g), 3) if g and n[0] == n[1] else None
+        differ = ['strokes'] * (n[0] != n[1]) + [k for k, v in ch.items() if v['change'] != 'same']
+        out['same_clip'] = dict(id=x['id'], model=x.get('model'), strokes=n, grades_agree=not differ, differ=differ,
                                 mean_gap_s=dict(back_s=gap('back_s'), forward_s=gap('forward_s')))
-    before = [x for x in near if str(x.get('date')) < d['date']]
+    # the last clip up to this date; another read of this clip is not an earlier clip
+    before = [x for x in near if str(x.get('date')) <= d['date'] and x not in runs]
     if before:
         out['compared_with'] = sm.putting_change(d, before[0])
     return out

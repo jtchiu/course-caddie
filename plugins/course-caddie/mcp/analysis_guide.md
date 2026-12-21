@@ -136,8 +136,8 @@ You record the strokes; `save_swing_analysis` works out the spread for each meas
 
 Save it with `save_swing_analysis` (the `strokes` list marks it as a putting analysis; see `putting_example`). The reply carries:
 - `repeatability`: the graded spread per measure, and the make rate.
-- `compared_with`: the last earlier clip from the same distance (within a foot) and view: each measure `narrower`, `wider` or `same`, and the make rate before and after. After a drill the spread should narrow and the make rate rise.
-- `same_clip`: when this clip (same `source`) was analyzed before: whether the grades agree and how far apart the stroke times were. Analyze a golfer's first clip twice. If the grades disagree, tell the golfer the timing is not steady in this session and rely on what can be counted (head, lower body, outcome).
+- `compared_with`: the last clip before this one from the same distance (within a foot) and view, the same day included: each measure `narrower`, `wider` or `same`, and the make rate before and after. After a drill the spread should narrow and the make rate rise.
+- `same_clip`: when this clip (same `source`) was analyzed before: whether both reads counted the same number of putts, whether the grades agree and how far apart the stroke times were. Analyze a golfer's first clip twice. If the grades disagree, tell the golfer the timing is not steady in this session and rely on what can be counted (head, lower body, outcome).
 
 Answer in this order: putts made, what repeats, the least repeatable piece and how it shows in the misses, the drill and its goal, the change since the last clip from this distance, what to film next (the other view, a higher frame rate, the same distance again after the drill).
 

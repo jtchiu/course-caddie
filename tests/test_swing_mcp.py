@@ -73,7 +73,7 @@ def putting_checks(call, store):
                          (lambda x: x.pop('distance_ft'), 'distance_ft: required'),
                          (lambda x: x.update(strokes=x['strokes'][:4]), 'strokes: required, one entry per putt, at least 5'),
                          (lambda x: x['strokes'][2].update(n=7), 'strokes[2].n: must be 3'),
-                         (lambda x: x['strokes'][0].update(forward_s=0), 'strokes[0].forward_s: required'),
+                         (lambda x: x['strokes'][0].update(forward_s=0), 'strokes[0].forward_s: real seconds'),
                          (lambda x: x['strokes'][0].update(head=3), 'strokes[0].head: 3 is not one of'),
                          (lambda x: x['strokes'][0].update(head=True), 'strokes[0].head: True is not one of'),
                          (lambda x: x['strokes'][0].update(face_impact='shut'), "face_impact: 'shut'"),
@@ -134,6 +134,22 @@ def putting_checks(call, store):
     assert cw['measures']['forward_s']['change'] == 'narrower' and cw['measures']['forward_s']['before'] == 'varies clearly'
     assert cw['measures']['back_s']['change'] == 'same' and cw['measures']['head']['change'] == 'wider'
     assert cw['measures']['forward_s']['cv_pct'][0] > cw['measures']['forward_s']['cv_pct'][1]
+    # one impact hidden: the other nine are still graded
+    hid = putting(random.Random(9), date='2026-12-16', distance_ft=30, source='putts-c.mov')
+    del hid['strokes'][4]['forward_s']
+    sh, err = call('save_swing_analysis', analysis=hid)
+    assert not err and [sh['repeatability']['measures'][k]['n'] for k in ('back_s', 'forward_s', 'ratio')] == [10, 9, 9], sh
+    assert 'ratio' not in call('get_swing_analysis', id=sh['saved'])[0]['strokes'][4]
+    # a second read of that clip that counts 9 putts: reported as not agreeing
+    hid['strokes'] = hid['strokes'][:9]
+    for e in hid['strokes']:
+        e['result'] = 'made'
+    sc = call('save_swing_analysis', analysis=hid)[0]
+    assert sc['same_clip']['strokes'] == [10, 9] and not sc['same_clip']['grades_agree'] and 'compared_with' not in sc, sc
+    # before and after a drill on the same day: a different clip, so it is compared
+    hid.update(source='putts-d.mov')
+    sd = call('save_swing_analysis', analysis=hid)[0]
+    assert sd['compared_with']['id'] == sc['saved'] and 'same_clip' not in sd, sd
     # nothing varies: no priority or drill needed; a low frame rate is allowed for in the grade
     calm = putting(random.Random(8), date='2026-12-16', spread=.008, distance_ft=20, view='dtl', priority=None, drill=None)
     calm['capture']['fps'] = 30
@@ -145,13 +161,14 @@ def putting_checks(call, store):
     assert s4['repeatability']['measures']['forward_s']['frame_pct'] > 4
 
     L, _ = call('list_swing_analyses')
-    assert [x['id'] for x in L['putting']] == ['putting-2026-12-16-20ft-dtl', 'putting-2026-12-15-8-5ft-fo',
+    assert [x['id'] for x in L['putting']] == ['putting-2026-12-16-30ft-fo-3', 'putting-2026-12-16-30ft-fo-2', 'putting-2026-12-16-30ft-fo',
+                                              'putting-2026-12-16-20ft-dtl', 'putting-2026-12-15-8-5ft-fo',
                                               'putting-2026-12-01-8ft-fo-2', 'putting-2026-12-01-8ft-fo', 'putting-2026-11-20-8ft-fo']
-    assert len(L['analyses']) == before and L['putting'][1]['repeatability']['make_pct'] == 80 and L['putting'][1]['drill']
+    assert len(L['analyses']) == before and L['putting'][4]['repeatability']['make_pct'] == 80 and L['putting'][1]['drill']
     assert len(call('list_swing_analyses', club='Putter', distance_ft=8)[0]['putting']) == 4
     assert len(call('list_swing_analyses', club_group='putter', view='dtl')[0]['putting']) == 1
     assert call('list_swing_analyses', club='7 Iron')[0]['putting'] == [] and call('list_swing_analyses', club_group='driver')[0]['putting'] == []
-    assert len(call('get_analysis_guide', club='Putter', view='fo')[0]['putting']) == 4
+    assert len(call('get_analysis_guide', club='Putter', view='fo')[0]['putting']) == 7
 
 
 def main():
