@@ -48,3 +48,7 @@ One document per course and hole, id `<courseId>_<hole>` (a private map copy use
 - Mat sessions hide fat contact. Treat low point and attack angle with that in mind.
 - The app first drops shots logged under the wrong club (js/club-check.js: launch angle, spin per mph and ball speed fit another club far better than the tagged one; the plugin's `club_check.py` is the same test in Python). The rows stay stored as they are.
 - The app drops mishits per club (carry under 60% of the median, or far outside the carry/side spread) before it builds dispersion.
+
+## data/users/<id>/lists/swing
+
+One document per swing, written by the app (js/swing-notes.js, critique by js/swing-coach.js) or by the caddie-swing skill: `date`, `club`, `view` (`dtl`, `fo` or text), `say` (the golfer's own words), `summary`, `media` = list of `{id, type: video|image, name}` where the file is the artifact asset `/_blob/<id>`, `tm` (TrackMan medians for the club: `shots, face, path, f2p, attack, miss`), `strengths` and `findings` = lists of `{pos, t, text, better, conf}` (`t` = seconds into the video, `conf` = `likely` when TrackMan backs it, else `watch`), `fix`, `drills` = list of `{name, how, goal, for}`, `drill` (the first of them), `next`, `limits`, `clip` (id of the video that was read), `by`, `ts`. Swings waiting for a critique have `media` but no `fix` or `findings`.

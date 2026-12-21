@@ -21,7 +21,7 @@ Answers come from the golfer's **own** shots and rounds in their Course Caddie c
    - hole fixes by GPS: `db_list` `data/users/<id>/lists/geofix` (one doc per course id: `{id, course, holes:{n:{tee:{lat, lon, acc, n, ts, date, tee}, green:{...}}}}`; a `{cleared, ts}` entry means put back to the original map). The app moves that hole's tee or green centre to the fix and turns the rest of the hole with it.
    - partner games: `db_list` `data/users/<id>/lists/partygames` (one doc per live round: `{id, date, course, players:[{n, ix, me}], skins:{on, amt}, nassau:{on, amt, mate}, sc:{name:{hole:strokes}}, me:{hole:strokes}, holes:[{n, par, si}], rate:{slope, rating, tee}}`; partners' scores, never part of the golfer's own stats)
    - shots logged on the course (finish, miss tags): `db_list` `data/users/<id>/lists/shots` -> `shots.json`, and putts `db_list` `data/users/<id>/lists/putts` -> `putts.json`; pre-round putting warm-ups: `db_list` `data/users/<id>/lists/puttwarm` (one doc per date)
-   - swing notes from videos (`caddie-swing`): `db_list` `data/users/<id>/lists/swing` (`{date, club, view, summary, tm, findings[], fix, drill}`)
+   - swing notes from videos (`caddie-swing`): `db_list` `data/users/<id>/lists/swing` (`{date, club, view, summary, tm, strengths[], findings[], fix, drill, drills[]}`)
    - course holes and yardages: `read_file` `data/courses.json` on the slug, plus their own courses in `db_list` `data/users/<id>/lists/courses`
 3. Run `python3 -I scripts/caddie.py ...` from this skill's folder:
    - `bag --sessions sessions.json --prefs prefs.json [--oncourse oncourse.json] [--grass grass.json] [--days 90]`: carry, total, p10-p90, side bias and spread, % more than 10 yds left/right, gaps

@@ -7,6 +7,8 @@ description: Look at a golfer's swing video - pull address, top, impact and fini
 
 Claude cannot watch video. It reads **still frames**. This skill pulls the key positions out of a clip, looks at them, and checks what it sees against what TrackMan measured. Say this to the golfer once, plainly, before the findings.
 
+The golfer can also do this inside their app: **My game > Practice > Swing notes > Add a swing** stores the clip and Claude critiques it there. Use this skill when they send the clip in a chat, or want a closer look.
+
 ## 1. Get the clip and the camera angle
 
 - Best: one swing, phone on a tripod at hand height, 120 or 240 fps slow motion, the whole body and club in frame, a second still before and after the swing.
@@ -48,7 +50,7 @@ Use `reference/positions.md` for what each view can show. Rules:
 - Only call what a 2D frame can show: posture, ball position, grip as far as visible, lead wrist at the top, club position relative to the plane line, head and hip movement, shaft lean at impact, balance at the finish. Draw the reference lines in words ("the shaft at address runs from the ball through the belt buckle").
 - Frames **cannot** measure face angle, club path, attack angle, speed, or strike location to useful accuracy. Do not give degrees from a photo. Camera height and angle change what lines look like: if the camera is not at hand height on the target line (down the line) or square to the chest (face on), say how that limits the read.
 - One swing is one sample. A finding that the TrackMan pattern backs (dozens of shots) is solid; one that only this clip shows is "worth watching", not a fault.
-- Give **one** priority fix and **one** drill, tied to the miss that costs them the most (check their `caddie-ask` strokes-gained read if available). Two more observations at most.
+- Say what is good and worth keeping, two to four things to improve, **one** thing to work on first, and two or three drills tied to the miss that costs them the most (check their `caddie-ask` strokes-gained read if available). Each drill needs a goal they can count.
 
 ## 5. Save the note to their app
 
@@ -60,13 +62,19 @@ Write one document with `db_write` op `set` at `data/users/<id>/lists/swing/<YYY
  "tm":{"shots":19,"face":-0.5,"path":-0.7,"f2p":0.2,"attack":3.2,"miss":"63% >10 yds right: face +2.8, path -0.7"},
  "findings":[{"pos":"top","text":"Lead wrist cupped, face pointing behind you","conf":"likely"},
              {"pos":"impact","text":"Hands level with the ball, little shaft lean","conf":"watch"}],
+ "strengths":[{"pos":"impact","t":2.31,"text":"Head stays behind the ball."}],
  "fix":"Flatter lead wrist at the top so the face is square earlier.",
  "drill":{"name":"Lead-wrist pause drill","how":"Ten slow swings stopping at the top: check the lead wrist is flat, then hit 10 balls at 70%. On TrackMan, aim for face angle within 2° of path.","goal":"Face within 2° of path on 7 of 10"},
+ "drills":[{"name":"...","how":"...","goal":"...","for":"the finding it fixes"}],
+ "next":"what to film next",
+ "media":[{"id":"<opaque_id from upload_asset>","type":"video","name":"clip.mp4"}],
  "limits":"30 fps clip, camera a little high; face and path from TrackMan, not the video.",
  "ts":1765390000000}
 ```
 
-`view`: `dtl` (down the line) or `fo` (face on). `conf`: `likely` (TrackMan backs it) or `watch` (this clip only). Never store the video, frames or the golfer's name. The note shows on the app's **My game** tab under "Swing notes", next to the practice plan, where the golfer ticks off the drill each week.
+`view`: `dtl` (down the line) or `fo` (face on). `conf`: `likely` (TrackMan backs it) or `watch` (this clip only). `drill` is the first of `drills` (older readers use it). A finding can also have `t` (seconds into the video: the app makes it a link to that moment) and `better` (what to do instead).
+
+**The video.** Add `media` only when the golfer wants the clip in their app and `read_declaration` shows `assets`: upload it with `upload_asset` (MP4 or WebM, 32 MB at most) and store the `opaque_id`. If the app is shared (`read` is not `owner`), first tell them that someone with a file's direct link who can open the app could see it, and wait for their yes. When a note already has `media`, keep it. Never store the golfer's name. The note shows on the app's **My game** tab under "Swing notes", next to the practice plan, where the golfer ticks off the drill each week.
 
 ## Answering
 
