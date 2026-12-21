@@ -185,7 +185,7 @@ const cache=()=>{try{localStorage.setItem('cc_swdrift',JSON.stringify(W.docs));l
  #sdCard .sdC{border-radius:6px}
  #sdCard .sdSel dl{grid-template-columns:minmax(0,1fr);gap:0}#sdCard .sdSel dd{margin-bottom:8px}}`;document.head.appendChild(st)}
 
-function ensure(){let c=$('#sdCard');if(c)return c;const after=$('#gBody');if(!after)return null;/* beside #gBody, which is hidden until 18Birdies rounds exist */
+function ensure(){let c=$('#sdCard');if(c)return c;const after=$('#swCard')||$('#gBody');if(!after)return null;/* beside #gBody, which is hidden until 18Birdies rounds exist */
   c=document.createElement('div');c.className='card';c.id='sdCard';c.style.marginTop='16px';
   c.innerHTML=`<div class="sdTop"><h3>Swing drift</h3><label class="btn" for="sdIn">Add analysis</label></div>
     <input id="sdIn" type="file" accept=".json,application/json" multiple style="position:absolute;width:1px;height:1px;opacity:0">
