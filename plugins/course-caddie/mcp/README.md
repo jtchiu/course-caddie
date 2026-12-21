@@ -1,6 +1,6 @@
 # Course Caddie MCP server
 
-Swing video analysis against professional baselines (roadmap theme 1).
+Swing video analysis against professional baselines, and putting stroke repeatability (roadmap theme 1).
 
 The model in your chat session watches the video. This server gives that session what it needs and keeps the result:
 
@@ -9,8 +9,8 @@ The model in your chat session watches the video. This server gives that session
 | `get_analysis_guide` | The method (`analysis_guide.md`), the names to use and an example result. Call first. |
 | `list_baselines`, `get_baseline` | Professional baselines for a club group and camera view |
 | `get_club_delivery` | Your TrackMan delivery for the club, wrong-club shots and mishits left out |
-| `save_swing_analysis` | Checks the drift analysis against the guide and stores it |
-| `list_swing_analyses`, `get_swing_analysis` | Earlier analyses, with the worst drift per body segment and phase |
+| `save_swing_analysis` | Checks the drift analysis against the guide and stores it. A putting analysis goes through the same tool |
+| `list_swing_analyses`, `get_swing_analysis` | Earlier analyses, with the worst drift per body segment and phase; putting analyses with the spread per measure |
 | `add_baseline` | Stores a professional baseline profile |
 
 It calls no model, needs no API key and has no dependencies beyond Python 3.9.
@@ -35,8 +35,19 @@ ChatGPT connectors need a server reachable over the internet; this one is local 
 | `sessions.json` | Or your Course Caddie session documents (`db_list` of `data/users/<id>/lists/sessions`) |
 | `baselines/` | Professional baseline profiles, written by `add_baseline` |
 | `analyses/` | Your swing analyses, written by `save_swing_analysis` |
+| `putting/` | Your putting analyses, written by `save_swing_analysis` |
 
 Videos are not stored by the server. A baseline may carry a `video` path or link so the session can open it.
+
+## Putting
+
+Film one clip of about 10 putts from the same spot and distance, tell the session how many went in and where the misses finished, and ask for a putting analysis. The stroke is compared with itself, not with a professional.
+
+The session records each stroke (backstroke and forward-stroke time, backstroke length, head and lower-body movement, what the video shows of the face, the outcome you report). The server works out the spread of each measure across the strokes, grades it (`repeats`, `varies slightly`, `varies clearly`), names the least repeatable piece, and stores the analysis with one drill and a goal. The next clip from the same distance (within a foot) and view is compared with the last one: spread narrower or wider, make rate before and after.
+
+A putting analysis is a document with a `strokes` list (`putting_example` in `server.py`, schema `course-caddie/putting-analysis/1`). It is kept in `putting/`, apart from `analyses/`, so swing analysis documents are unchanged.
+
+Not yet checked on a real clip: whether a model times strokes steadily enough. Analyze the same clip twice; the second save reports `same_clip` (whether the grades agree, and the gap in stroke times). The grade limits in `swing_model.py` (`CV_LIMITS`, `FACE_LIMITS`) are starting values.
 
 ## Proof run without the server
 

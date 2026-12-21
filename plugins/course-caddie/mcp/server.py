@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Course Caddie MCP server: swing video analysis against professional baselines.
+"""Course Caddie MCP server: swing video analysis against professional baselines, and putting repeatability.
 
 The model in the chat session watches the golfer's video. This server gives it
 the analysis guide, the professional baseline for the club and the golfer's
@@ -62,10 +62,14 @@ def t_guide(a, store):
     out = dict(guide=open(os.path.join(HERE, 'analysis_guide.md')).read(),
                names=dict(phases=sm.PHASES, segments=sm.SEGMENTS, views=sm.VIEWS, club_groups=sm.GROUPS,
                           confidence=sm.CONF, tm_link=sm.TM, drift=sm.DRIFT, sequence=sm.SEQ),
-               analysis_example=EXAMPLE)
+               analysis_example=EXAMPLE, putting_example=PUTTING_EXAMPLE)
+    out['names']['putting'] = dict(measures=sm.MEASURES, movement=sm.MOVE, face=sm.FACE, length_unit=sm.LENGTH_UNITS,
+                                   spread=sm.SPREAD, result=['made', 'missed'])
     if a.get('club'):
         g = sm.club_group(a['club'], a.get('swing'))
         out['club_group'] = g
+        if g == 'putter':
+            out['putting'] = [putt_brief(d) for d in putts(store, a.get('view'))]
         out['baselines'] = [brief(b) for b in store.all('baselines')
                             if b.get('club_group') == g and a.get('view') in (None, b.get('view'))]
     return out
@@ -130,8 +134,45 @@ def t_delivery(a, store):
     return out
 
 
+def putts(store, view=None, distance_ft=None):
+    """Stored putting analyses, newest first; distance_ft keeps those within a foot of it."""
+    L = [d for d in store.all('putting') if view in (None, d.get('view'))
+         and (distance_ft is None or abs(d.get('distance_ft', 1e9) - distance_ft) <= 1)]
+    return sorted(L, key=lambda d: (str(d.get('date')), d['id']), reverse=True)
+
+
+def putt_brief(d):
+    return {k: d.get(k) for k in ('id', 'date', 'club', 'club_group', 'view', 'model', 'saw_video', 'source', 'distance_ft',
+                                  'summary', 'priority', 'drill', 'repeatability')}
+
+
+def save_putting(d, store):
+    errs = sm.check_putting(d)
+    if errs:
+        raise Fail('putting analysis not saved:\n- ' + '\n- '.join(errs))
+    d = sm.finish_putting(d)
+    near = putts(store, d['view'], d['distance_ft'])
+    d = store.put('putting', f'putting-{d["date"]}-{sm.slug(format(d["distance_ft"], "g"))}ft-{d["view"]}', d)
+    out = dict(saved=d['id'], club_group='putter', repeatability=d['repeatability'])
+    # the same clip analyzed again: do two reads of it agree?
+    runs = [x for x in near if d.get('source') and x.get('source') == d['source'] and len(x['strokes']) == len(d['strokes'])]
+    if runs:
+        x = runs[0]
+        ch = sm.putting_change(d, x)['measures']
+        gap = lambda k: round(sum(abs(p[k] - q[k]) for p, q in zip(d['strokes'], x['strokes'])) / len(d['strokes']), 3)
+        differ = [k for k, v in ch.items() if v['change'] != 'same']
+        out['same_clip'] = dict(id=x['id'], model=x.get('model'), grades_agree=not differ, differ=differ,
+                                mean_gap_s=dict(back_s=gap('back_s'), forward_s=gap('forward_s')))
+    before = [x for x in near if str(x.get('date')) < d['date']]
+    if before:
+        out['compared_with'] = sm.putting_change(d, before[0])
+    return out
+
+
 def t_save(a, store):
     d = a.get('analysis')
+    if sm.is_putting(d):
+        return save_putting(d, store)
     errs = sm.check_analysis(d)
     if not errs and d.get('baseline_id'):
         b, g = store.get('baselines', d['baseline_id']), sm.finish(d, 'analysis')['club_group']
@@ -158,11 +199,13 @@ def t_list(a, store):
     L.sort(key=lambda d: (str(d.get('date')), d['id']), reverse=True)
     return dict(analyses=[dict({k: d.get(k) for k in ('id', 'date', 'club', 'club_group', 'view', 'model', 'saw_video',
                                                      'baseline_id', 'summary', 'priority', 'tempo')},
-                               drift_summary=d.get('drift_summary')) for d in L])
+                               drift_summary=d.get('drift_summary')) for d in L],
+                putting=[putt_brief(d) for d in putts(store, a.get('view'), a.get('distance_ft'))]
+                if (g or 'putter') == 'putter' and (k is None or sm.club_group(a['club']) == 'putter') else [])
 
 
 def t_get(a, store):
-    d = store.get('analyses', a.get('id'))
+    d = store.get('analyses', a.get('id')) or store.get('putting', a.get('id'))
     if not d:
         raise Fail(f'no analysis {a.get("id")!r}; call list_swing_analyses')
     return d
@@ -186,6 +229,33 @@ EXAMPLE = {
               'goal': 'Impact offset within 8 mm of centre on 7 of 10'},
     'limits': 'One clip, one view. The example shows two of the entries; a real analysis covers every phase.'}
 
+def _putts():
+    back = [.62, .64, .61, .63, .62, .65, .62, .63, .61, .64]
+    fwd = [.30, .31, .30, .38, .29, .31, .39, .30, .28, .37]
+    S = [dict(n=i + 1, back_s=b, forward_s=f, back_len=l, head=0, lower_body=0, face_address='square',
+              face_impact='square' if f < .34 else 'unclear', result='missed' if f > .34 else 'made')
+         for i, (b, f, l) in enumerate(zip(back, fwd, [2.0, 2.1, 2.0, 2.1, 2.0, 2.1, 2.0, 2.0, 1.9, 2.1]))]
+    for e in S:
+        if e['result'] == 'missed':
+            e['miss'] = 'short, low side'
+    S[3]['note'] = 'Slows down before the ball.'
+    return S
+
+
+PUTTING_EXAMPLE = {
+    'date': '2026-12-18', 'club': 'Putter', 'view': 'fo', 'handed': 'right', 'source': 'IMG_2077.mov',
+    'model': 'gpt-6.3-astra', 'saw_video': True,
+    'capture': {'fps': 120, 'slow_motion': True, 'camera_ok': True, 'issues': []},
+    'distance_ft': 8, 'spot': 'Practice green, straight and slightly uphill', 'length_unit': 'putter_heads',
+    'strokes': _putts(),
+    'outcome': {'made': 7, 'misses': 'Three short on the low side', 'source': 'golfer'},
+    'summary': 'The backstroke repeats; the forward stroke does not: three of ten slow down into the ball and those are the misses.',
+    'priority': {'measure': 'forward_s', 'why': 'The only piece that varies clearly, and the slow strokes are the three misses.'},
+    'fix': 'Same pace through the ball on every putt.',
+    'drill': {'name': 'Metronome putts', 'how': 'Set a metronome to 76 bpm: start back on one beat, strike on the next. 3 sets of 10 from 8 feet.',
+              'goal': 'Forward-stroke time varies slightly or better on the next clip from 8 feet, and 8 of 10 made'},
+    'limits': 'Face on only: the face and the path need a down-the-line clip.'}
+
 _club = {'type': 'string', 'description': 'Club name, e.g. Driver, 3Wood, 7Iron, PitchingWedge, 56Wedge, Putter'}
 _view = {'type': 'string', 'enum': list(sm.VIEWS), 'description': 'dtl = down the line, fo = face on'}
 _group = {'type': 'string', 'enum': list(sm.GROUPS)}
@@ -201,7 +271,8 @@ TOOLS = {t['spec']['name']: t for t in (
     tool('get_analysis_guide', t_guide,
          'Call first. How to analyze a golf swing video against a professional baseline: capture checks, body segments, '
          'swing phases, drift grades, the names to use and an example of the result to save. With a club it also lists '
-         'the baselines for that club group.', dict(club=_club, view=_view, swing=_swing)),
+         'the baselines for that club group. Also how to measure the repeatability of a putting stroke from one clip of '
+         'about 10 putts; with club Putter it lists the earlier putting analyses.', dict(club=_club, view=_view, swing=_swing)),
     tool('list_baselines', t_list_baselines,
          'Professional baseline swings stored for a club group and camera view, and which group and view pairs have none yet.',
          dict(club=_club, club_group=_group, view=_view, swing=_swing)),
@@ -213,13 +284,19 @@ TOOLS = {t['spec']['name']: t for t in (
          'shot shapes and what the wide misses have in common. Wrong-club shots and mishits are left out. Video never '
          'overrides these numbers.', dict(club=_club, days={'type': 'integer', 'description': 'Only the last N days'}), ['club']),
     tool('save_swing_analysis', t_save,
-         "Check and store the golfer's swing analysis (drift from the baseline for each body segment and phase). "
-         'Returns what to correct if it does not follow the guide.',
-         dict(analysis={'type': 'object', 'description': 'See analysis_example in get_analysis_guide'}), ['analysis']),
+         "Check and store the golfer's swing analysis (drift from the baseline for each body segment and phase), or a "
+         'putting analysis (a strokes list: one clip of about 10 putts from one spot). Returns what to correct if it does '
+         'not follow the guide. For putting it returns the spread of each measure across the strokes, graded, and the '
+         'change from the last clip from the same distance.',
+         dict(analysis={'type': 'object', 'description': 'See analysis_example and putting_example in get_analysis_guide'}),
+         ['analysis']),
     tool('list_swing_analyses', t_list,
          'Stored swing analyses, newest first, with the worst drift per body segment and phase. Use for before and after, '
-         'and to compare club groups across the bag.', dict(club=_club, club_group=_group, view=_view)),
-    tool('get_swing_analysis', t_get, 'One stored swing analysis in full.', dict(id={'type': 'string'}), ['id']),
+         'and to compare club groups across the bag. Putting analyses come back under putting, with the spread of each '
+         'measure; distance_ft keeps those within a foot of that length.',
+         dict(club=_club, club_group=_group, view=_view,
+              distance_ft={'type': 'number', 'description': 'Putting only: length of the putts in feet'})),
+    tool('get_swing_analysis', t_get, 'One stored swing or putting analysis in full.', dict(id={'type': 'string'}), ['id']),
     tool('add_baseline', t_add_baseline,
          'Store a professional baseline profile after analyzing a professional swing video (see the last section of the guide). '
          'Needs golfer, club, view, model, source, rights and segments with a movement for each.',
@@ -236,7 +313,7 @@ def handle(msg, store):
         v = p.get('protocolVersion')
         return ok(dict(protocolVersion=v if v in PROTOCOLS else PROTOCOLS[0], capabilities=dict(tools={}),
                        serverInfo=dict(name=NAME, version=VERSION),
-                       instructions='Golf swing video analysis for Course Caddie. Call get_analysis_guide first.'))
+                       instructions='Golf swing and putting video analysis for Course Caddie. Call get_analysis_guide first.'))
     if mid is None:
         return None
     if method == 'ping':
