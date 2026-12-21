@@ -147,6 +147,13 @@ def putting_checks(call, store):
         e['result'] = 'made'
     sc = call('save_swing_analysis', analysis=hid)[0]
     assert sc['same_clip']['strokes'] == [10, 9] and not sc['same_clip']['grades_agree'] and 'compared_with' not in sc, sc
+    # a read that times only 4 strokes: forward stroke graded in one read only, so the reads do not agree
+    few = copy.deepcopy(hid)
+    for e in few['strokes'][4:]:
+        e.pop('forward_s')
+    few.update(priority=None, drill=None)
+    sf = call('save_swing_analysis', analysis=dict(few, date='2026-11-02'))[0]['same_clip']
+    assert not sf['grades_agree'] and sf['differ'] == ['forward_s', 'ratio'], sf
     # before and after a drill on the same day: a different clip, so it is compared
     hid.update(source='putts-d.mov')
     sd = call('save_swing_analysis', analysis=hid)[0]
@@ -164,12 +171,13 @@ def putting_checks(call, store):
     L, _ = call('list_swing_analyses')
     assert [x['id'] for x in L['putting']] == ['putting-2026-12-16-30ft-fo-3', 'putting-2026-12-16-30ft-fo-2', 'putting-2026-12-16-30ft-fo',
                                               'putting-2026-12-16-20ft-dtl', 'putting-2026-12-15-8-5ft-fo',
-                                              'putting-2026-12-01-8ft-fo-2', 'putting-2026-12-01-8ft-fo', 'putting-2026-11-20-8ft-fo']
+                                              'putting-2026-12-01-8ft-fo-2', 'putting-2026-12-01-8ft-fo', 'putting-2026-11-20-8ft-fo',
+                                              'putting-2026-11-02-30ft-fo', 'putting-2026-11-01-30ft-fo']
     assert len(L['analyses']) == before and L['putting'][4]['repeatability']['make_pct'] == 80 and L['putting'][1]['drill']
     assert len(call('list_swing_analyses', club='Putter', distance_ft=8)[0]['putting']) == 4
     assert len(call('list_swing_analyses', club_group='putter', view='dtl')[0]['putting']) == 1
     assert call('list_swing_analyses', club='7 Iron')[0]['putting'] == [] and call('list_swing_analyses', club_group='driver')[0]['putting'] == []
-    assert len(call('get_analysis_guide', club='Putter', view='fo')[0]['putting']) == 7
+    assert len(call('get_analysis_guide', club='Putter', view='fo')[0]['putting']) == 9
 
 
 def main():

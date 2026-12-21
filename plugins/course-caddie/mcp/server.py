@@ -165,7 +165,8 @@ def save_putting(d, store):
             g = [abs(p[k] - q[k]) for p, q in zip(d['strokes'], x['strokes'])
                  if p.get(k) is not None and q.get(k) is not None]
             return round(sum(g) / len(g), 3) if g and n[0] == n[1] else None
-        differ = ['strokes'] * (n[0] != n[1]) + [k for k, v in ch.items() if v['change'] != 'same']
+        differ = ['strokes'] * (n[0] != n[1]) + [k for k in sm.MEASURES if (ch.get(k) or {}).get('change') != 'same'
+                                                 and (k in ch or k in set(x['repeatability']['measures']) ^ set(d['repeatability']['measures']))]
         out['same_clip'] = dict(id=x['id'], model=x.get('model'), strokes=n, grades_agree=not differ, differ=differ,
                                 mean_gap_s=dict(back_s=gap('back_s'), forward_s=gap('forward_s')))
     # the last clip up to this date; another read of this clip is not an earlier clip
