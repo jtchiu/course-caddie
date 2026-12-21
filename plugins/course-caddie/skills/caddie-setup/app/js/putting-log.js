@@ -16,7 +16,7 @@ const col=()=>P.db.collection(`data/users/${P.uid}/lists/putts`);
 const pad=x=>String(x).padStart(2,'0'),day=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 function here(){const cs=$('#courseSel'),o=cs&&cs.selectedOptions&&cs.selectedOptions[0],hole=parseInt($('#hNum')?.textContent)||1,course=cs?.value||'',date=day();
   return{id:(date+'_'+course+'_'+hole).replace(/[^\w-]/g,'_'),date,course,courseName:o?o.textContent:course,hole,par:parseInt(($('#hPar')?.textContent||'').replace(/\D/g,''))||null}}
-async function save(d){const doc={id:d.id,date:d.date,course:d.course,courseName:d.courseName,hole:d.hole,par:d.par,first:d.first,putts:d.putts,leave:d.putts>1?d.leave:null,ts:Date.now()};if(d.seq&&d.seq.length)doc.seq=d.seq.map(x=>({ft:x.ft,sp:x.sp||null,ln:x.ln||null,in:!!x.in}));
+async function save(d){const doc={id:d.id,date:d.date,course:d.course,courseName:d.courseName,hole:d.hole,par:d.par,first:d.first,putts:d.putts,leave:d.putts>1?d.leave:null,ts:Date.now()};if(d.seq&&d.seq.length)doc.seq=d.seq.map(x=>({ft:x.ft,sp:x.sp||null,ln:x.ln||null,in:!!x.in}));if(d.pre)doc.pre=d.pre;/* what the first putt came after: js/short-game.js */
   P.list=P.list.filter(x=>x.id!==doc.id);P.list.push(doc);saveLocal();tendency();
   if(P.db)try{await col().doc(doc.id).set(doc)}catch(e){console.warn('save putt',e)}}
 async function remove(id){P.list=P.list.filter(x=>x.id!==id);saveLocal();if(P.db)try{await col().doc(id).delete()}catch(e){}}
