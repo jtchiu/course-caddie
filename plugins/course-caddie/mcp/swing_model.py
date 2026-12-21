@@ -254,8 +254,8 @@ def check_putting(d):
         if e.get('n') != i + 1:
             errs.append(w + f'n: must be {i + 1} (number the putts in the order they are hit)')
         for k in ('back_s', 'forward_s'):
-            if not (_num(e.get(k)) and e[k] > 0):
-                errs.append(w + k + ': required, real seconds, above 0')
+            if e.get(k) is not None and not (_num(e[k]) and e[k] > 0):
+                errs.append(w + k + ': real seconds, above 0, or leave it out when the stroke is hidden')
         if e.get('back_len') is not None:
             if not (_num(e['back_len']) and e['back_len'] > 0):
                 errs.append(w + 'back_len: a number above 0, or leave it out when the view does not show it')
@@ -314,9 +314,13 @@ def _sd(v):
     return m, math.sqrt(sum((x - m) ** 2 for x in v) / (len(v) - 1))
 
 
+def _ratio(e):
+    return e['back_s'] / e['forward_s'] if e.get('back_s') and e.get('forward_s') else None
+
+
 def repeatability(d):
     """Spread across the strokes for each measure, graded, with the least repeatable one named."""
-    S = [dict(e, ratio=e['back_s'] / e['forward_s']) for e in d['strokes']]
+    S = [dict(e, ratio=_ratio(e)) for e in d['strokes']]
     fps = (d.get('capture') or {}).get('fps')
     out, score, frame = {}, {}, {}
     for k in MEASURES:
@@ -361,7 +365,7 @@ def repeatability(d):
 def finish_putting(d):
     d = dict(d, schema=PUTTING, club_group='putter')
     d.setdefault('handed', 'right')
-    d['strokes'] = [dict(e, ratio=round(e['back_s'] / e['forward_s'], 2)) for e in d['strokes']]
+    d['strokes'] = [dict(e, ratio=round(_ratio(e), 2)) if _ratio(e) else e for e in d['strokes']]
     d['repeatability'] = repeatability(d)
     return d
 

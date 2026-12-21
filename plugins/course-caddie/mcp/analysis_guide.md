@@ -108,7 +108,7 @@ Watch the whole clip once at full speed for rhythm, then go through it putt by p
 
 - Use the same start and end events for every stroke. A consistent rule matters more than an exact one, because the result is the spread, not the value.
 - Video shows the face only roughly. Say `unclear` when you cannot tell; from `fo` the face is usually `unclear`. Never give degrees of face or path.
-- Leave a field out for a stroke you could not see (hidden by the body, out of frame). A measure is graded when at least 5 strokes have it.
+- Leave a field out for a stroke you could not see (hidden by the body, out of frame); that includes a time when the start or the impact is hidden. A measure is graded when at least 5 strokes have it.
 - When the golfer gives only a total ("7 of 10"), leave `result` off the strokes and set `outcome.made`.
 
 ### How the spread is graded
