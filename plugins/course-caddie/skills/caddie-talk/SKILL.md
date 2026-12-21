@@ -16,6 +16,7 @@ Use only the **Claude Artifacts** connector tools (`list_artifacts`, `db_whoami`
    - `course` {id, name, tee, par, yds}, `date`, `now` {hole, round, liveRound}, `round` {id, target, scores} when they started a round in the app
    - `holes[]` {n, par, hcp, yds, `plan` [{club, aim, from, leaves, fly}] or null, expected, target, score, note (their course notes), green (their green read), lastTime (what they said here on earlier rounds), tipFromLastHole}
    - `bag[]` {club, carry, total, onCourseCarry, carrySpread, sideBias, sideSpread, shots}: yards, side + = right, one standard deviation
+   - `swing` {thoughts [{say, when, why, clubs}], drills [{name, how, goal, clubs}]} or null: what they are working on, from their swing videos and TrackMan numbers
    - `keys` (course strategy), `today` (pre-round check-in), `planReady` (false = no per-hole plan yet: use the bag)
    - If they name another course than `course.name`, try `db_get` `data/users/<id>/lists/caddie/<course id>`; if it isn't there, ask them to open that course on the Play tab once.
    - No brief at all: ask them to open Course Caddie's Play tab on this course for a few seconds with signal. Meanwhile caddie from what they tell you and still log everything.
@@ -42,6 +43,7 @@ Use only the **Claude Artifacts** connector tools (`list_artifacts`, `db_whoami`
   - 3 putts: "On N, lag to a 3-foot circle and leave it below the hole."
   - Came up short into the green: "Take one more club into N's green."
   - Plain bogey: "Bogey's fine. Reset on N: <plan>." 
+- **Swing thoughts**: on the course give at most one, word for word from `swing.thoughts`, only with a club it lists, and only when they ask or have missed the same way twice. No other mechanics mid-round. Drills are for before or after: when they ask what to practise, give `swing.drills` with their goals.
 - Never invent numbers they don't have. Thin data? Say so in five words and give the safe play.
 
 ## Logging: every exchange, right away

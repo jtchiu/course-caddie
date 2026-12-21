@@ -95,10 +95,29 @@ document.head.insertAdjacentHTML('beforeend',`<style>
  body.rs.rs-hole .tkBox{order:0}
  #ask .akLog{min-height:calc(100dvh - 330px);justify-content:flex-end}
  #ask .akLog .akChips{margin-bottom:auto}
- #ask.akNoChat .akLog{min-height:0}
+ #ask .akOut .btn{border:0;background:none;padding:0 2px;min-height:32px;color:var(--acc);font-weight:600;font-size:14px;box-shadow:none}
+ #ask .akOut{gap:18px;margin-top:2px}
  #akMic{width:48px;height:48px}
 }
 @media(max-width:900px){.tkBox{display:none}}
+.tkMonH{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.tkMonH select{min-height:40px;font-size:15px}.tkMonH select[hidden]{display:none}
+.tkMonS{margin:8px 0 0;font-size:15px;line-height:1.45}.tkMonP{margin:10px 0 12px;padding-left:22px;display:grid;gap:8px}.tkMonP li{font-size:15px;line-height:1.45}
+#tkSetup{padding:0;border:0;outline:none;border-radius:22px;width:min(540px,100vw);max-width:100vw;max-height:92dvh;background:var(--bg);color:var(--ink);overflow:auto}
+#tkSetup::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:520px){#tkSetup{border-radius:0;width:100vw;height:100dvh;max-height:100dvh}}
+.tsTop{display:flex;align-items:center;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 14px 10px 20px;border-bottom:1px solid var(--line)}.tsTop b{flex:1;font-size:18px;font-weight:600}
+.tsBody{padding:16px 20px calc(20px + env(safe-area-inset-bottom))}
+.tsSeg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px;margin-bottom:12px}
+.tsSeg button{border:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;min-height:40px;padding:0 18px;border-radius:99px;cursor:pointer}
+.tsSeg button[aria-checked=true]{background:var(--acc);color:var(--accInk)}
+.tsSteps{margin:0;padding-left:22px;display:grid;gap:16px}.tsSteps li{font-size:15px;line-height:1.45;padding-left:4px}.tsSteps li b{font-weight:600;display:block}
+.tsGo{display:block;margin-top:10px}
+.tsSteps textarea{width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);resize:vertical}
+.tsRow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}.tsRow label{font-size:13.5px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.tsRow input{font:inherit;font-size:14px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0 8px}
+.tsMsg{display:block;font-size:13.5px;color:var(--mute);margin-top:6px}.tsMsg:empty{display:none}
+#tkSetup .tkLink{margin-top:16px}
+.tkLink{border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;min-height:36px;padding:0;cursor:pointer}
 #mcTalk{display:inline-flex;align-items:center;justify-content:center;gap:6px}#mcTalk svg{width:18px;height:18px;flex:none}
 #tkQ{padding:0;border:0;outline:none;margin:0 auto auto;top:0;width:min(520px,100vw);max-width:100vw;max-height:70dvh;border-radius:0 0 22px 22px;background:var(--bg);color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.25)}
 #tkQ[open]{display:flex;flex-direction:column}#tkQ::backdrop{background:rgba(0,0,0,.35)}
@@ -107,13 +126,15 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tqDot{width:12px;height:12px;border-radius:50%;background:var(--bad);flex:none;animation:tqP 1.2s ease-in-out infinite}.tqDot.off{background:var(--line);animation:none}
 @keyframes tqP{50%{opacity:.35}}
 #tqTx{width:100%;min-height:84px;max-height:32dvh;resize:none;font:inherit;font-size:17px;line-height:1.4;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-sizing:border-box}
-.tqHint{font-size:14px;color:var(--mute);line-height:1.4;margin:0}.tqHint b{color:var(--ink);font-weight:600}.tqKey{display:inline-flex;align-items:center;gap:3px;vertical-align:-3px;white-space:nowrap}.tqKey svg{width:16px;height:16px;flex:none}
+.tqHint{font-size:14px;color:var(--mute);line-height:1.4;margin:0}.tqHint b{color:var(--ink);font-weight:600}
 .tqBar{height:3px;border-radius:2px;background:var(--line);overflow:hidden}.tqBar i{display:block;height:100%;width:0;background:var(--acc)}
 .tqBar.run i{width:100%;transition:width var(--d,3s) linear}
 .tqRow{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .tqRow .lk{border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;min-height:40px;padding:0;cursor:pointer}
 .tqRep{font-size:15.5px;line-height:1.45;padding:10px 12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);white-space:pre-wrap}.tqRep.wait{color:var(--mute)}.tqRep.err{color:var(--bad)}
 .tqSp{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute);min-height:32px}.tqSp input{width:18px;height:18px;accent-color:var(--acc)}
+.tqSc{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:16px;border:1px solid var(--acc);font-size:14.5px}.tqSc span{flex:1}.tqSc b{font-size:22px;font-weight:600;min-width:28px;text-align:center}
+.tqRow{flex-wrap:wrap;row-gap:2px;column-gap:14px}.tqRow .lk{font-size:13.5px}.tqRow .tkSend{white-space:nowrap;margin-left:auto}
 .tqRep[hidden],#tkQ [hidden]{display:none}
 </style>`);
 const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -123,15 +144,16 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="tkQ" aria-labelledby="
  <div class="tqBar" id="tqBar"><i></i></div>
  <p class="tqHint" id="tqHint"></p>
  <div class="tqRep" id="tqRep" hidden aria-live="polite"></div>
+ <div class="tqSc" id="tqSc" hidden><span id="tqScT"></span><button class="tkIc" id="tqScM" type="button" aria-label="One less">−</button><b id="tqScV"></b><button class="tkIc" id="tqScP" type="button" aria-label="One more">+</button></div>
  <label class="tqSp" id="tqSpL" hidden><input type="checkbox" id="tqSp"> Read answers aloud</label>
- <div class="tqRow"><button class="lk" id="tqAll" type="button">See this hole's chat</button><button class="tkSend" id="tqGo" type="button">Send</button></div>
+ <div class="tqRow"><button class="lk" id="tqAll" type="button">See this hole's chat</button><button class="lk" type="button" data-tksetup>Claude or ChatGPT</button><button class="tkSend" id="tqGo" type="button">Send</button></div>
 </div></dialog>`);
 document.body.insertAdjacentHTML('beforeend',`<dialog id="tkDlg" aria-labelledby="tkTitle">
  <div class="tkTop"><button class="tkIc" id="tkPrev" type="button" aria-label="Previous hole">‹</button><div class="t"><b id="tkTitle">Caddie</b><span id="tkSub"></span></div><button class="tkIc" id="tkNext" type="button" aria-label="Next hole">›</button><button class="tkIc" id="tkClose" type="button" aria-label="Close">✕</button></div>
  <div class="tkLog" id="tkLog" aria-live="polite"></div>
  <div class="tkBar"><form class="tkForm" id="tkForm" autocomplete="off"><textarea id="tkIn" rows="1" placeholder="Tell your caddie about this hole" aria-label="Tell your caddie"></textarea><button class="tkIc tkMic" id="tkMic" type="button" aria-label="Talk" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="tkSend" id="tkSend" type="submit">Send</button></form>
  <div class="tkOpts"><label id="tkSpeakL" hidden><input type="checkbox" id="tkSpeak"> Read answers aloud</label><button type="button" id="tkNote">Save as a note, no answer</button></div>
- <div class="tkDuet" id="tkDuet"></div></div>
+ <div class="tkDuet" id="tkDuet"></div><button class="tkLink" type="button" data-tksetup>Talk in Claude or ChatGPT instead</button></div>
 </dialog>`);
 
 /* ---------- caddie brief (what Duet and the Talk sheet read) ---------- */
@@ -152,9 +174,10 @@ function brief(){const C=cc(),S=C.S,w=here();if(!w||!S)return null;const c=S.cou
     course:{id:w.cid,name:w.name,tee:S.tee,par:holes.reduce((a,h)=>a+(h.par||0),0),yds:holes.reduce((a,h)=>a+(h.yds||0),0),holes:holes.length},
     now:{hole:w.hole,round:roundId(w.cid),liveRound:!!L},
     round:L?{id:L.id,target:L.target??null,scores:L.scores||{}}:null,
-    planReady:!!plan,keys:N?.keys||[],today:window.__ccDayTxt||null,onCourseDistancePct:S.adj??null,
+    planReady:!!plan,keys:N?.keys||[],today:window.__ccDayTxt||null,swing:window.__ccFocus?.now?.()||null,onCourseDistancePct:S.adj??null,
     bag:bag(),holes,
     howTo:'Yards. sideBias/sideSpread: + right, - left, one standard deviation. plan = the app\'s optimizer per shot (club, aim, from yards, leaves yards). Log every exchange to lists/holetalk (see the caddie-talk skill).'}}
+window.addEventListener('cc:swing',()=>queueBrief(6000));/* new swing thoughts reach the chats without opening a hole */
 let bT=null;
 function queueBrief(ms=2500){clearTimeout(bT);bT=setTimeout(writeBrief,ms)}
 async function writeBrief(force){if(!T.db||window.__ccVisitor)return;const b=brief();if(!b)return;
@@ -275,11 +298,11 @@ function micOff(){if(DT.el&&T.dict){T.dict.stop().catch(()=>{})}if(DT.btn)DT.btn
 function micTo(el,btn){if(!T.dict||!el)return;if(DT.el===el){micOff();return}micOff();stopMic();DT.el=el;DT.btn=btn;DT.base=el.value?el.value.replace(/\s*$/,' '):'';btn.setAttribute('aria-pressed','true');
   T.dict.start().catch(err=>{micOff();if(err?.code==='not_granted'){T.dict=null;document.querySelectorAll('#tkPMic,#akMic,#tkMic').forEach(b=>b.hidden=true)}})}
 let q=false;const later=()=>{if(q)return;q=true;requestAnimationFrame(()=>{q=false;footBtn();phone();panel();const w=here();if(w&&(w.hole!==T.lastHole||w.cid!==T.lastC)){T.lastHole=w.hole;T.lastC=w.cid;queueBrief(w.cid!==T.lastBC?1500:4000);T.lastBC=w.cid}})};
-function renderAll(){later();const d=$('#tkDlg');if(d?.open){const w=here();if(d.classList.contains('dock')&&w&&w.hole!==T.dlgFollow){T.hole=T.dlgFollow=w.hole}dlgRender()}card()}
+function renderAll(){later();try{mon()}catch(e){console.warn('chat recap',e)}const d=$('#tkDlg');if(d?.open){const w=here();if(d.classList.contains('dock')&&w&&w.hole!==T.dlgFollow){T.hole=T.dlgFollow=w.hole}dlgRender()}card()}
 
 /* ---------- Talk sheet ---------- */
 const DESK=()=>matchMedia('(min-width:901px)').matches;
-function dlgOpen(){const w=here();if(!w)return;T.hole=w.hole;T.cid=w.cid;T.dlgFollow=w.hole;const d=$('#tkDlg');d.classList.toggle('dock',DESK());/* desktop: a drawer beside the map, not a box over it */
+function dlgOpen(){const w=here();if(!w)return;if(!LSg('setupSeen',0)&&$('#tkSetup')){T.afterSetup=dlgOpen;setupOpen();return}T.hole=w.hole;T.cid=w.cid;T.dlgFollow=w.hole;const d=$('#tkDlg');d.classList.toggle('dock',DESK());/* desktop: a drawer beside the map, not a box over it */
   if(!d.open)(DESK()?(d.show?d.show():d.setAttribute('open','')):(d.showModal?d.showModal():d.setAttribute('open','')));
   dlgRender();duetLine();if(matchMedia('(min-width:901px)').matches)setTimeout(()=>$('#tkIn')?.focus({preventScroll:true}),60)}
 function dlgClose(){const d=$('#tkDlg');stopMic();try{T.tts?.stop?.()}catch(e){}d.close?d.close():d.removeAttribute('open')}
@@ -337,6 +360,7 @@ function prompt(w,H){const h=holeCtx(w.hole),r=roundCtx(),b=brief();
     h.tipFromLastHole?`Tip from how the last hole went: ${h.tipFromLastHole}`:'',
     h.onScreenNow?`On screen now: ${slim(h.onScreenNow)}`:'',
     `Bag (yards; side + = right, one standard deviation): ${bag||'no shots loaded'}.`,
+    b?.swing?.thoughts.length?`Swing thoughts they are working on: ${b.swing.thoughts.map(t=>`"${t.say}" (${[t.when,t.clubs.join(', ')].filter(Boolean).join('; ')})`).join(' | ')}. Use at most one, only for those clubs or when they ask; no other swing advice on the course.`:'',
     b?.today?`Today: ${b.today}.`:'',
     r.round?`Round so far: ${slim((r.targetPerHole||[]).filter(x=>x.score!=null).map(x=>({hole:x.n,par:x.par,score:x.score})))}; target ${r.round.target??'none'}.`:''].filter(Boolean).join('\n');
   const talk=H.map(m=>(m.role==='user'?'Golfer: ':'Caddie: ')+m.content).join('\n');
@@ -351,11 +375,25 @@ Reply with only this JSON (null where something wasn't said):
 ${DETAILS}`}
 /* one exchange: log what was said, then (ask) get the caddie's answer. ui: {wait(), text(t), done(out), err(msg)} */
 const ERR=c=>c==='not_granted'?'The caddie needs your OK to use Claude. Your note is saved.':c==='rate_limited'?'Claude is busy. Your note is saved; ask again in a minute.':c==='session_expired'?'Sign in to Claude again to get answers. Your note is saved.':c==='sampling_disabled'||c==='capability_disabled'?'Claude answers aren\'t available in this view. Your note is saved.':`No answer this time${c?` (${c})`:''}. Your note is saved.`;
-async function talk(w,v,ask,ui){const e=newEntry(w,v,'app');
+/* score by voice (Justin, Dec 19): "5, two putts", "made bogey", "double, three-putt" fill the card at once, even with no answer from Claude */
+const NUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+const REL={'hole in one':-99,ace:-99,albatross:-3,'double eagle':-3,eagle:-2,birdie:-1,par:0,bogey:1,'double bogey':2,double:2,'triple bogey':3,triple:3,quad:4,'quadruple bogey':4};
+function localScore(t,par){t=' '+String(t||'').toLowerCase().replace(/[’']/g,'').replace(/-/g,' ')+' ';let strokes=null,putts=null;
+  const n=x=>x==null?null:(/^\d+$/.test(x)?+x:NUM[x]??null),W='(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+  let m=new RegExp(W+'\\s*putt').exec(t)||/\b(one|two|three|four)\s*putted\b/.exec(t);if(m)putts=n(m[1]);
+  if(putts==null&&/\b(holed|made) (it|the putt) from|\bone putt\b/.test(t))putts=putts??null;
+  m=new RegExp('\\b(?:made|got|had|scored|shot|took|carded|wrote down|put down|mark(?:ed)?(?: me)?(?: down)?(?: for)?|thats|its|score(?: was| is)?)\\s+(?:a |an )?'+W+'(?!\\s*(?:iron|wood|hybrid|yds|yards|yard|feet|foot|ft|footer|putt|on|off|over|in|from|percent))\\b').exec(t);
+  if(m)strokes=n(m[1]);
+  if(strokes==null){m=new RegExp('^\\s*'+W+'(?=\\s*(?:,|\\.|$|\\s+(?:with|and|on (?:this|the) hole|today|for (?:the|this) hole)\\b|\\s+'+W+'\\s*putt))').exec(t);if(m)strokes=n(m[1])}
+  if(strokes==null&&par){for(const k of Object.keys(REL).sort((a,b)=>b.length-a.length)){if(new RegExp('\\b(?:made|got|had|for|a|an|took|carded|its|thats|easy|tap in|tap in for|saved|scrambled for)\\s+'+k+'\\b(?!\\s*(?:putt|chance|look|try|attempt|hole|\\d))|^\\s*'+k+'\\b(?!\\s*(?:putt|chance|look|try|attempt|hole|\\d))').test(t)){strokes=REL[k]===-99?1:par+REL[k];break}}}
+  if(strokes!=null&&(strokes<1||strokes>15))strokes=null;if(putts!=null&&(putts>6||(strokes!=null&&putts>=strokes)))putts=null;
+  return strokes!=null||putts!=null?{strokes,putts}:null}
+async function talk(w,v,ask,ui){const e=newEntry(w,v,'app');const ls=localScore(v,w.h?.par);
+  if(ls){if(ls.strokes!=null){e.strokes=ls.strokes;e.tags=['score']}if(ls.putts!=null){e.putts=ls.putts;if(!e.tags.includes('putt'))e.tags.push('putt')}}
   /* one mic for the whole app: another module (shot entry, "152, right rough") can claim what was said */
   const ev=new CustomEvent('cc:said',{cancelable:true,detail:{text:v,hole:w.hole,course:w.cid,handled:false,reply:null,tags:null}});document.dispatchEvent(ev);
   if(ev.detail.handled||ev.defaultPrevented){if(ev.detail.reply)e.reply=String(ev.detail.reply).slice(0,600);e.tags=(ev.detail.tags||['shot']).filter(t=>TAGS[t]);await put(e);ui.done(e.reply||'Saved.');return}
-  await put(e);if(!ask||!T.sample){ui.done(null);return}
+  await put(e);if(!ask||!T.sample){ui.done(null,e);return}
   ui.wait();
   const key=w.cid+'_'+w.hole,H=(T.hist[key]=T.hist[key]||ofHole(w.cid,w.hole).filter(x=>x.date===today()&&x.id!==e.id).sort((p,q)=>tms(p)-tms(q)).flatMap(x=>[{role:'user',content:x.said},...(x.reply?[{role:'assistant',content:x.reply}]:[])]));
   H.push({role:'user',content:v});if(H.length>16)H.splice(0,H.length-16);
@@ -365,11 +403,12 @@ async function talk(w,v,ask,ui){const e=newEntry(w,v,'app');
       for(const k of['strokes','putts'])if(Number.isInteger(+x[k])&&x[k]!==null&&x[k]!=='')e[k]=+x[k];if(FW[x.fairway])e.fairway=x.fairway;if(typeof x.gir==='boolean')e.gir=x.gir;
       if(x.read&&typeof x.read==='object'&&(x.read.slope||x.read.speed||x.read.grain))e.read={slope:x.read.slope||null,speed:+x.read.speed||null,grain:x.read.grain||null}}
     H.push({role:'assistant',content:out||'(no answer)'});
-    e.reply=out;await put(e);ui.done(out);
+    if(ls?.strokes!=null&&e.strokes==null)e.strokes=ls.strokes;if(e.strokes!=null&&!e.tags.includes('score'))e.tags.push('score');if(ls?.putts!=null&&e.putts==null)e.putts=ls.putts;
+    e.reply=out;await put(e);ui.done(out,e);
     if(out&&T.tts&&LSg('speak',false))T.tts.speak(out.slice(0,1900)).catch(()=>{})}
   catch(err){H.pop();const c=err&&err.code;
-    if(c==='invalid_json'&&err.text&&!/^\s*[{[]/.test(err.text)){e.reply=err.text.trim().slice(0,600);await put(e);ui.done(e.reply)}/* it answered in plain words: keep that */
-    else{ui.err(ERR(c));console.warn('caddie ask',err);if(['not_granted','sampling_disabled','capability_disabled','not_declared'].includes(c)){T.sample=null;if($('#tkDlg').open)dlgRender()}}}}
+    if(c==='invalid_json'&&err.text&&!/^\s*[{[]/.test(err.text)){e.reply=err.text.trim().slice(0,600);await put(e);ui.done(e.reply,e)}/* it answered in plain words: keep that */
+    else{ui.err(ERR(c),e);console.warn('caddie ask',err);if(['not_granted','sampling_disabled','capability_disabled','not_declared'].includes(c)){T.sample=null;if($('#tkDlg').open)dlgRender()}}}}
 async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)return;const w=dlgHere();if(!w)return;
   $('#tkIn').value='';$('#tkIn').style.height='';stopMic();
   T.busy=true;$('#tkSend').disabled=true;const log=$('#tkLog');let a=null;
@@ -384,11 +423,11 @@ async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)
 const Q={on:false,t:null,last:'',w:null,sent:false,edited:false};
 const IDLE=()=>T.dict?2200:3000;
 function qHint(){const h=$('#tqHint');if(Q.sent)return;
-  h.innerHTML=T.dict?(Q.on?'Listening. It sends when you stop talking.':'Tap the mic to talk again, or type.'):`Tap the <b class="tqKey">${MIC}microphone key</b> on your keyboard and talk, like dictating a message. It sends when you stop.`}
+  h.innerHTML=T.dict?(Q.on?'Listening. It sends when you stop talking.':'Tap the mic to talk again, or type.'):'Tap <b>🎤</b> on your keyboard and talk, like dictating a message. It sends when you stop.'}
 function qArm(){clearTimeout(Q.t);const bar=$('#tqBar');bar.classList.remove('run');void bar.offsetWidth;
   if(Q.edited||Q.sent||!$('#tqTx').value.trim())return;const d=IDLE();bar.style.setProperty('--d',d+'ms');bar.classList.add('run');Q.t=setTimeout(qSend,d)}
 function qStop(){clearTimeout(Q.t);$('#tqBar').classList.remove('run');if(Q.on&&T.dict){Q.on=false;T.dict.stop().catch(()=>{})}$('#tqDot').classList.add('off')}
-function qOpen(){const w=here();if(!w)return;const d=$('#tkQ'),tx=$('#tqTx');Q.w=w;Q.sent=false;Q.edited=false;Q.base='';
+function qOpen(){const w=here();if(!w)return;if(!LSg('setupSeen',0)&&$('#tkSetup')){T.afterSetup=qOpen;setupOpen();return}const d=$('#tkQ'),tx=$('#tqTx');Q.w=w;Q.sent=false;Q.edited=false;Q.base='';
   const h=cc().S.course.holes?.find(x=>x.n===w.hole);$('#tqT').textContent=`Hole ${w.hole}`+(h?.par?` · Par ${h.par}`:'');
   tx.value='';tx.readOnly=false;$('#tqRep').hidden=true;$('#tqGo').textContent='Send';$('#tqGo').disabled=false;
   $('#tqDot').hidden=!T.dict;if(!d.open)(d.showModal?d.showModal():d.setAttribute('open',''));
@@ -402,7 +441,10 @@ async function qSend(){clearTimeout(Q.t);const tx=$('#tqTx'),v=tx.value.trim();i
   qStop();Q.sent=true;tx.blur();tx.readOnly=true;$('#tqGo').disabled=true;const r=$('#tqRep'),h=$('#tqHint');
   h.textContent=`Saved to hole ${w.hole} of this round.`;
   const show=(t,cls)=>{r.hidden=false;r.className='tqRep'+(cls?' '+cls:'');r.textContent=t};
-  try{await talk(w,v,true,{wait:()=>show('Your caddie is thinking…','wait'),text:t=>show(t),done:out=>{if(out)show(out);else r.hidden=true},err:m=>show(m,'err')})}
+  const sc=e=>{Q.e=e;const box=$('#tqSc');if(!e||e.strokes==null){box.hidden=true;return}box.hidden=false;$('#tqScV').textContent=e.strokes;
+    $('#tqScT').textContent=`Hole ${e.hole} on your card`+(e.putts!=null?`, ${e.putts} putt${e.putts===1?'':'s'}`:'')+(live(e.course)?'':' (start a round to fill the card)');h.textContent=`Saved to hole ${w.hole} of this round.`};
+  $('#tqSc').hidden=true;
+  try{await talk(w,v,true,{wait:()=>{show('Your caddie is thinking…','wait');const e=T.list[T.list.length-1];if(e&&e.said===v)sc(e)},text:t=>show(t),done:(out,e)=>{if(out)show(out);else r.hidden=true;sc(e)},err:(m,e)=>{show(m,'err');sc(e)}})}
   catch(e){show('Saved. No answer this time.','err')}
   $('#tqGo').disabled=false;$('#tqGo').textContent='Talk again';later()}
 $('#tqTx').addEventListener('input',()=>{if(Q.sent){Q.sent=false;$('#tqRep').hidden=true;$('#tqGo').textContent='Send';qHint()}qArm()});
@@ -412,10 +454,13 @@ $('#tqTx').addEventListener('pointerdown',()=>{if(document.activeElement===$('#t
 $('#tqGo').onclick=()=>{if(Q.sent){Q.sent=false;$('#tqTx').value='';$('#tqTx').readOnly=false;$('#tqRep').hidden=true;$('#tqGo').textContent='Send';Q.edited=false;
     if(T.dict){Q.on=true;$('#tqDot').classList.remove('off');Q.base='';T.dict.start().catch(()=>{Q.on=false;$('#tqDot').classList.add('off');$('#tqTx').focus()})}else $('#tqTx').focus();qHint();return}
   qSend()};
+const qAdj=d=>{const e=Q.e;if(!e||e.strokes==null)return;e.strokes=Math.max(1,Math.min(15,e.strokes+d));$('#tqScV').textContent=e.strokes;
+  const R=window.__ccRound,L=live(e.course);if(R?.setScore&&L){R.setScore(+e.hole,+e.strokes,true);const src=LSg('scoreSrc',{}),k=L.id+'_'+e.hole;src[k]=e.id;src[k+'_v']=e.strokes;LSs('scoreSrc',src)}put(e)};
+$('#tqScM').onclick=()=>qAdj(-1);$('#tqScP').onclick=()=>qAdj(1);
 $('#tqX').onclick=qClose;$('#tqAll').onclick=()=>{qClose();dlgOpen()};
 $('#tkQ').addEventListener('cancel',e=>{e.preventDefault();qClose()});
 $('#tkQ').addEventListener('click',e=>{if(e.target===$('#tkQ'))qClose()});/* tap outside closes */
-document.addEventListener('click',e=>{if(e.target.closest('[data-tkq]'))qOpen()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-tkq]'))qOpen();if(e.target.closest('[data-tksetup]')){T.afterSetup=null;if($('#tkQ').open)qClose();if($('#tkDlg').open)dlgClose();setupOpen()}});
 /* the workstation's tabs re-lay the side column: put the panel back under the hole */
 document.addEventListener('click',e=>{if(e.target.closest('[data-rs]'))setTimeout(later,60)});addEventListener('cc:plan',()=>setTimeout(later,60));
 
@@ -425,8 +470,53 @@ function stopMic(){if(micOn&&T.dict){micOn=false;T.dict.stop().catch(()=>{})}}
 $('#tkMic').onclick=()=>{if(!T.dict)return;if(micOn){stopMic();return}const inp=$('#tkIn');base=inp.value?inp.value.replace(/\s*$/,' '):'';
   T.dict.start().catch(err=>{micOn=false;$('#tkMic').setAttribute('aria-pressed','false');if(err?.code==='not_granted'){T.dict=null;$('#tkMic').hidden=true}});micOn=true;$('#tkMic').setAttribute('aria-pressed','true')};
 
+function askSetup(){const o=$('.akOut');if(!o||$('#akSetup'))return;const b=document.createElement('button');b.type='button';b.className='btn';b.id='akSetup';b.setAttribute('data-tksetup','');b.textContent='Talk to your caddie in Claude or ChatGPT';o.prepend(b)}
 function askMic(){const f=$('#akForm');if(!f||!T.dict||$('#akMic'))return;const b=document.createElement('button');b.type='button';b.id='akMic';b.className='tkIc tkMic';b.setAttribute('aria-label','Dictate');b.setAttribute('aria-pressed','false');b.innerHTML=MIC;
   $('#akSend')?.before(b);b.onclick=()=>micTo($('#akIn'),b);f.addEventListener('submit',micOff,true)}
+
+/* ---------- monthly recap of what you told your caddie (Justin, Dec 19): patterns -> this week's practice ---------- */
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function monList(){const m={};for(const e of T.list){if(!e.date||e.hidden)continue;(m[e.date.slice(0,7)]=m[e.date.slice(0,7)]||[]).push(e)}return m}
+function monStats(L){const rounds=new Set(L.map(e=>e.round||e.date+'_'+e.course)),holes={};
+  for(const e of[...L].sort((a,b)=>tms(a)-tms(b))){const k=(e.round||e.date+'_'+e.course)+'_'+e.hole;const h=holes[k]=holes[k]||{par:e.par,txt:[]};h.txt.push(String(e.said||'').toLowerCase()+' '+String(e.result||'').toLowerCase());
+    for(const f of['strokes','putts','fairway','gir'])if(e[f]!=null&&e[f]!=='')h[f]=e[f];if((e.tags||[]).includes('penalty'))h.pen=true}
+  const H=Object.values(holes),R=rounds.size,has=f=>H.filter(h=>h[f]!=null),sc=has('strokes').filter(h=>h.par),pu=has('putts'),fw=has('fairway');
+  const t=h=>h.txt.join(' '),cnt=re=>H.filter(h=>re.test(t(h))).length;
+  const S={rounds:R,holes:H.length,scored:sc.length,toPar:sc.length?sc.reduce((a,h)=>a+h.strokes-h.par,0)/sc.length:null,putts:pu.length?pu.reduce((a,h)=>a+ +h.putts,0)/pu.length:null,
+    three:pu.filter(h=>h.putts>=3).length+H.filter(h=>h.putts==null&&/three putt|3 putt|3-putt|three-putt/.test(t(h))).length,
+    dbl:sc.filter(h=>h.strokes-h.par>=2).length,right:fw.filter(h=>h.fairway==='right').length+H.filter(h=>h.fairway==null&&/(driver|tee shot|drive)[^.]{0,30}\b(right|push|slice|fade)/.test(t(h))).length,
+    left:fw.filter(h=>h.fairway==='left').length+H.filter(h=>h.fairway==null&&/(driver|tee shot|drive)[^.]{0,30}\b(left|pull|hook|draw)/.test(t(h))).length,
+    tees:fw.length+H.filter(h=>h.fairway==null&&/driver|tee shot|drive/.test(t(h))).length,
+    pen:H.filter(h=>h.pen||/\b(water|ob|out of bounds|lost ball|penalty|drop)\b/.test(t(h))).length,
+    short:cnt(/\b(short|came up short|left it short|under ?clubbed)\b/),chip:cnt(/\b(chip|pitch|bunker|sand|flop)\b[^.]{0,40}\b(bad|chunk|chunked|fat|thin|bladed|skull|duff|left it|didn.t get|failed|missed)\b|\b(chunked|bladed|skulled|duffed)\b/)};
+  const P=[],per=n=>R?n/R:0;
+  if(S.three>=2)P.push({drill:'lag',s:per(S.three)*1,why:`${S.three} three-putts`,txt:`${S.three} three-putt${S.three===1?'':'s'} over ${R} round${R===1?'':'s'}. Lag putting first: pace from 30 to 50 feet.`});
+  const side=S.right>=S.left?'right':'left',miss=Math.max(S.right,S.left);
+  if(miss>=3)P.push({drill:'gate',s:per(miss)*.4,why:`tee shots ${side}`,txt:`Tee shots missed ${side} ${miss} time${miss===1?'':'s'}${S.tees>=miss?` (of ${S.tees} you mentioned)`:''}. Start-line gate drill with the driver.`});
+  if(S.pen>=2)P.push({drill:'bogey',s:per(S.pen)*1,why:`${S.pen} penalties`,txt:`${S.pen} penalty shot${S.pen===1?'':'s'} or lost balls. Play to the safe side: the plan's aim already allows for your miss.`});
+  if(S.dbl>=3)P.push({drill:'bogey',s:per(S.dbl)*.5,why:`${S.dbl} doubles`,txt:`${S.dbl} double bogeys or worse. After a bad shot, take your medicine: bogey is fine.`});
+  if(S.short>=3)P.push({drill:'ladder',s:per(S.short)*.3,why:`approaches short`,txt:`Came up short ${S.short} times. Distance ladder with your irons, and take one more club when in doubt.`});
+  if(S.chip>=2)P.push({drill:'updn',s:per(S.chip)*.5,why:`chips and bunkers`,txt:`${S.chip} chips or bunker shots went wrong. Up-and-down game from mixed lies.`});
+  P.sort((a,b)=>b.s-a.s);return{S,P:P.slice(0,4)}}
+function chatRecapPublish(rc){window.__ccChatRecap=rc||null;LSs('chatRecap',rc||null);dispatchEvent(new CustomEvent('cc:recap',{detail:window.__ccRecap||null}))}
+function mon(){const pp=$('#pp');if(!pp)return;let c=$('#tkMon');
+  if(!c){c=document.createElement('div');c.className='card';c.id='tkMon';c.innerHTML='<div class="tkMonH"><h3 style="margin:0">What you told your caddie</h3><select id="tkMonSel" aria-label="Month"></select></div><div id="tkMonB"></div>';
+    c.addEventListener('change',e=>{if(e.target.id==='tkMonSel'){LSs('monSel',e.target.value);mon()}});
+    c.addEventListener('click',e=>{const id=e.target.id;
+      if(id==='tkMonAdd'){const k=$('#tkMonSel').value,{P}=monStats(monList()[k]||[]);const [y,m]=k.split('-');chatRecapPublish({label:`${MON[+m-1]} chats`,items:P.map(p=>({drill:p.drill,s:p.s,why:p.why}))});mon();$('#pp')?.scrollIntoView({behavior:'smooth',block:'start'})}
+      if(id==='tkMonOff'){chatRecapPublish(null);mon()}})}
+  /* with no 18Birdies rounds the My game body is hidden: the card then sits on its own in the Practice section */
+  const gb=$('#gBody'),wrap=$('#game .wrap');if(gb&&gb.hidden&&wrap){if(c.parentElement!==wrap){wrap.appendChild(c);c.style.marginTop='16px'}}else if(c.nextElementSibling!==pp)pp.before(c);
+  const M=monList(),keys=Object.keys(M).sort().reverse(),sel=$('#tkMonSel'),B=$('#tkMonB');c.classList.toggle('is-empty',!keys.length);
+  if(!keys.length){sel.hidden=true;B.innerHTML='<p class="empty-note">Each month, what you tell your caddie on the course turns into patterns here: three-putts, which way your tee shots miss, penalties. One tap puts them into this week\'s practice. Start by tapping Chat on a hole.</p>';return}
+  const k=keys.includes(LSg('monSel',''))?LSg('monSel',''):keys[0];sel.hidden=false;sel.innerHTML=keys.map(x=>`<option value="${x}"${x===k?' selected':''}>${MON[+x.slice(5)-1]} ${x.slice(0,4)}</option>`).join('');
+  const {S,P}=monStats(M[k]),cur=window.__ccChatRecap,on=cur&&cur.label===`${MON[+k.slice(5)-1]} chats`;
+  const f1=x=>(x>0?'+':'')+(Math.round(x*10)/10);
+  let h=`<p class="tkMonS">${S.rounds} round${S.rounds===1?'':'s'}, ${S.holes} hole${S.holes===1?'':'s'} talked about${S.scored?`, ${f1(S.toPar)} a hole against par on ${S.scored} scored`:''}${S.putts!=null?`, ${Math.round(S.putts*10)/10} putts a hole`:''}.</p>`;
+  h+=P.length?`<ol class="tkMonP">${P.map(p=>`<li>${esc(p.txt)}</li>`).join('')}</ol>`+($('#gBody')?.hidden?`<p class="muted" style="margin:0">Import your 18Birdies rounds (Data tab) to get a weekly practice plan. These drills then go in with one tap.</p>`:on?`<p class="tkMonS">These are in this week's practice plan. <button class="tkLink" type="button" id="tkMonOff">Take them out</button></p>`:`<button class="btn pri" type="button" id="tkMonAdd">Put these in this week's practice</button>`)
+    :`<p class="muted" style="margin:6px 0 0">No pattern yet. Say your score, putts and where your tee shot went on each hole ("5, two putts, drive right") and this fills in.</p>`;
+  B.innerHTML=h}
+window.__ccChatRecap=LSg('chatRecap',null);
 
 /* ---------- My game: the round, hole by hole ---------- */
 function card(){const p=$('#rvCard')||$('#pCard');if(!p)return;let c=$('#tkCard');
@@ -462,8 +552,78 @@ new MutationObserver(()=>{const b=$('#mcBody');if(b&&b.firstElementChild&&!b.que
 $('#courseSel')?.addEventListener('change',()=>setTimeout(later,50));
 /* the plan gets worked out when you open Game plan or start a round: pass it on */
 setInterval(()=>{const p=planNow(),S=cc().S;if(p&&S?.course&&T.planFor!==S.course.id+'|'+S.tee)writeBrief()},8000);
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='game')card()}));
-window.__ccTalk={get list(){return T.list},brief,writeBrief,pull,open:dlgOpen,talk:qOpen,put};
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='game'){card();mon()}}));
+
+/* ---------- first time: talk to your caddie in Claude or ChatGPT (Justin, Dec 19: "clear first time instructions", "easy for users")
+   One screen: pick the app, one button copies the caddie's starting message (plan, bag, how to keep the log) and opens it,
+   and after the round the chat's log is pasted back here and saved to that round, hole by hole. */
+const APPS={claude:{name:'Claude',url:'https://claude.ai/new',q:'https://claude.ai/new?q='},chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/',q:'https://chatgpt.com/?q='}};
+function startMsg(){const b=brief();if(!b)return'';const c=b.course;
+  const clubs=b.bag.filter(x=>x.carry).map(x=>`${x.club} ${x.carry}${x.sideBias&&Math.abs(x.sideBias)>=3?` (${Math.abs(r0(x.sideBias))} ${x.sideBias>0?'right':'left'})`:''}`).join(', ');
+  const holes=b.holes.map(h=>{const pl=h.plan?h.plan.map((s,i)=>(i?`then ${s.club} from ${s.from}`:s.club)+(s.aim?`, ${s.aim}`:'')).join('; '):'';
+    return`${h.n}: par ${h.par}, ${h.yds||'?'} yds${pl?`. ${pl}`:''}${h.target?`. Target ${Math.round(h.target)}`:''}${h.note?`. My note: ${h.note}`:''}`}).join('\n');
+  return`You're my golf caddie for today's round at ${c.name}, ${c.tee} tees (par ${c.par}, ${c.yds} yds). Talk like a calm, experienced caddie: short answers I can hear out loud (under 40 words), with a club, a target and a number.
+
+Rules:
+- Start every answer with "Hole N:" for the hole we're on. If you don't know which hole, ask me.
+- I'll tell you what I see and hit. Keep track of my score, putts and what I said on each hole.
+- After a double bogey or worse, tell me to play the plan and not chase.
+- When I say "round over", give me the log, one line per hole, in exactly this form:
+Hole 1 | 5 | 2 putts | driver right into the pine straw, chipped to 6 ft
+
+My carries in yards (usual miss):
+${clubs}
+${LSg('app','chatgpt')==='claude'&&b.swing?.thoughts.length?`\nMy swing thoughts (remind me of one at most, and only when I ask or keep missing the same way):\n${b.swing.thoughts.map(t=>`- "${t.say}"${t.when?` ${t.when}`:''} (${t.clubs.join(', ')})`).join('\n')}\nDrills I'm working on, for after the round: ${b.swing.drills.map(d=>d.name).join(', ')||'none yet'}.\n`:''}${b.round?.target?`\nMy target today: ${b.round.target}.\n`:''}
+Plan for each hole:
+${holes}
+
+Say hi and ask which hole I'm starting on.`.slice(0,7000)}
+function parseLog(txt){const out=[];for(const line of String(txt||'').split(/\n+/)){const m=/hole\s*(\d{1,2})\s*[|:\-–]\s*(.*)$/i.exec(line.replace(/[*_`]/g,''));if(!m)continue;
+  const n=+m[1],parts=m[2].split('|').map(x=>x.trim());let strokes=null,putts=null;const notes=[];
+  for(const p of parts){if(strokes==null&&/^\d{1,2}$/.test(p)){strokes=+p;continue}const pm=/^(\d)\s*putts?$/i.exec(p);if(pm&&putts==null){putts=+pm[1];continue}if(p&&!/^-+$/.test(p))notes.push(p)}
+  if(n>=1&&n<=36&&(strokes!=null||notes.length))out.push({n,strokes,putts,said:notes.join(' · ')||`Scored ${strokes}`})}
+  return out}
+function setupHtml(){const w=here(),app=LSg('app','chatgpt'),A=APPS[app];
+  return`<div class="tsTop"><b id="tsT">Talk to your caddie in ${A.name}</b><button class="tkIc" id="tsX" type="button" aria-label="Close">✕</button></div>
+  <div class="tsBody">
+   <div class="tsSeg" role="radiogroup" aria-label="Which app">${Object.entries(APPS).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===app}" data-tsapp="${k}">${v.name}</button>`).join('')}</div>
+   <ol class="tsSteps">
+    <li><b>Copy your caddie's first message.</b> It has ${w?esc(w.name):'your course'}, your plan for every hole and your club distances.
+      <button class="tkSend tsGo" id="tsCopy" type="button">Copy and open ${A.name}</button><span class="tsMsg" id="tsMsg" aria-live="polite"></span></li>
+    <li><b>Paste it as your first message in ${A.name}.</b> Then tap the voice button and talk, hole by hole: "On 3, hit 5 iron, short right."</li>
+    <li><b>When you finish, say "round over".</b> Copy the list ${A.name} gives you and paste it here, so your scores and notes save to the round.
+      <textarea id="tsIn" rows="4" placeholder="Hole 1 | 5 | 2 putts | driver right, chipped to 6 ft"></textarea>
+      <div class="tsRow"><label>Round played <input type="date" id="tsDate" value="${today()}"></label><button class="tkSend" id="tsSave" type="button">Save to my round</button></div>
+      <span class="tsMsg" id="tsMsg2" aria-live="polite"></span></li>
+   </ol>
+   <button class="tkLink" id="tsHere" type="button">Or talk to your caddie right here in the app</button>
+  </div>`}
+function setupOpen(){const d=$('#tkSetup');if(!planNow())try{readyPlan()}catch(e){}/* the plan takes a few seconds: start it now so the first message has it */d.innerHTML=setupHtml();LSs('setupSeen',1);if(!d.open)(d.showModal?d.showModal():d.setAttribute('open',''))}
+function setupClose(){const d=$('#tkSetup');d.close?d.close():d.removeAttribute('open')}
+document.body.insertAdjacentHTML('beforeend','<dialog id="tkSetup" aria-labelledby="tsT"></dialog>');
+$('#tkSetup').addEventListener('click',async e=>{const t=e.target,d=$('#tkSetup');
+  if(t===d||t.id==='tsX'){setupClose();return}
+  if(t.dataset.tsapp){LSs('app',t.dataset.tsapp);const keep=$('#tsIn')?.value||'';d.innerHTML=setupHtml();$('#tsIn').value=keep;return}
+  if(t.id==='tsHere'){setupClose();T.afterSetup?.();T.afterSetup=null;return}
+  if(t.id==='tsCopy'){const A=APPS[LSg('app','chatgpt')],m=startMsg();if(!m){$('#tsMsg').textContent='Pick a course on Play first.';return}
+    /* open in the same tap (pop-up rules), copy alongside it */
+    const u=encodeURIComponent(m).length<6000?A.q+encodeURIComponent(m):A.url;let ok=false;
+    /* copy synchronously, still inside the tap, then open: an await first would lose the tap on iPhone */
+    try{const x=document.createElement('textarea');x.value=m;x.setAttribute('readonly','');x.style.cssText='position:fixed;opacity:0;top:0';document.body.appendChild(x);x.select();x.setSelectionRange(0,m.length);ok=document.execCommand('copy');x.remove()}catch(_){}
+    if(!ok)try{navigator.clipboard.writeText(m).catch(()=>{});ok=true}catch(_){}
+    window.open(u,'_blank','noopener');
+    $('#tsMsg').textContent=ok?`Copied. In ${A.name}, paste it as your first message${u!==A.url?' (it may already be filled in)':''}.`:`Couldn't copy here. In ${A.name}, start a new chat and come back for step 3 after the round.`;return}
+  if(t.id==='tsSave'){const rows=parseLog($('#tsIn').value),w=here(),date=$('#tsDate').value||today();
+    if(!w){$('#tsMsg2').textContent='Pick the course you played on Play first.';return}
+    if(!rows.length){$('#tsMsg2').textContent='No holes found. Each line should start with "Hole" and a number, like: Hole 1 | 5 | 2 putts | notes.';return}
+    const src=LSg('app','chatgpt'),c=cc().S.course;let k=0;
+    for(const r of rows){const h=c.holes?.find(x=>x.n===r.n);const id=`${date}_${w.cid}_${pad(r.n)}_${src}`.replace(/[^\w-]/g,'_');
+      const e={id,date,course:w.cid,courseName:w.name,tee:w.tee,round:(date===today()?roundId(w.cid):date+'_'+w.cid),hole:r.n,par:h?.par??null,t:Date.now()+k++,said:r.said,reply:'',tags:r.strokes!=null?['score']:['note'],src};
+      if(r.strokes!=null)e.strokes=r.strokes;if(r.putts!=null)e.putts=r.putts;await put(e)}
+    apply();renderAll();$('#tsIn').value='';$('#tsMsg2').textContent=`Saved ${rows.length} hole${rows.length===1?'':'s'} to ${w.name}, ${md(date)}.`}});
+$('#tkSetup').addEventListener('cancel',e=>{e.preventDefault();setupClose()});
+askSetup();setTimeout(askSetup,3000);
+window.__ccTalk={setup:setupOpen,get list(){return T.list},brief,writeBrief,pull,open:dlgOpen,talk:qOpen,put};
 
 (async()=>{try{if(!window.claude?.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   if(db&&user){const uid=await user.id();if(uid){T.db=db;T.uid=uid;await pull();listen();queueBrief(1500)}}}catch(e){console.warn('caddie talk db',e)}
