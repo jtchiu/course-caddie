@@ -36,13 +36,14 @@ function trouble(course,h,L,par,yds,teeShot){const F=course.features||{},out={L:
   return{L:[...out.L],R:[...out.R]}}
 const isTraced=(c,n)=>Array.isArray(c.mapped)&&c.mapped.includes(n);
 /* a bundled map with the golfer's own traced holes (course editor copy) laid over it */
+function known(course){const F=course.features||{},rest=(course.holes||[]).filter(h=>!isTraced(course,h.n));
+  return{bends:rest.some(h=>(h.line||[]).length>2),traced:HAZ.some(k=>(F[k]||[]).some(f=>!f.auto&&(f.h==null||rest.some(h=>h.n===f.h))))}}
 HT.overlay=function(base,mine){const M=(mine&&mine.mapped)||[];if(!M.length)return base;const F={...(base.features||{})};
   for(const k of HAZ)F[k]=[...(F[k]||[]).filter(f=>f.h==null||!M.includes(f.h)),...((mine.features||{})[k]||[]).filter(f=>!f.auto&&M.includes(f.h))];
-  return{...base,mapped:M,features:F,holes:base.holes.map(h=>M.includes(h.n)&&mine.holes.find(x=>x.n===h.n)||h)}};
+  return{...base,htKnown:known(base)/* what the bundled map knows, even once every one of its doglegs is retraced */,mapped:M,features:F,holes:base.holes.map(h=>M.includes(h.n)&&mine.holes.find(x=>x.n===h.n)||h)}};
 HT.holeFacts=function(course,tee,teeShot){
   /* holes traced in the app are known; the rest are judged only by what the rest of the map holds, so one traced hole does not make 17 generic ones "straight, no trouble" */
-  const F=course.features||{},rest=(course.holes||[]).filter(h=>!isTraced(course,h.n)),bends=rest.some(h=>(h.line||[]).length>2),
-    traced=HAZ.some(k=>(F[k]||[]).some(f=>!f.auto&&(f.h==null||rest.some(h=>h.n===f.h))));
+  const{bends,traced}=course.htKnown||known(course);
   return(course.holes||[]).map(h=>{const L=teeLine(h,tee),yds=Math.round(holeYds(h,tee)),par=h.par,deg=bend(L);
     return{n:h.n,par,yds,len:lenKey(par,yds),
       dog:par<4?'na':!(bends||isTraced(course,h.n))?null:Math.abs(deg)<BEND?'straight':deg>0?'left':'right',

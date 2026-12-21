@@ -25,6 +25,9 @@ const cl=o=>JSON.parse(JSON.stringify(o)),tr=c=>{const m=cl(c);m.mapped=[4];cons
  for(const k of Object.keys(h.tees))h.tees[k]=[0,0];h.yds=Object.fromEntries(Object.keys(h.tees).map(k=>[k,320]));
  m.features={water:[{h:4,p:[[25,200],[30,210]]}],green:m.holes.map(x=>({h:x.n,p:[[0,0]],auto:1}))};return m};
 out.partial=HT.holeFacts(tr(I.courses[1]),'Blue',230);out.overlay=HT.holeFacts(HT.overlay(I.courses[0],tr(I.courses[0])),'Blue',230);
+/* every bundled dogleg and hazard retraced: the untouched holes keep what the bundled map knew */
+const one=cl(I.courses[1]);one.holes[3].line=[[1200,0],[1200,200],[1290,300]];one.features={water:[{h:4,p:[[1225,200]]}]};
+out.allTraced=HT.holeFacts(HT.overlay(one,tr(one)),'Blue',230);
 out.base=HT.holeFacts(I.courses[0],'Blue',230);out.same=HT.overlay(I.courses[0],null)===I.courses[0];
 console.log(JSON.stringify(out))"""
 
@@ -190,6 +193,8 @@ def main():
             assert f['dog'] == 'right' and f['haz'] == {'L': [], 'R': ['water']}, f
         else:
             assert f['dog'] in (None, 'na') and f['haz'] is None, f
+    for f in R['allTraced']:
+        assert f['dog'] == ('na' if f['par'] < 4 else 'right' if f['n'] == 4 else 'straight') and f['haz'] is not None, f
     # a bundled map with the golfer's traced hole laid over it: that hole changes, the rest keep the bundled facts
     assert R['same']
     for f, b in zip(R['overlay'], R['base']):
