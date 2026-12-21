@@ -162,7 +162,8 @@ def save_putting(d, store):
         n = [len(x['strokes']), len(d['strokes'])]
 
         def gap(k):
-            g = [abs(p[k] - q[k]) for p, q in zip(d['strokes'], x['strokes']) if k in p and k in q]
+            g = [abs(p[k] - q[k]) for p, q in zip(d['strokes'], x['strokes'])
+                 if p.get(k) is not None and q.get(k) is not None]
             return round(sum(g) / len(g), 3) if g and n[0] == n[1] else None
         differ = ['strokes'] * (n[0] != n[1]) + [k for k, v in ch.items() if v['change'] != 'same']
         out['same_clip'] = dict(id=x['id'], model=x.get('model'), strokes=n, grades_agree=not differ, differ=differ,

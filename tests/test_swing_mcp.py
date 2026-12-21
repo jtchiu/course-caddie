@@ -136,11 +136,12 @@ def putting_checks(call, store):
     assert cw['measures']['forward_s']['cv_pct'][0] > cw['measures']['forward_s']['cv_pct'][1]
     # one impact hidden: the other nine are still graded
     hid = putting(random.Random(9), date='2026-12-16', distance_ft=30, source='putts-c.mov')
-    del hid['strokes'][4]['forward_s']
+    hid['strokes'][4]['forward_s'] = None
     sh, err = call('save_swing_analysis', analysis=hid)
     assert not err and [sh['repeatability']['measures'][k]['n'] for k in ('back_s', 'forward_s', 'ratio')] == [10, 9, 9], sh
     assert 'ratio' not in call('get_swing_analysis', id=sh['saved'])[0]['strokes'][4]
     # a second read of that clip that counts 9 putts: reported as not agreeing
+    assert call('save_swing_analysis', analysis=dict(hid, date='2026-11-01'))[0]['same_clip']['grades_agree']  # same read again
     hid['strokes'] = hid['strokes'][:9]
     for e in hid['strokes']:
         e['result'] = 'made'
