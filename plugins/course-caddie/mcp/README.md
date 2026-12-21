@@ -49,10 +49,19 @@ A putting analysis is a document with a `strokes` list (`putting_example` in `se
 
 Not yet checked on a real clip: whether a model times strokes steadily enough. Analyze the same clip twice; the second save reports `same_clip` (whether the grades agree, and the gap in stroke times). The grade limits in `swing_model.py` (`CV_LIMITS`, `FACE_LIMITS`) are starting values.
 
+## Seeing an analysis in the app
+
+The app shows a saved analysis as a drift timeline (My game, Practice, Swing drift): body segments down the side, the swing left to right, coloured by drift grade. The server does not write to the app's private storage, so the files are added to the app the same way as a TrackMan export:
+
+1. In the app, open Swing drift and choose Add analysis (or Data, Import your data).
+2. Pick one or more `.json` files from `~/.course-caddie/analyses`. On a phone, send the files to yourself first.
+
+The app keeps each document unchanged at `data/users/<id>/lists/swingdrift/<analysis id>`; adding the same file again updates it. A chat session with the Claude Artifacts connector can write the same document there with `db_write` instead. Putting results and files in any other shape are skipped.
+
 ## Proof run without the server
 
 Paste `analysis_guide.md` into a session with a model that reads video, attach one professional clip and three of your own swings with the same club and view, and ask for the analysis as JSON in the shape of `analysis_example` (in `server.py`). Run each of your clips more than once: if the drift grades change between runs of the same clip, the grades are not yet reliable.
 
 ## Tests
 
-`python3 -I tests/test_swing_mcp.py` from the repo root.
+`python3 -I tests/test_swing_mcp.py` from the repo root. `python3 -I tests/test_swing_drift.py` (needs node) checks that the app reads the saved files and gives the same drift summary as the server.

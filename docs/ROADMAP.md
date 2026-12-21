@@ -43,7 +43,8 @@ TrackMan still measures impact (face, path, attack, strike). Video explains the 
 - Astra analyzes the golfer's full clip against the matching baseline video and profile, with the golfer's TrackMan delivery numbers for that club as context.
 - Output is structured: for each body segment and each phase, the movement seen, the baseline movement, the size and direction of drift, the time it happens, and a confidence.
 - Shown as a drift timeline: body segments down the side, the swing left to right, colour by drift, so the golfer sees where in the motion they leave the baseline and which segment goes first.
-- Side-by-side playback of golfer and pro, synced on the start of the takeaway, top and impact, with the drift moments marked on the scrubber.
+  Built in the app (`js/swing-drift.js`): the golfer adds the `.json` files from `~/.course-caddie/analyses`; see `plugins/course-caddie/mcp/README.md`.
+- Not built yet: side-by-side playback of golfer and pro, synced on the start of the takeaway, top and impact, with the drift moments marked on the scrubber.
 - Each drift is linked to the TrackMan number it most likely affects, and the one costing the most strokes becomes the fix and drill.
 
 ### 1.4 Across the bag
