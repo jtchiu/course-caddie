@@ -20,6 +20,12 @@ const out={A:HT.analyse(I.rounds,res,I.clubs),noBag:HT.analyse(I.rounds,res,[]),
  shots:I.asks.map(a=>HT.shotFor(a[0],a[1],I.clubs)),miss:I.clubs.map(c=>HT.clubMiss(c)),
  tee:[HT.pickTee(I.rounds[0],I.courses[0],null),HT.pickTee({drives:[]},I.courses[0],'Blue'),HT.pickTee({},I.courses[0],null)],
  bundled:I.bundled.map(c=>{const t=c.teeSets[Math.min(1,c.teeSets.length-1)].name,F=HT.holeFacts(c,t,230);return{id:c.id,n:F.length,bad:F.filter(f=>!(f.yds>50&&f.yds<750)||!f.len).length,dog:F.filter(f=>f.dog==='left'||f.dog==='right').length,haz:F.filter(f=>f.haz&&(f.haz.L.length||f.haz.R.length)).length}})};
+/* course editor: hole 4 traced in the app (own frame from 0,0: bends right, water right of the landing zone) */
+const cl=o=>JSON.parse(JSON.stringify(o)),tr=c=>{const m=cl(c);m.mapped=[4];const h=m.holes[3];h.line=[[0,0],[0,200],[90,300]];h.pin=[90,300];
+ for(const k of Object.keys(h.tees))h.tees[k]=[0,0];h.yds=Object.fromEntries(Object.keys(h.tees).map(k=>[k,320]));
+ m.features={water:[{h:4,p:[[25,200],[30,210]]}],green:m.holes.map(x=>({h:x.n,p:[[0,0]],auto:1}))};return m};
+out.partial=HT.holeFacts(tr(I.courses[1]),'Blue',230);out.overlay=HT.holeFacts(HT.overlay(I.courses[0],tr(I.courses[0])),'Blue',230);
+out.base=HT.holeFacts(I.courses[0],'Blue',230);out.same=HT.overlay(I.courses[0],null)===I.courses[0];
 console.log(JSON.stringify(out))"""
 
 # hole layout: (par, length, bend, hazard) ; every hole runs north from its own tee, 400 yds apart
@@ -178,6 +184,19 @@ def main():
     for b in R['bundled']:
         assert b['bad'] == 0, b
     assert sum(1 for b in R['bundled'] if b['dog'] >= 3) >= 20 and sum(1 for b in R['bundled'] if b['haz'] >= 6) >= 20, R['bundled']
+    # a scorecard-only course with one hole traced in the app: only that hole is classified
+    for f in R['partial']:
+        if f['n'] == 4:
+            assert f['dog'] == 'right' and f['haz'] == {'L': [], 'R': ['water']}, f
+        else:
+            assert f['dog'] in (None, 'na') and f['haz'] is None, f
+    # a bundled map with the golfer's traced hole laid over it: that hole changes, the rest keep the bundled facts
+    assert R['same']
+    for f, b in zip(R['overlay'], R['base']):
+        if f['n'] == 4:
+            assert b['dog'] == 'straight' and f['dog'] == 'right' and f['haz'] == {'L': [], 'R': ['water']}, (f, b)
+        else:
+            assert f == b, (f, b)
     print('ok: hole types on %d synthetic rounds, %d bundled course maps' % (len(rounds), len(R['bundled'])))
 
 

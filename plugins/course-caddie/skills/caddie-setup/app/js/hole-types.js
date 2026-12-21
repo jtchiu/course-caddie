@@ -26,20 +26,27 @@ const lenKey=(par,y)=>{const c=LEN[par];if(!c||!(y>0))return null;return par===5
 const lenLabel=(par,k)=>{const c=LEN[par];return par===5?(k==='short'?`Short par 5s (under ${c[0]} yds)`:`Long par 5s (${c[0]} yds and up)`):
   k==='short'?`Short par ${par}s (under ${c[0]} yds)`:k==='mid'?`Mid par ${par}s (${c[0]} to ${c[1]} yds)`:`Long par ${par}s (over ${c[1]} yds)`};
 /* trouble = traced water, bunkers and trees. Par 4/5: beside the tee-shot landing zone. Par 3: beside the green. */
-function trouble(course,h,L,par,yds,teeShot){const F=course.features||{},out={L:new Set(),R:new Set()};
+function trouble(course,h,L,par,yds,teeShot){const F=course.features||{},out={L:new Set(),R:new Set()},own=isTraced(course,h.n);
   const lz=Math.max(120,Math.min(teeShot||220,yds-60)),pin=L[L.length-1],a=L[L.length-2],dl=dist(a,pin)||1,dir=[(pin[0]-a[0])/dl,(pin[1]-a[1])/dl];
-  for(const k of HAZ)for(const f of F[k]||[]){if(f.h!=null&&f.h!==h.n)continue;
+  for(const k of HAZ)for(const f of F[k]||[]){if(f.auto||(f.h!=null?f.h!==h.n:own))continue;/* a hole traced in the app has its own frame: only its own shapes count */
     for(const p of f.p||[]){let lat;
       if(par===3){if(dist(p,pin)>30)continue;lat=(p[0]-pin[0])*dir[1]-(p[1]-pin[1])*dir[0];if(Math.abs(lat)<4)continue}
       else{const q=along(p,L);if(!q||q.s<lz-40||q.s>lz+25||Math.abs(q.lat)>45)continue;lat=q.lat}
       out[lat>0?'R':'L'].add(k)}}
   return{L:[...out.L],R:[...out.R]}}
+const isTraced=(c,n)=>Array.isArray(c.mapped)&&c.mapped.includes(n);
+/* a bundled map with the golfer's own traced holes (course editor copy) laid over it */
+HT.overlay=function(base,mine){const M=(mine&&mine.mapped)||[];if(!M.length)return base;const F={...(base.features||{})};
+  for(const k of HAZ)F[k]=[...(F[k]||[]).filter(f=>f.h==null||!M.includes(f.h)),...((mine.features||{})[k]||[]).filter(f=>!f.auto&&M.includes(f.h))];
+  return{...base,mapped:M,features:F,holes:base.holes.map(h=>M.includes(h.n)&&mine.holes.find(x=>x.n===h.n)||h)}};
 HT.holeFacts=function(course,tee,teeShot){
-  const F=course.features||{},bends=(course.holes||[]).some(h=>(h.line||[]).length>2),traced=HAZ.some(k=>(F[k]||[]).length);
+  /* holes traced in the app are known; the rest are judged only by what the rest of the map holds, so one traced hole does not make 17 generic ones "straight, no trouble" */
+  const F=course.features||{},rest=(course.holes||[]).filter(h=>!isTraced(course,h.n)),bends=rest.some(h=>(h.line||[]).length>2),
+    traced=HAZ.some(k=>(F[k]||[]).some(f=>!f.auto&&(f.h==null||rest.some(h=>h.n===f.h))));
   return(course.holes||[]).map(h=>{const L=teeLine(h,tee),yds=Math.round(holeYds(h,tee)),par=h.par,deg=bend(L);
     return{n:h.n,par,yds,len:lenKey(par,yds),
-      dog:par<4?'na':!bends?null:Math.abs(deg)<BEND?'straight':deg>0?'left':'right',
-      haz:traced&&L.length>=2?trouble(course,h,L,par,yds,teeShot):null}})};
+      dog:par<4?'na':!(bends||isTraced(course,h.n))?null:Math.abs(deg)<BEND?'straight':deg>0?'left':'right',
+      haz:(traced||isTraced(course,h.n))&&L.length>=2?trouble(course,h,L,par,yds,teeShot):null}})};
 HT.pickTee=function(round,course,fallback){const T=(course.teeSets||[]).map(t=>t.name),cnt={};
   for(const d of round.drives||[]){const m=T.find(t=>t.toLowerCase()===String(d.tee||'').trim().toLowerCase());if(m)cnt[m]=(cnt[m]||0)+1}
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(top)return{tee:top[0],src:'round'};
@@ -153,7 +160,7 @@ function ensure(){let c=Q('#htCard');if(c)return c;const body=Q('#gBody');if(!bo
   Q('#htSel').onchange=e=>{V.course=e.target.value;render()};return Q('#htCard')}
 function rounds(){const all=LSg('b18',[]),B=typeof B18!=='undefined'?B18:null,w=Q('#gWin')?.value||'20';return B?B.window(all,w):all.filter(r=>r.n>=9)}
 function resolver(){const cc=root.__cc||{},pos=LSg('pos',null),memo=new Map();
-  return r=>{if(memo.has(r.id))return memo.get(r.id);let out=null;const c=cc.findCourse?.(r.course);
+  return r=>{if(memo.has(r.id))return memo.get(r.id);let out=null;const b=cc.findCourse?.(r.course),c=b&&!b.user?HT.overlay(b,(cc.S?.userCourses||[]).find(u=>u.from===b.id)):b;
     if(c){const t=HT.pickTee(r,c,pos&&pos.c===c.id?pos.t:null);out={course:c,tee:t.tee,src:t.src}}memo.set(r.id,out);return out}}
 const WHY={nomap:'no map of that course in the app',par:'the hole pars on the map do not add up to that round',holes:'more holes scored than the map has'};
 const shotTxt=r=>{const s=r.shot;if(!s)return'';const m=s.miss?.text||'';
