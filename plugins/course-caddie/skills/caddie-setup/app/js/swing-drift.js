@@ -106,7 +106,8 @@ const club=c=>String(c||'').replace(/PitchingWedge/,'Pitching wedge').replace(/(
 const lc=s=>s.charAt(0).toLowerCase()+s.slice(1);
 const W={docs:[],sel:null,cell:null,db:null,uid:null,del:null,ex:false,all:false,msgs:[],unsaved:{}};
 try{W.docs=JSON.parse(localStorage.getItem('cc_swdrift')||'[]').filter(d=>!problem(d))}catch(e){}
-const cache=()=>{try{localStorage.setItem('cc_swdrift',JSON.stringify(W.docs))}catch(e){}};
+try{W.unsaved=JSON.parse(localStorage.getItem('cc_swdrift_unsaved')||'{}')||{}}catch(e){}/* added here, not yet in the golfer's storage */
+const cache=()=>{try{localStorage.setItem('cc_swdrift',JSON.stringify(W.docs));localStorage.setItem('cc_swdrift_unsaved',JSON.stringify(W.unsaved))}catch(e){}};
 {const st=document.createElement('style');st.id='sdCss';st.textContent=`
 #sdCard{--d0:light-dark(#CFDDAE,#2F4A38);--d1:light-dark(#EFDD9A,#6A5B2C);--d2:light-dark(#E8A566,#9A5A30);--d3:light-dark(#B5412D,#F08C7A);--d3ink:light-dark(#FFF8F0,#1A120E)}
 #sdCard .sdTop{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
@@ -276,7 +277,7 @@ async function addDocs(docs){let add=0,upd=0,same=0,local=0;const names=[];
     if(i>=0&&JSON.stringify(W.docs[i])===JSON.stringify(doc)){same++;continue}
     if(i>=0){W.docs[i]=doc;upd++}else{W.docs.push(doc);add++}
     names.push(`${lc(club(doc.club))} ${doc.date}`);W.sel=id;W.cell=null;
-    if(!await put(doc)){local++;W.unsaved[id]=1}}
+    if(await put(doc))delete W.unsaved[id];else{local++;W.unsaved[id]=1}}
   cache();return{add,upd,same,local,names}}
 /* each file -> one line "name: what happened", the form js/data-import.js lists */
 async function importFiles(files){const out=[];
@@ -302,7 +303,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest?.('[data-sd
   if(t.dataset.sdsel){W.sel=t.dataset.sdsel;W.cell=null;W.msgs=[];render();return}
   if(t.dataset.sdcell){W.cell=t.dataset.sdcell;const grid=!!t.closest('#sdGrid');render(grid);if(!grid)$('#sdSel')?.scrollIntoView({block:'nearest',behavior:'smooth'});return}
   const id=t.dataset.sddel;if(W.del!==id){W.del=id;render();setTimeout(()=>{if(W.del===id){W.del=null;render()}},4000);return}
-  W.del=null;W.docs=W.docs.filter(d=>idOf(d)!==id);W.sel=W.cell=null;W.msgs=[];cache();render();
+  W.del=null;W.docs=W.docs.filter(d=>idOf(d)!==id);delete W.unsaved[id];W.sel=W.cell=null;W.msgs=[];cache();render();
   if(W.db)try{await W.db.collection(`data/users/${W.uid}/lists/swingdrift`).doc(id).delete()}catch(err){console.warn('swing drift delete',err)}});
 /* arrow keys move between squares of the timeline */
 document.addEventListener('keydown',e=>{const t=e.target;if(!t.classList?.contains('sdC'))return;const mv={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];if(!mv)return;
