@@ -133,6 +133,8 @@ def test_short_game():
         shot(9, 3, 'rough', 18, end=dict(lie='green', d=2), pen=1),
         # hole 10: the only logged chip stays off the green, one putt logged: another chip was needed, not up and down
         shot(10, 3, 'rough', 14, end=dict(lie='rough', d=4)),
+        # hole 11: one chip stays off the green and nothing else is logged: unknown, not a try (it still has a proximity)
+        shot(11, 3, 'rough', 12, end=dict(lie='rough', d=2)),
         # hole 15: 40 yd pitch onto the green, putt tagged chip: the logged shot wins, not counted
         shot(15, 2, 'fairway', 40),
         # hole 16: approach logged as missing the green, chip not logged, putt tagged chip: counted from the tag
@@ -148,12 +150,12 @@ def test_short_game():
     near(r['rate'], 5 / 11)
     # benchmark at 10: 47% under 25 yd, 20% for hole 3's 28 yd; tagged holes use the under-25 number
     near(r['bench'], (10 * .47 + .20) / 11)
-    # proximity in feet: 4, 30, 6, 21, 0, 3, 15, 6, 12 from shots and 5, 12, 7, 4 from tagged putts
-    px = [4, 30, 6, 21, 0, 3, 15, 6, 12, 5, 12, 7, 4]
+    # proximity in feet: 4, 30, 6, 21, 0, 3, 15, 6, 12, 6 from shots and 5, 12, 7, 4 from tagged putts
+    px = [4, 30, 6, 21, 0, 3, 15, 6, 12, 6, 5, 12, 7, 4]
     assert r['proxN'] == len(px); near(r['proxAvg'], sum(px) / len(px), 1e-9); near(r['proxMed'], 6)
-    near(r['onGreen'], 11 / 13); near(r['inside6'], 7 / 13); near(r['proxBench'], 15)
-    # strokes gained: summed over the 8 short-game shots that have a value (hole 6 has none; hole 9 carries a penalty)
-    assert r['sgN'] == 8; near(r['sgTotal'], 8 * -.25 - 1, 1e-9); near(r['sgPerShot'], r['sgTotal'] / 8)
+    near(r['onGreen'], 11 / 14); near(r['inside6'], 8 / 14); near(r['proxBench'], 15)
+    # strokes gained: summed over the 9 short-game shots that have a value (hole 6 has none; hole 9 carries a penalty)
+    assert r['sgN'] == 9; near(r['sgTotal'], 9 * -.25 - 1, 1e-9); near(r['sgPerShot'], r['sgTotal'] / 9)
     # per round counts only the round with measured shots, not the second day that only has a tagged putt
     assert (r['rounds'], r['sgRounds']) == (2, 1); near(r['sgPerRound'], r['sgTotal'])
     e = run(dict(hcp=10))['r']

@@ -76,7 +76,8 @@ function shortGame(shots,putts,B,sg){
     const stray=last.end&&!last.end.holed&&last.end.lie&&last.end.lie!=='green'?1:0;
     const offN=sum(off.map(s=>1+(s.pen||0)))+stray,chipIn=!!(off[off.length-1].end&&off[off.length-1].end.holed)&&!grn.length;
     const pt=chipIn?0:rec?+rec.putts:(grn.length&&last.end&&last.end.holed?grn.length:null);
-    const up=pt!=null?offN+pt<=2:offN>=2?false:null;
+    /* no putts logged: only strokes that were logged can rule it out, the next shot may still go in */
+    const up=pt!=null?offN+pt<=2:offN-stray>=2?false:null;
     if(up!=null)tries.push({up,d:L[i0].d,lie:L[i0].lie,bench:B.ud(L[i0].d),src:'shots'})}
   /* holes with putts logged and tagged as coming after a chip or bunker shot, where the logged shots do not say otherwise */
   let tagged=0;
