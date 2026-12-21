@@ -1,6 +1,8 @@
 # Course Caddie enhancement roadmap
 
-Mission: improve any golfer using analytics.
+Mission: an AI tool that improves a golfer's whole game and lowers their score, using analytics.
+
+Two data sources carry most of it: real rounds (18Birdies and logged shots) say where strokes are lost, and TrackMan and video say why.
 
 ## Where the product is today
 
@@ -10,7 +12,8 @@ Mission: improve any golfer using analytics.
 | On course | GPS and no-GPS yardage, club and aim picks, plays-like wind and temperature, game plan, shot and putt logging, voice caddie, offline mode, partner games, trips | Shot logging is manual |
 | Analysis | Strokes gained (true per shot from TrackMan rounds and logged shots; estimated from 18Birdies totals), miss patterns, handicap path, round recap, Monte Carlo scoring | Explains what the ball did, not why |
 | Practice | Weekly plan ranked by strokes on the table, practice mode, putting warm-up | No check that a drill changed the swing or the numbers |
-| Swing | `caddie-swing` skill: six stills from a clip sent to Claude, read against TrackMan face and path, one text note with a fix and a drill | Stills, not motion; no in-app upload, no pro baseline, no cross-club view, full swing only |
+| Swing | `caddie-swing` skill: six stills from a clip sent to Claude, read against TrackMan face and path, one text note with a fix and a drill. Since plugin 0.7.26: a whole-video analysis guide and a local MCP server (`plugins/course-caddie/mcp`) | The guide and server have not been run on a real clip; no baselines loaded; the app does not show saved analyses; full swing only |
+| Putting | Putting log, putting warm-up, green notes | Counts putts, does not look at the stroke or say which distances cost strokes |
 
 The swing row is the thinnest part of the product and the one that answers "why", so it leads the roadmap.
 
@@ -48,11 +51,21 @@ TrackMan still measures impact (face, path, attack, strike). Video explains the 
 - Flags patterns, for example "sequence matches the baseline with wedges and short irons; hips stall from 5 iron up" or "tempo quickens only with driver".
 - Ranked by strokes gained, so the club group costing the most strokes is fixed first.
 
-### 1.5 Short game and putting
-- Chips, pitches and putts get their own baselines and segments (lower-body stillness, stroke length against distance, tempo, face rotation as far as video shows it).
-- Tied to around-the-green strokes gained, the wedge matrix and the putting log.
+### 1.5 Short game
+- Chips and pitches get their own baselines and segments (lower-body stillness, swing length against distance, tempo, low point).
+- Tied to around-the-green strokes gained and the wedge matrix.
 
-### 1.6 Closing the loop
+### 1.6 Putting stroke: repeatability
+Putting is measured against the golfer's own stroke, not a professional's: a stroke that repeats matters more than one that looks like a tour player's.
+
+- The golfer films one clip of about 10 putts from the same spot and distance (face on, and down the line if possible), and says how many went in and where the misses finished.
+- The model watches every stroke and reports, per stroke: backstroke and forward-stroke time and their ratio, stroke length, head and lower-body movement, and what video shows of the face at address and through impact.
+- The result is the spread across the strokes for each of those, graded (repeats, varies slightly, varies clearly), with the least repeatable piece named. Whether the model's timing is steady enough across runs of the same clip is checked first, as in 1.0.
+- Distances to film come from real rounds: the putting log and 18Birdies putts per round show which lengths cost strokes (see 3.3).
+- One drill for the least repeatable piece, then re-film: the spread should narrow, and the make rate from that distance should rise.
+- Needs: a `putter` section in the analysis guide for multi-stroke clips, a per-stroke result shape in `save_swing_analysis`, and a putting view in the app.
+
+### 1.7 Closing the loop
 - Every fix has a baseline: the drift it targets and the TrackMan number behind it.
 - Re-film after the drill weeks: drift timeline before and after, with the TrackMan and strokes-gained change.
 - Feeds the weekly practice plan; a drill is retired when the drift and the number both hold.
@@ -97,12 +110,42 @@ Consequences to plan for:
 - A no-launch-monitor path: bag built from on-course shots and grass days alone, with video as the swing input.
 - Left-handed support checked end to end (maps, miss sides, swing references).
 
-## Theme 3: Deeper analytics
-- Putting: make rate by distance against benchmark, three-putt rate by first-putt distance, speed versus line misses.
-- Short game: logged up-and-down and proximity from 30 yards and in, so around-the-green strokes gained is measured instead of being the remainder.
-- Skill tests: repeatable scored tests (wedge distance control, approach combine, driving) tracked over time.
-- Equipment: gapping and loft recommendations, shaft or lie flags from strike location and launch.
-- Strategy audit: how often the golfer followed the caddie's pick and what ignoring it cost (the shot log already stores both).
+## Theme 3: Scoring analytics from real rounds and TrackMan
+
+These need no video. They join what happened in rounds (18Birdies, logged shots, TrackMan course rounds) to what the range data says the golfer can do. 18Birdies gives totals per hole, not every shot, so 3.1 and 3.2 are estimates until shots are logged or imported from a shot tracker (theme 2).
+
+### 3.1 Range versus course gap
+- For each club, compare TrackMan range carry and dispersion with what the club does in rounds (TrackMan course rounds, grass days, logged shots).
+- A club that is tight on the range and loose on the course points to club choice, aim or pressure, not the swing; a club that is loose in both goes to video.
+- Feeds club picks: where the course number is reliably shorter, the caddie uses it.
+
+### 3.2 Where strokes go, by hole type
+- From 18Birdies history: score against par by par, hole length, dogleg direction and hazards on the miss side, per course and overall.
+- Each leak is matched to the club and miss pattern TrackMan shows for the shot that hole asks for ("long par 4s cost 0.6 a hole; the approach is a 5 iron, which misses short right").
+- Blow-up holes (double bogey or worse) counted separately: how many a round and on what hole type.
+
+### 3.3 Putting and short game numbers
+- Make rate by distance against a benchmark for the golfer's handicap, three-putt rate by first-putt length, misses split into speed and line.
+- Up-and-down rate and proximity from 30 yards and in, so around-the-green strokes gained is measured instead of being the remainder.
+- Picks the distances for the putting stroke video (1.6).
+
+### 3.4 Strategy audit
+- How often the golfer followed the caddie's club and aim pick, and what ignoring it cost (the shot log already stores both).
+- Lay-up versus go decisions on par 5s and short par 4s scored against the Monte Carlo expectation.
+
+### 3.5 Pre-round plan from the golfer's own history
+- For the course about to be played: the holes that have cost the most, the usual mistake on each, and the club and target that fix it.
+- On a course not played before: the same from hole types (3.2).
+
+### 3.6 Skill tests
+- Repeatable scored tests (wedge distance control, approach combine, driving, putting ladder) tracked over time, so practice shows a trend.
+
+### 3.7 Every fix carries a number
+- Each drill in the practice plan names the round or TrackMan number it should move and the target.
+- The plan drops a drill when the number holds over several rounds, and flags one that has had weeks of work and no change.
+
+### 3.8 Equipment
+- Gapping and loft recommendations, shaft or lie flags from strike location and launch.
 
 ## Theme 4: Coaching and sharing
 - Coach view: a shareable read-only report with swing comparisons, TrackMan trends and the current fix.
@@ -115,11 +158,13 @@ Consequences to plan for:
 
 ## Suggested order
 
-| Phase | Scope | Why this order |
+| Phase | Scope | Status and why this order |
 |---|---|---|
-| 0 | 1.0 proof run with Astra on one club | Settles numbers versus grades, cost, and clip requirements before anything is built |
-| 1 | Course Caddie MCP server (local first), 1.1 baselines and 1.2 clip intake for driver and mid iron | The new architecture piece, proven on two club groups |
-| 2 | 1.3 drift timeline and side-by-side playback | The core of the feature |
-| 3 | Baselines for the remaining club groups, 1.4 bag matrix | Needs phase 2 working and enough filmed swings |
-| 4 | 1.5 short game and putting, 1.6 before and after | Different baselines and segments from the full swing |
-| 5 | Themes 2 to 5, ordered by demand | Theme 5's update path should land before many golfers install |
+| 0 | 1.0 proof run on one club | Guide and output schema are written; waiting on one pro clip and three golfer clips. Settles numbers versus grades and clip requirements |
+| 1 | Course Caddie MCP server (local first), 1.1 baselines and 1.2 clip intake for driver and mid iron | Local server is built (plugin 0.7.26); baselines not loaded, not yet run from a real client |
+| 2 | 3.1 range versus course gap, 3.2 strokes by hole type, 3.3 putting numbers | Uses data already in the app, needs no clips, and says which clubs and putt distances to film |
+| 3 | 1.3 drift timeline in the app and side-by-side playback | The core of the swing feature; needs phase 0 results |
+| 4 | 1.6 putting stroke repeatability | Different result shape from the full swing; 3.3 picks the distances |
+| 5 | Baselines for the remaining club groups, 1.4 bag matrix, 1.5 short game | Needs phase 3 working and enough filmed swings |
+| 6 | 1.7 and 3.7 closing the loop, 3.4 strategy audit, 3.5 pre-round plan | Needs fixes and numbers from the earlier phases |
+| 7 | 3.6, 3.8 and themes 2, 4 and 5, ordered by demand | Theme 5's update path should land before many golfers install |
