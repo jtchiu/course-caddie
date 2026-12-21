@@ -174,9 +174,10 @@ function brief(){const C=cc(),S=C.S,w=here();if(!w||!S)return null;const c=S.cou
     course:{id:w.cid,name:w.name,tee:S.tee,par:holes.reduce((a,h)=>a+(h.par||0),0),yds:holes.reduce((a,h)=>a+(h.yds||0),0),holes:holes.length},
     now:{hole:w.hole,round:roundId(w.cid),liveRound:!!L},
     round:L?{id:L.id,target:L.target??null,scores:L.scores||{}}:null,
-    planReady:!!plan,keys:N?.keys||[],today:window.__ccDayTxt||null,onCourseDistancePct:S.adj??null,
+    planReady:!!plan,keys:N?.keys||[],today:window.__ccDayTxt||null,swing:window.__ccFocus?.now?.()||null,onCourseDistancePct:S.adj??null,
     bag:bag(),holes,
     howTo:'Yards. sideBias/sideSpread: + right, - left, one standard deviation. plan = the app\'s optimizer per shot (club, aim, from yards, leaves yards). Log every exchange to lists/holetalk (see the caddie-talk skill).'}}
+window.addEventListener('cc:swing',()=>queueBrief(6000));/* new swing thoughts reach the chats without opening a hole */
 let bT=null;
 function queueBrief(ms=2500){clearTimeout(bT);bT=setTimeout(writeBrief,ms)}
 async function writeBrief(force){if(!T.db||window.__ccVisitor)return;const b=brief();if(!b)return;
@@ -359,6 +360,7 @@ function prompt(w,H){const h=holeCtx(w.hole),r=roundCtx(),b=brief();
     h.tipFromLastHole?`Tip from how the last hole went: ${h.tipFromLastHole}`:'',
     h.onScreenNow?`On screen now: ${slim(h.onScreenNow)}`:'',
     `Bag (yards; side + = right, one standard deviation): ${bag||'no shots loaded'}.`,
+    b?.swing?.thoughts.length?`Swing thoughts they are working on: ${b.swing.thoughts.map(t=>`"${t.say}" (${[t.when,t.clubs.join(', ')].filter(Boolean).join('; ')})`).join(' | ')}. Use at most one, only for those clubs or when they ask; no other swing advice on the course.`:'',
     b?.today?`Today: ${b.today}.`:'',
     r.round?`Round so far: ${slim((r.targetPerHole||[]).filter(x=>x.score!=null).map(x=>({hole:x.n,par:x.par,score:x.score})))}; target ${r.round.target??'none'}.`:''].filter(Boolean).join('\n');
   const talk=H.map(m=>(m.role==='user'?'Golfer: ':'Caddie: ')+m.content).join('\n');
@@ -571,7 +573,7 @@ Hole 1 | 5 | 2 putts | driver right into the pine straw, chipped to 6 ft
 
 My carries in yards (usual miss):
 ${clubs}
-${b.round?.target?`\nMy target today: ${b.round.target}.\n`:''}
+${LSg('app','chatgpt')==='claude'&&b.swing?.thoughts.length?`\nMy swing thoughts (remind me of one at most, and only when I ask or keep missing the same way):\n${b.swing.thoughts.map(t=>`- "${t.say}"${t.when?` ${t.when}`:''} (${t.clubs.join(', ')})`).join('\n')}\nDrills I'm working on, for after the round: ${b.swing.drills.map(d=>d.name).join(', ')||'none yet'}.\n`:''}${b.round?.target?`\nMy target today: ${b.round.target}.\n`:''}
 Plan for each hole:
 ${holes}
 

@@ -71,6 +71,15 @@ class Answers(unittest.TestCase):
         self.assertEqual([len(x) for x in m], [6, 6, 6])
         self.assertTrue(m[1][0] < self.T['downswing'] and m[2][-1] > self.T['impact'] + .2)
 
+    def test_marks_map_to_whole_frame(self):
+        j = dict(pictures=[dict(picture=1, shapes=[dict(kind='ring', now=True, p=[0, 0, .5, .5]), dict(kind='arrow', now=False, p=[.5, .5, .5, 1]),
+                                                   dict(kind='star', p=[0, 0, 1, 1]), dict(kind='line', p=[.1, .1, 1.4, .2]), dict(kind='line', p=[.1, .1, .1, .1])]),
+                           dict(picture=2, shapes='x')])
+        r = node("C.readMarks(A,[[.2,.4,.6,.8],[0,0,1,1]])", j)
+        self.assertEqual(r[0], [dict(k='ring', p=[.2, .4, .4, .6]), dict(k='arrow', p=[.4, .6, .4, .8], want=True)])
+        self.assertEqual(r[1], [])
+        self.assertEqual(node("C.readMarks(A,[[0,0,1,1]])", None), [[]])
+
     def test_critique_is_cleaned(self):
         good = dict(summary='S', findings=[dict(pos='top', t=2, text='a', conf='likely', better='b'), dict(pos='<b>', t=99, text='c', conf='certain'), dict(text=5)],
                     fix='F', drills=[dict(how='h'), dict(name='no how')], strengths='x', extra='dropped')

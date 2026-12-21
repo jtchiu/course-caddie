@@ -60,9 +60,11 @@ Write one document with `db_write` op `set` at `data/users/<id>/lists/swing/<YYY
 {"date":"2026-12-10","club":"Driver","view":"dtl","source":"clip name or 'screenshots'",
  "summary":"Right miss comes from an open face, not the path.",
  "tm":{"shots":19,"face":-0.5,"path":-0.7,"f2p":0.2,"attack":3.2,"miss":"63% >10 yds right: face +2.8, path -0.7"},
- "findings":[{"pos":"top","text":"Lead wrist cupped, face pointing behind you","conf":"likely"},
+ "findings":[{"pos":"top","t":2.05,"cue":"Flat lead wrist","text":"Lead wrist cupped, face pointing behind you","better":"Feel the back of the lead hand face the sky.","conf":"likely",
+              "box":[0.30,0.10,0.70,0.95],"marks":[{"k":"ring","p":[0.42,0.14,0.49,0.21]},{"k":"line","p":[0.40,0.20,0.50,0.15],"want":true}]},
              {"pos":"impact","text":"Hands level with the ball, little shaft lean","conf":"watch"}],
  "strengths":[{"pos":"impact","t":2.31,"text":"Head stays behind the ball."}],
+ "thoughts":[{"say":"Flat wrist at the top","pos":"top","why":"The face gets back to square earlier."}],
  "fix":"Flatter lead wrist at the top so the face is square earlier.",
  "drill":{"name":"Lead-wrist pause drill","how":"Ten slow swings stopping at the top: check the lead wrist is flat, then hit 10 balls at 70%. On TrackMan, aim for face angle within 2° of path.","goal":"Face within 2° of path on 7 of 10"},
  "drills":[{"name":"...","how":"...","goal":"...","for":"the finding it fixes"}],
@@ -73,6 +75,14 @@ Write one document with `db_write` op `set` at `data/users/<id>/lists/swing/<YYY
 ```
 
 `view`: `dtl` (down the line) or `fo` (face on). `conf`: `likely` (TrackMan backs it) or `watch` (this clip only). `drill` is the first of `drills` (older readers use it). A finding can also have `t` (seconds into the video: the app makes it a link to that moment) and `better` (what to do instead).
+
+**Swing thoughts.** `thoughts`: one or two, at most 6 words each, a feel they can say to themselves while swinging, not a result ("Chest stops, arms stop", not "hit it straight"). Use the same words for the same thing across clubs: the app merges them into "Work on this" at the top of Practice and into the brief that Claude chats read.
+
+**On the video.** With `media`, each finding with `t` and a `cue` (what to do, at most 6 words) becomes a stop: the video freezes there, zooms to `box` and draws `marks`. All coordinates are fractions of the whole frame, `[x0,y0,x1,y1]` from the top left.
+- `box`: close around the golfer in the camera angle that shows it.
+- `marks`: 1 to 3 of `{k: "line"|"arrow"|"ring", p, want}`. `want: true` = where it should be (dashed green); without it = how it is now (red). A ring fills its box.
+- Pull the exact frame at `t` (`ffmpeg -i clip.mp4 -vf "select=eq(n\,N)" -frames:v 1 f.png`, `t` = (N + 0.4) / fps so the player lands on that frame), crop it large, read the positions off it, then draw the marks on it and look before saving. For a goal taken from an earlier frame (hands when the chest stopped, head height at address), correct for camera movement using something fixed in the picture.
+- Clubface, or anything blurred or hidden: give the `cue` and no marks.
 
 **The video.** Add `media` only when the golfer wants the clip in their app and `read_declaration` shows `assets`: upload it with `upload_asset` (MP4 or WebM, 32 MB at most) and store the `opaque_id`. If the app is shared (`read` is not `owner`), first tell them that someone with a file's direct link who can open the app could see it, and wait for their yes. When a note already has `media`, keep it. Never store the golfer's name. The note shows on the app's **My game** tab under "Swing notes", next to the practice plan, where the golfer ticks off the drill each week.
 
