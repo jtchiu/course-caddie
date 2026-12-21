@@ -55,13 +55,16 @@ function club(c){
   o.moreMis=cs.mis!=null&&rg.mis!=null&&cs.tries>=8&&cs.mis-rg.mis>=.15&&cs.mis>=2*rg.mis;
   /* loose on the range only counts as a range problem when the course pattern is itself tight */
   const cLoose=cs.pctC>K.carryPct||(cs.nS>=K.minN&&cs.pctS>K.sidePct);
-  o.verdict=rg.loose?(o.tighter&&!cLoose?'range':'swing'):(o.looser?'course':'ok');
+  /* loose on the range by side only, and no side numbers from the course: the course can neither confirm nor clear it */
+  const seen=rg.pctC>K.carryPct||cs.nS>=K.minN;
+  o.verdict=rg.loose?(cLoose?'swing':o.tighter?'range':seen?'swing':'open'):(o.looser?'course':'ok');
   const sp=x=>'±'+r0(x),side=cs.sdS!=null&&cs.nS>=K.minN,what=side&&(dS.looser||!dC.looser)?`side ${sp(rg.sdS)} on the range, ${sp(cs.sdS)} on the course`:`carry ${sp(rg.sdC)} on the range, ${sp(cs.sdC)} on the course`;
   if(o.shorter)o.say.push(`Carries ${r0(-o.gap)} yds shorter on the course (${r0(cs.carry)} against ${r0(rc)}). Club picks use the course number.`);
   else if(o.longer)o.say.push(`Carries ${r0(o.gap)} yds longer on the course (${r0(cs.carry)} against ${r0(rc)}).`);
   if(o.verdict==='course'){if(o.shorter)o.points.push('club');if(o.biasShift!=null)o.points.push('aim');if(!o.points.length)o.points.push('pressure');
     o.say.push(`Tight on the range, loose on the course (${what}). The swing is there, so this is ${o.points.map(p=>p==='club'?'club choice':p==='aim'?'aim':'pressure or routine').join(' and ')}, not a swing fix.`)}
   else if(o.verdict==='swing')o.say.push(`Loose on the range and on the course (${what}; range side spread is ${rg.pctS.toFixed(1)}% of carry). This is the swing: film this club.`);
+  else if(o.verdict==='open')o.say.push(`Loose on the range (side ${sp(rg.sdS)}, ${rg.pctS.toFixed(1)}% of carry). The course shots for this club have no side numbers, so rounds cannot confirm it yet: a TrackMan course round would.`);
   else if(o.verdict==='range')o.say.push(`Looser on the range than on the course (${what}). Rounds are not where this club leaks.`);
   else if(!o.say.length)o.say.push('Holds up: the course matches the range.');
   if(o.biasShift!=null)o.say.push(`Finishes ${r0(Math.abs(o.biasShift))} yds further ${o.biasShift<0?'left':'right'} on the course than on the range: check your aim.`);
@@ -96,9 +99,9 @@ function collect(){const S=St(),cl=S.clubs||[],tm=window.__ccCourseRounds?.cours
     for(const[c,carry]of d.shots||[]){if(!(carry>0))continue;const g=gr[c]||(gr[c]={own:[],range:[]});(own?g.own:g.range).push(carry*(own?1:1+(GR.rb||0)/100))}}
   const lg={},lb={};if(LN){const ref=cl.map(c=>({...c,...(G.P[c.id]||{})}));
     for(const m of LN.measure(window.__ccRR?.R?.shots||[],ref)){if(m.carry)(lg[m.id]||(lg[m.id]=[])).push(m.carry);else if(/^(fat|thin|top|shank)$/.test(m.why||''))lb[m.id]=(lb[m.id]||0)+1}}
-  return cl.map(c=>{const raw=(c.raw||[]).filter(x=>!x.crs),kc=c.kc||1,g=gr[c.id];
+  return cl.map(c=>{const raw=(c.raw||[]).filter(x=>!x.crs),kc=c.kc||1,g=gr[c.id],ref=G.P[c.id]?.carry||c.carry;/* full swings only: a course-round shot counts within 15% of the club's carry, as buildClubs does, so partial wedges stay out */
     return{id:c.id,name:c.name,range:{carry:raw.map(x=>x.carry/kc),side:raw.map(x=>x.side),w:raw.map(x=>x.w??1),bad:c.bad,n:c.n},
-      course:{tm:tm.filter(x=>x.c===c.id),grass:g?(g.own.length>=3?g.own:[...g.own,...g.range]):[],logged:lg[c.id]||[],bad:lb[c.id]||0}}})}
+      course:{tm:tm.filter(x=>x.c===c.id&&Math.abs(x.carry-ref)<=ref*.15),grass:g?(g.own.length>=3?g.own:[...g.own,...g.range]):[],logged:lg[c.id]||[],bad:lb[c.id]||0}}})}
 
 let pend=0,loops=0;
 function sched(){if(pend)return;pend=setTimeout(()=>{pend=0;update()},0)}
@@ -112,11 +115,11 @@ const css=document.createElement('style');css.textContent='#gapCard .gpl{margin:
 function ensure(){if($('#gapCard'))return $('#gapCard');const a=$('#rlCard')||$('#grCard'),wm=$('#wmCard');if(!(a||wm))return null;
   const d=document.createElement('div');d.className='card';d.id='gapCard';d.style.marginTop='16px';(a||wm).parentNode.insertBefore(d,a?a.nextSibling:wm);
   d.innerHTML=`<h3 style="margin:0 0 4px">Range versus course</h3><p class="muted" style="margin-top:0">What each club does on the TrackMan range against what it does in rounds: TrackMan course rounds, grass days and full swings you logged on the Play tab. A club that is tight on the range and loose on the course is a club choice, aim or pressure problem. A club that is loose in both is a swing problem, and the one to film.</p><div id="gapBody"></div>`;return d}
-const TAG={course:'Course',swing:'Swing',range:'Range only',ok:'Holds up',more:'More shots'};
+const TAG={course:'Course',swing:'Swing',range:'Range only',open:'Loose on range',ok:'Holds up',more:'More shots'};
 function render(){const d=ensure();if(!d)return;const rows=G.rows,have=rows.filter(r=>r.course.n);
   if(!have.length){d.classList.add('is-empty');$('#gapBody').innerHTML=`<p class="empty-note" style="margin-top:12px">${rows.length?'No course shots to compare yet. Import a TrackMan course round, log a grass day, or tap Log this shot on the course and mark where full swings finish.':'Import your TrackMan sessions first.'} A club needs ${K.minN} course shots for a read.</p>`;return}
   d.classList.remove('is-empty');
-  const hot=have.filter(r=>r.verdict==='swing'||r.verdict==='course'||r.shorter||r.biasShift!=null),src=k=>sum(have.map(r=>r.course.src[k]));
+  const hot=have.filter(r=>r.verdict==='swing'||r.verdict==='course'||r.verdict==='open'||r.shorter||r.biasShift!=null),src=k=>sum(have.map(r=>r.course.src[k]));
   let o=hot.length?`<ul class="gpl">${hot.map(r=>`<li><b>${esc(r.name)}</b> <span class="pill">${r.verdict==='ok'?(r.shorter?'Shorter':'Aim'):TAG[r.verdict]}</span><div>${esc(r.say.join(' '))}</div></li>`).join('')}</ul>`
     :`<div class="msg">${have.some(r=>r.verdict!=='more')?'Every club with enough course shots holds up: the course matches the range.':`No club has ${K.minN} course shots yet.`}</div>`;
   o+=`<div class="scroll"><table class="t"><thead><tr><th>Club</th><th>Range carry</th><th>Course carry</th><th>Gap</th><th>Carry spread<br>range · course</th><th>Side spread<br>range · course</th><th>Mishits<br>range · course</th><th>Read</th></tr></thead><tbody>`;

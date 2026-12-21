@@ -29,7 +29,7 @@ const build=()=>{window.__cc.S.clubs=inp.clubs.map(c=>{const mat=160,O=window.__
     raw:c.range.carry.map((v,i)=>({carry:v*kc,side:c.range.side[i],w:1}))}})};
 global.window={__cc:{S:{adj:100,clubs:[],oc:{}}},__ccRefresh(){refreshed++;build()},
   __ccOC:(c)=>inp.typed[c]?{carry:inp.typed[c],src:'typed'}:null,
-  __ccCourseRounds:{courseShots:()=>inp.clubs.flatMap(c=>c.course.tm.map(x=>({c:c.id,...x})))},
+  __ccCourseRounds:{courseShots:()=>[...inp.clubs.flatMap(c=>c.course.tm.map(x=>({c:c.id,...x}))),...inp.partial]},
   __ccGrass:{G:{rb:0,list:[{id:'g1',ball:'own',shots:inp.clubs.flatMap(c=>c.course.grass.map(v=>[c.id,v,null]))},
     {id:'g2',ball:'own',src:'round',shots:inp.clubs.map(c=>[c.id,90,null])}]}}};
 require(process.argv[2]);build();
@@ -63,6 +63,7 @@ def clubs():
         club(rng, 'Aim', (160, 4, 6), (160, 5, 15, 12), n_tm=24),                     # wide and shifted right on the course
         club(rng, 'WrongClub', (160, 4, 6), (150, 13, 6), n_grass=12, n_logged=14),   # short and scattered long/short: club choice
         club(rng, 'Swing', (160, 9, 17), (159, 10, 18), n_tm=30),                     # loose in both
+        club(rng, 'NoSide', (160, 4, 17), (160, 4, 6), n_grass=12),                   # wide side on the range, course carries only: cannot say
         club(rng, 'RangeOnly', (160, 9, 17), (160, 4, 6), n_tm=30),                   # loose on the range, fine on the course
         club(rng, 'Few', (160, 4, 6), (140, 4, 6), n_grass=3),                        # too few course shots, however short
         club(rng, 'Noisy', (160, 4, 6), (156, 14, 6), n_grass=5),                     # 4 yds shorter on 5 scattered shots: loose, but not reliably shorter
@@ -82,7 +83,7 @@ def run(inp):
 
 
 def main():
-    C = clubs(); out = run(dict(clubs=C, typed={'Typed': 158}))
+    C = clubs(); out = run(dict(clubs=C, typed={'Typed': 158}, partial=[dict(c='Tight', carry=88 + i % 5, side=i % 7 - 3) for i in range(30)]))
     R = {r['id']: r for r in out['rows']}; fails = []
 
     def check(name, ok, detail=''):
@@ -90,7 +91,7 @@ def main():
         if not ok: fails.append(name)
 
     v = {k: r['verdict'] for k, r in R.items()}
-    want = dict(Tight='ok', Short='ok', Pressure='course', Aim='course', WrongClub='course', Swing='swing', RangeOnly='range',
+    want = dict(Tight='ok', Short='ok', Pressure='course', Aim='course', WrongClub='course', Swing='swing', NoSide='open', RangeOnly='range',
                 Few='more', Noisy='course', Typed='ok', Mishits='ok', None_='more')
     want['None'] = want.pop('None_')
     check('reads', v == want, json.dumps({k: (v[k], want[k]) for k in want if v.get(k) != want[k]}))
@@ -101,6 +102,7 @@ def main():
           str([R[k]['points'] for k in ('Pressure', 'Aim', 'WrongClub')]))
     check('aim shift', R['Aim']['biasShift'] is not None and 7 < R['Aim']['biasShift'] < 17 and R['Pressure']['biasShift'] is None)
     check('swing goes to video', 'film this club' in ' '.join(R['Swing']['say']) and 'film' not in ' '.join(R['Pressure']['say']))
+    check('no course side numbers is not called loose', 'film' not in ' '.join(R['NoSide']['say']) and 'no side numbers' in ' '.join(R['NoSide']['say']))
     check('too few shots get no read', not R['Few']['shorter'] and '2 more' in R['Few']['say'][0] and R['None']['gap'] is None)
     check('a noisy short gap is not reliable', not R['Noisy']['shorter'] and R['Noisy']['points'] == ['pressure'])
     check('course mishits', R['Mishits']['moreMis'] and not R['Tight']['moreMis'] and abs(R['Mishits']['course']['mis'] - 6 / 18) < .12)
@@ -119,6 +121,7 @@ def main():
     check('page: other clubs untouched', all(P['picks'][k]['src'] is None for k in ('Tight', 'Pressure', 'Swing', 'Few', 'Noisy', 'None')))
     check('page: settles after one rebuild', P['refreshed'] == 1, str(P['refreshed']))
     check('page: rounds already in the grass log are not counted twice', 'Short' in P['feeds'] and abs(P['feeds']['Short']['carry'] - 151) < 3)
+    check('page: partial swings in course rounds are left out', 'Tight' not in P['feeds'] and P['verdicts']['Tight'] == 'ok', json.dumps(P['feeds'].get('Tight')))
     check('page: lines for Claude', any(l.startswith('Swing: Loose on the range and on the course') for l in P['lines']))
     if fails: sys.exit(f'{len(fails)} failed')
     print('all passed')
