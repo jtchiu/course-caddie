@@ -74,7 +74,8 @@ function shortGame(shots,putts,B,sg){
     const rest=L.slice(i0),off=rest.filter(s=>s.lie!=='green'),grn=rest.filter(s=>s.lie==='green'),last=rest[rest.length-1];
     /* a last logged shot that finished off the green means at least one more stroke that was not logged */
     const stray=last.end&&!last.end.holed&&last.end.lie&&last.end.lie!=='green'?1:0;
-    const offN=sum(off.map(s=>1+(s.pen||0)))+stray,chipIn=!!(off[off.length-1].end&&off[off.length-1].end.holed)&&!grn.length;
+    /* a finish in the water is a penalty stroke whether or not pen is set (js/shot-track.js scores it the same way) */
+    const offN=sum(off.map(s=>1+(s.end&&s.end.lie==='water'?1:(s.pen||0))))+stray,chipIn=!!(off[off.length-1].end&&off[off.length-1].end.holed)&&!grn.length;
     const pt=chipIn?0:rec?+rec.putts:(grn.length&&last.end&&last.end.holed?grn.length:null);
     /* no putts logged: only strokes that were logged can rule it out, the next shot may still go in */
     const up=pt!=null?offN+pt<=2:offN-stray>=2?false:null;
