@@ -333,8 +333,9 @@ def repeatability(d):
             x = dict(n=len(v), mean=round(m, 3), sd=round(sd, 3), min=round(min(v), 3), max=round(max(v), 3), cv_pct=round(cv, 1))
             if fps and k in ('back_s', 'forward_s'):  # a time read off frames is only good to about 0.41 of a frame
                 frame[k] = 100 * .41 / fps / m
-            if k == 'ratio' and len(frame) == 2:
-                frame[k] = math.hypot(frame['back_s'], frame['forward_s'])
+            if k == 'ratio' and fps:  # from the strokes that have both times
+                P = [e for e in S if e['ratio']]
+                frame[k] = 100 * .41 / fps * math.hypot(len(P) / sum(e['back_s'] for e in P), len(P) / sum(e['forward_s'] for e in P))
             if k in frame:
                 x['frame_pct'] = round(frame[k], 1)
                 cv = math.sqrt(max(0, cv ** 2 - frame[k] ** 2))
