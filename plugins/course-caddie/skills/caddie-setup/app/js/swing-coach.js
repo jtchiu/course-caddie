@@ -115,27 +115,18 @@ RULES
 Reply with only this JSON:
 {"summary":"two sentences: the main thing this swing and the numbers say together",
 "strengths":[{"pos":"impact","t":3.4,"text":"what is good and worth keeping"}],
-<<<<<<< HEAD
 "findings":[{"pos":"top","t":2.9,"view":"fo","cue":"what to do, at most 6 words","text":"what you see, and what it does to the ball","better":"what to do instead, in one sentence","conf":"likely"}],
 "thoughts":[{"say":"a feel to think of while swinging, at most 6 words","pos":"top","why":"what it changes, in one short sentence"}],
-=======
-"findings":[{"pos":"top","t":2.9,"text":"what you see, and what it does to the ball","better":"what to do instead, in one sentence","conf":"likely"}],
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
 "fix":"the one thing to work on first, and why it comes first",
 "drills":[{"name":"short name","how":"steps, balls and speed","goal":"a target they can count","for":"which finding it fixes"}],
 "next":"what to film next time to check this",
 "limits":"what these pictures could not show"}
-<<<<<<< HEAD
 "pos" is one of address, takeaway, top, downswing, impact, finish. "view" is the camera angle that shows it best: fo or dtl. "cue" is shown on the video at "t". 1 to 2 thoughts, most useful first: things to feel or do, not results. 1 to 2 strengths, 2 to 4 findings, 2 to 3 drills.`}
-=======
-"pos" is one of address, takeaway, top, downswing, impact, finish. 1 to 2 strengths, 2 to 4 findings, 2 to 3 drills.`}
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
 const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 function readCritique(j,dur){if(!j||typeof j!=='object')return null;
   const it=(x,more)=>{const text=str(x&&x.text,500);if(!text)return null;const o={text};if(POS.includes(x.pos))o.pos=x.pos;if(dur&&typeof x.t==='number'&&x.t>=0&&x.t<=dur)o.t=Math.round(x.t*100)/100;return Object.assign(o,more(x))};
   const L=(a,n,f)=>(Array.isArray(a)?a:[]).map(f).filter(Boolean).slice(0,n);
   const out={summary:str(j.summary,600),strengths:L(j.strengths,2,x=>it(x,()=>({}))),
-<<<<<<< HEAD
     findings:L(j.findings,4,x=>it(x,y=>{const o={conf:y.conf==='likely'?'likely':'watch'},b=str(y.better,400),c=str(y.cue,60);if(b)o.better=b;if(c)o.cue=c;if(y.view==='fo'||y.view==='dtl')o.view=y.view;return o})),
     thoughts:L(j.thoughts,2,x=>{const say=str(x&&x.say,60);if(!say)return null;const o={say,why:str(x.why,240)};if(POS.includes(x.pos))o.pos=x.pos;return o}),
     fix:str(j.fix,500),drills:L(j.drills,3,x=>{const how=str(x&&x.how,700);return how?{name:str(x.name,80)||'Drill',how,goal:str(x.goal,240),for:str(x.for,200)}:null}),next:str(j.next,300),limits:str(j.limits,400)};
@@ -167,31 +158,17 @@ async function addMarks(A,v,c,loc,job){const F=c.findings.filter(f=>typeof f.t==
   catch(e){if(e&&e.code==='cancelled')throw e;console.warn('swing marks',e)}/* the critique and its cues stand without drawings */
   finally{for(const f of F)delete f._n}}
 
-=======
-    findings:L(j.findings,4,x=>it(x,y=>{const o={conf:y.conf==='likely'?'likely':'watch'},b=str(y.better,400);if(b)o.better=b;return o})),
-    fix:str(j.fix,500),drills:L(j.drills,3,x=>{const how=str(x&&x.how,700);return how?{name:str(x.name,80)||'Drill',how,goal:str(x.goal,240),for:str(x.for,200)}:null}),next:str(j.next,300),limits:str(j.limits,400)};
-  return out.summary&&(out.findings.length||out.fix)?out:null}
-
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
 let sampleP=null;
 const getSample=()=>sampleP||(sampleP=(async()=>{try{const s=await window.claude?.use?.('sample');if(!s)return null;const l=await s.limits().catch(()=>null);return l&&l.images?{s,max:l.images.maxCount||1}:null}catch(e){return null}})());
 
 /* job = {club, clubName, note, last, videos:[[address,...]], pictures:[address], signal, say(text)} -> {critique, tm} */
 async function critique(job){const A=await getSample();if(!A)throw{code:'images_unavailable'};
-<<<<<<< HEAD
   const say=job.say||(()=>{}),d=forClub(job.club),imgs=[],what=[];let dur=0,v=null,loc=null;
-=======
-  const say=job.say||(()=>{}),d=forClub(job.club),imgs=[],what=[];let dur=0,v=null;
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
   try{
     if(job.videos.length){say('Opening your video…');v=await open(job.videos[0]);dur=v.duration;
       say('Finding your swing in the video…');const n=24,g=dur/n,T=span(g/2,dur-g/2,n),full=[0,0,1,1],two=A.max>=2;
       const ov=two?[await sheet(v,T.slice(0,12),full,3,480),await sheet(v,T.slice(12),full,3,480)]:[await sheet(v,T,full,4,380)];
-<<<<<<< HEAD
       loc=readLocate(await A.s.json(LOCATE(dur),{images:ov,modelTier:'complex',signal:job.signal}),dur);
-=======
-      const loc=readLocate(await A.s.json(LOCATE(dur),{images:ov,modelTier:'complex',signal:job.signal}),dur);
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
       if(!loc)throw{code:'no_swing'};
       say('Taking a closer look at each position…');const M=moments(loc.times,g),use=loc.views.slice(0,Math.max(1,A.max));
       const each=Math.max(1,Math.min(3,Math.floor((A.max-(A.max>use.length&&job.pictures.length?1:0))/use.length)));/* sheets per camera angle; one place is kept for a photo */
@@ -203,13 +180,9 @@ async function critique(job){const A=await getSample();if(!A)throw{code:'images_
     if(!imgs.length)throw{code:'video'};
     say('Reading your swing against your numbers. This can take a minute or two…');let wrote=false;
     const j=await A.s.json(prompt({club:job.clubName||job.club,note:job.note,d,what:what.join('\n'),last:job.last}),{images:imgs,modelTier:'complex',cache:false,signal:job.signal,onText:()=>{if(!wrote){wrote=true;say('Writing your critique…')}}});
-<<<<<<< HEAD
     const c=readCritique(j,dur);if(!c)throw{code:'invalid_json'};
     if(loc){for(const f of c.findings)if(f.t==null&&f.pos)f.t=Math.round(loc.times[f.pos]*100)/100;say('Marking the changes on your video…');await addMarks(A,v,c,loc,job)}
     return{critique:c,tm:noteTm(d)}}
-=======
-    const c=readCritique(j,dur);if(!c)throw{code:'invalid_json'};return{critique:c,tm:noteTm(d)}}
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
   finally{if(v){v.removeAttribute('src');try{v.load()}catch(e){}v.remove()}}}
 const ERR=e=>({no_swing:'Claude could not find a full swing in this video. Trim it to one swing with your whole body in view, then try again.',
   video:'This phone could not read the frames from that file. Try again, or send the clip to Claude in a chat and ask it to check your swing.',
@@ -218,10 +191,6 @@ const ERR=e=>({no_swing:'Claude could not find a full swing in this video. Trim 
   images_unavailable:'Claude can\'t look at pictures from this view. Open the app in Claude on the web, or send the clip to Claude in a chat and ask it to check your swing.',
   session_expired:'Sign in to Claude again, then retry.',refused:'Claude declined to read this one. Try a different clip.',cancelled:'Stopped. Your files are saved.'}[e&&e.code]||'The critique did not finish. Your files are saved, so you can try again.');
 
-<<<<<<< HEAD
 const api={delivery,noteTm,forClub,readLocate,readCritique,readMarks,moments,openVideo,critique,ready:getSample,errText:ERR};
-=======
-const api={delivery,noteTm,forClub,readLocate,readCritique,moments,openVideo,critique,ready:getSample,errText:ERR};
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
 (typeof window!=='undefined'?window:globalThis).__ccCoach=api;
 })();

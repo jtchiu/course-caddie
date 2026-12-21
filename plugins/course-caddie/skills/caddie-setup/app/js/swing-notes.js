@@ -53,15 +53,10 @@ const okId=id=>/^[\w-]{8,64}$/.test(String(id||''));
 const media=n=>(Array.isArray(n.media)?n.media:[]).filter(m=>m&&okId(m.id));
 const url=id=>'/_blob/'+id;
 const mmss=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
-<<<<<<< HEAD
 /* the video the critique was read from: its times and marks belong to this one */
 const clipOf=n=>{const V=media(n).filter(m=>m.type==='video');return V.find(m=>m.id===n.clip)||V[0]};
 function mediaHtml(n){const M=media(n);if(!M.length)return'';return`<div class="swmed">${M.map(m=>`<div class="swm" data-mid="${esc(m.id)}">${m.type==='video'
   ?`<div class="swv"><video controls playsinline preload="metadata" src="${url(m.id)}#t=0.1" aria-label="Swing video"></video></div>${m===clipOf(n)&&window.__ccOver?window.__ccOver.html(n):''}<div class="swctl"><button class="btn" type="button" data-swstep="-1" aria-label="Back one frame">‹ Frame</button><button class="btn" type="button" data-swstep="1" aria-label="Forward one frame">Frame ›</button><button class="btn" type="button" data-swslow aria-pressed="false">Slow motion</button>${W.assets?'<button class="btn" type="button" data-swrm>Remove video</button>':''}</div>`
-=======
-function mediaHtml(n){const M=media(n);if(!M.length)return'';return`<div class="swmed">${M.map(m=>`<div class="swm" data-mid="${esc(m.id)}">${m.type==='video'
-  ?`<video controls playsinline preload="metadata" src="${url(m.id)}#t=0.1" aria-label="Swing video"></video><div class="swctl"><button class="btn" type="button" data-swstep="-1" aria-label="Back one frame">‹ Frame</button><button class="btn" type="button" data-swstep="1" aria-label="Forward one frame">Frame ›</button><button class="btn" type="button" data-swslow aria-pressed="false">Slow motion</button>${W.assets?'<button class="btn" type="button" data-swrm>Remove video</button>':''}</div>`
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
   :`<button class="swpic" type="button" data-swbig aria-label="Open picture"><img src="${url(m.id)}" alt="${esc(m.name||'Swing picture')}" loading="lazy"></button>${W.assets?'<div class="swctl"><button class="btn" type="button" data-swrm>Remove picture</button></div>':''}`}</div>`).join('')}</div>`}
 const at=(n,f)=>typeof f.t==='number'&&media(n).some(m=>m.type==='video')?` <button class="swt num" type="button" data-swseek="${f.t}" aria-label="Show this moment in the video">${mmss(f.t)}</button>`:'';
 function critHtml(n){const F=(n.findings||[]).slice(0,4),G=(n.strengths||[]).slice(0,3),D=(n.drills&&n.drills.length?n.drills:n.drill?[n.drill]:[]).slice(0,3),li=f=>`<li>${f.pos?`<b>${esc(POSN[f.pos]||f.pos)}.</b> `:''}${esc(f.text)}${at(n,f)}${f.better?`<span class="swbet"><b>Instead:</b> ${esc(f.better)}</span>`:''}${f.conf?` <span class="pill">${esc(CONF[f.conf]||f.conf)}</span>`:''}</li>`;
@@ -171,13 +166,9 @@ async function addMore(id,files){if(!files.length||W.busy)return;W.busy=id;rende
   W.busy=null;render()}
 /* a second tap within 4 seconds confirms */
 function sure(b,ask){if(b.dataset.sure){delete b.dataset.sure;return true}const t=b.textContent;b.dataset.sure='1';b.textContent=ask;setTimeout(()=>{if(b.dataset.sure){delete b.dataset.sure;b.textContent=t}},4000);return false}
-<<<<<<< HEAD
 const cache=()=>{try{localStorage.setItem('cc_swing',JSON.stringify(W.notes));localStorage.setItem('cc_swdone',JSON.stringify(W.done))}catch(e){}window.dispatchEvent(new Event('cc:swing'))};
 /* for js/swing-overlay.js and js/swing-focus.js; show() opens a note's first change on its video */
 window.__ccSwing={get notes(){return W.notes},club,show(id){W.all=true;render();const v=document.querySelector(`#swCard [data-note="${CSS.escape(id)}"] .swm:has(.swstops) video`);if(v)window.__ccOver.show(v,0);else document.querySelector(`#swCard [data-note="${CSS.escape(id)}"]`)?.scrollIntoView({block:'start'})}};
-=======
-const cache=()=>{try{localStorage.setItem('cc_swing',JSON.stringify(W.notes));localStorage.setItem('cc_swdone',JSON.stringify(W.done))}catch(e){}};
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
 document.addEventListener('click',async e=>{const t=e.target.closest?.('#swCard button');if(!t)return;
   const d=t.dataset,note=t.closest('[data-note]'),id=note?.dataset.note,box=t.closest('.swm'),v=box?.querySelector('video');
   if(t.id==='swAll'){W.all=!W.all;render()}
@@ -187,13 +178,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest?.('#swCard 
   else if('swslow'in d&&v){const on=t.getAttribute('aria-pressed')!=='true';t.setAttribute('aria-pressed',String(on));v.playbackRate=v.defaultPlaybackRate=on?.25:1}
   else if('swbig'in d){let g=$('#swBig');if(!g){g=document.createElement('dialog');g.id='swBig';g.setAttribute('aria-label','Swing picture');g.addEventListener('click',()=>g.close());document.body.appendChild(g)}
     const im=new Image();im.src=t.querySelector('img').src;im.alt=t.querySelector('img').alt;g.replaceChildren(im);g.showModal()}
-<<<<<<< HEAD
   else if('swfix'in d)window.__ccOver.toggle();
   else if('swstopAt'in d&&v)window.__ccOver.show(v,+d.swstopAt);
   else if('swseek'in d){const n=W.notes.find(x=>x.id===id),V=[...note.querySelectorAll('video')],x=V.find(x=>x.closest('.swm').dataset.mid===n?.clip)||V[0],k=window.__ccOver?window.__ccOver.at(n,+d.swseek):-1;if(x&&k>=0)window.__ccOver.show(x,k);else if(x){x.pause();x.currentTime=+d.swseek;x.scrollIntoView({block:'center'})}}
-=======
-  else if('swseek'in d){const n=W.notes.find(x=>x.id===id),V=[...note.querySelectorAll('video')],x=V.find(x=>x.closest('.swm').dataset.mid===n?.clip)||V[0];if(x){x.pause();x.currentTime=+d.swseek;x.scrollIntoView({block:'center'})}}
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
   else if('swcrit'in d){const n=W.notes.find(x=>x.id===id);if(n&&(!hasCrit(n)||sure(t,'Tap again to replace this critique')))critique(id)}
   else if('swstop'in d)W.ctl?.abort();
   else if('swmore'in d){const f=$('#swMoreF');f.dataset.id=id;f.value='';f.click()}
@@ -207,11 +194,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest?.('#swCard 
 document.addEventListener('submit',e=>{if(e.target.id!=='swForm')return;e.preventDefault();if(!W.busy)add([...$('#swFiles').files],W.coach&&e.submitter?.id!=='swJust')});
 document.addEventListener('change',e=>{if(e.target.id==='swMoreF')addMore(e.target.dataset.id,[...e.target.files])});
 /* a file that will not load (no signal, or removed) says so instead of a black box */
-<<<<<<< HEAD
 document.addEventListener('error',e=>{const t=e.target,b=t.closest?.('#swCard .swm');if(!b||!/^(VIDEO|IMG)$/.test(t.tagName))return;const p=document.createElement('div');p.className='swgone';p.textContent=`This ${t.tagName==='VIDEO'?'video':'picture'} did not load. It needs a signal; reload the page to try again.`;(t.closest('.swpic')||t).replaceWith(p);b.querySelectorAll('[data-swstep],[data-swslow],.swcue,.swstops').forEach(x=>x.remove())},true);
-=======
-document.addEventListener('error',e=>{const t=e.target,b=t.closest?.('#swCard .swm');if(!b||!/^(VIDEO|IMG)$/.test(t.tagName))return;const p=document.createElement('div');p.className='swgone';p.textContent=`This ${t.tagName==='VIDEO'?'video':'picture'} did not load. It needs a signal; reload the page to try again.`;(t.closest('.swpic')||t).replaceWith(p);b.querySelectorAll('[data-swstep],[data-swslow]').forEach(x=>x.remove())},true);
->>>>>>> 577d037a6f87f2e9e93c029dd4b3848f48a3cb50
 document.addEventListener('change',async e=>{const id=e.target.dataset?.swdone;if(!id)return;const wk=week(),L=new Set(W.done[wk]||[]);
   e.target.checked?L.add(id):L.delete(id);W.done[wk]=[...L];cache();
   if(W.db)try{await W.db.collection(`data/users/${W.uid}/lists/swingdone`).doc(wk).set({week:wk,ids:W.done[wk]})}catch(err){console.warn('swing done save',err)}});
