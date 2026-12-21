@@ -195,7 +195,7 @@ const HOW=`<details class="sdHow"><summary>Where the analysis files are</summary
   <p>In Claude with the Claude Artifacts connector on, you can instead ask it to copy your saved swing analyses into your Course Caddie.</p></details>`;
 
 /* your own TrackMan median for the linked number, from the sessions already in the app */
-function tmOwn(clubName,key){try{const S=window.__cc&&window.__cc.S;if(!S)return null;const L=(S.imported||[]).filter(s=>Array.isArray(s.rows));if(!L.length)return null;
+function tmOwn(clubName,key){try{const S=window.__cc&&window.__cc.S;if(!S)return null;const L=(S.imported||[]).filter(s=>Array.isArray(s.rows)&&!(S.off&&S.off[s.id]));/* not the sessions switched off in Data */if(!L.length)return null;
   const ok=window.__ccTagCheck?window.__ccTagCheck(L):null,k=slug(clubName).replace(/-/g,''),v=[];
   for(const s of L){const c=s.columns||[],ci=c.indexOf('club'),ki=c.indexOf(key),ca=c.indexOf('carry');if(ci<0||ki<0)continue;
     s.rows.forEach((r,i)=>{if(slug(r[ci]).replace(/-/g,'')!==k||typeof r[ki]!=='number'||!isFinite(r[ki]))return;
