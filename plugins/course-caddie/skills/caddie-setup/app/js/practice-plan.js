@@ -24,7 +24,8 @@ function drills(A,b){const f=A.fw||{},side=(f.R||0)>=(f.L||0)?'right':'left',oth
 const RCA={gate:'tee',ladder:'app',wedge:'app',updn:'arg',lag:'putt',circ:'putt',po18:'putt',bogey:'mgmt'};
 function build(){const D=PP.d;if(!D||!D.P)return null;const save={};for(const i of D.P)save[i.k]=i.save;
   /* the after-round recap's costliest shots: their drills go first and their strokes add time to that part of the game */
-  const RC=window.__ccRecap,rc={};if(RC&&RC.items)for(const it of RC.items){const k=RCA[it.drill];if(!k)continue;save[k]=(save[k]||0)+it.s;(rc[it.drill]=rc[it.drill]||{s:0,why:[]}).s+=it.s;rc[it.drill].why.push(it.why)}
+  const RC=window.__ccRecap,rc={};/* the monthly recap of caddie chats (caddie-talk.js) adds its drills the same way */
+  for(const it of [...(RC&&RC.items||[]),...(window.__ccChatRecap&&window.__ccChatRecap.items||[])]){const k=RCA[it.drill];if(!k)continue;save[k]=(save[k]||0)+it.s;(rc[it.drill]=rc[it.drill]||{s:0,why:[]}).s+=it.s;rc[it.drill].why.push(it.why)}
   const L=drills(D.A,D.b).filter(x=>save[x.k]>0).map(x=>({...x,s:save[x.k]*x.share+(rc[x.id]?rc[x.id].s*(1-x.share):0),rc:rc[x.id]?rc[x.id].why:null})).sort((a,b)=>(!!b.rc-!!a.rc)||b.s-a.s);
   const wt=x=>x.share+(x.rc?.5:0);
   const prac=Object.keys(save).filter(k=>k!=='mgmt'),B=PP.min,floor=B>=180?15:10,area={};
