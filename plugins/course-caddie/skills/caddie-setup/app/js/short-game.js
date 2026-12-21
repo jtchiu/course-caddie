@@ -62,27 +62,31 @@ const isShort=s=>s.lie!=='green'&&s.lie!=='tee'&&s.d>0&&s.d<=30;
 function shortGame(shots,putts,B,sg){
   const PL=new Map((putts||[]).map(p=>[p.id,p])),H=new Map();
   for(const s of shots||[]){const k=hkOf(s);if(!H.has(k))H.set(k,[]);H.get(k).push(s)}
-  const tries=[],prox=[],sgs=[],rounds=new Set(),seen=new Set();
-  for(const[k,L0]of H){const L=L0.slice().sort((a,b)=>a.n-b.n),rec=PL.get(k),i0=L.findIndex(isShort);if(i0<0)continue;seen.add(k);rounds.add(L[i0].date+'|'+L[i0].course);
+  const tries=[],prox=[],sgs=[],rounds=new Set(),sgRounds=new Set(),seen=new Set(),other=new Set();
+  for(const[k,L0]of H){const L=L0.slice().sort((a,b)=>a.n-b.n),rec=PL.get(k),i0=L.findIndex(isShort);
+    if(i0<0){/* shots logged, none inside 30 yd: the tag only counts if the last one is known to have missed the green */
+      const e=L[L.length-1].end;if(!(e&&!e.holed&&e.lie&&e.lie!=='green'))other.add(k);continue}seen.add(k);rounds.add(L[i0].date+'|'+L[i0].course);
     L.forEach((s,i)=>{if(!isShort(s))return;const nx=L[i+1];
       /* finish in feet: its own finish, else where the next shot started, else the first putt in the putting log */
       const f=s.end&&s.end.holed?{lie:'green',ft:0}:s.end&&s.end.lie?{lie:s.end.lie,ft:s.end.d*3}:nx?{lie:nx.lie,ft:nx.d*3}:rec?{lie:'green',ft:+rec.first}:null;
       if(f)prox.push({ft:f.ft,green:f.lie==='green',lie:s.lie,d:s.d});
-      const v=sg?sg(s):null;if(v!=null&&isFinite(v))sgs.push(v)});
+      const v=sg?sg(s):null;if(v!=null&&isFinite(v)){sgs.push(v);sgRounds.add(s.date+'|'+s.course)}});
     const rest=L.slice(i0),off=rest.filter(s=>s.lie!=='green'),grn=rest.filter(s=>s.lie==='green'),last=rest[rest.length-1];
-    const offN=sum(off.map(s=>1+(s.pen||0))),chipIn=!!(off[off.length-1].end&&off[off.length-1].end.holed)&&!grn.length;
+    /* a last logged shot that finished off the green means at least one more stroke that was not logged */
+    const stray=last.end&&!last.end.holed&&last.end.lie&&last.end.lie!=='green'?1:0;
+    const offN=sum(off.map(s=>1+(s.pen||0)))+stray,chipIn=!!(off[off.length-1].end&&off[off.length-1].end.holed)&&!grn.length;
     const pt=chipIn?0:rec?+rec.putts:(grn.length&&last.end&&last.end.holed?grn.length:null);
     const up=pt!=null?offN+pt<=2:offN>=2?false:null;
     if(up!=null)tries.push({up,d:L[i0].d,lie:L[i0].lie,bench:B.ud(L[i0].d),src:'shots'})}
-  /* holes with putts logged and tagged as coming after a chip or bunker shot, but no shots logged */
+  /* holes with putts logged and tagged as coming after a chip or bunker shot, where the logged shots do not say otherwise */
   let tagged=0;
-  for(const p of putts||[]){if(seen.has(p.id)||(p.pre!=='chip'&&p.pre!=='sand')||!(p.first>0)||!(p.putts>0))continue;tagged++;rounds.add(p.date+'|'+p.course);
+  for(const p of putts||[]){if(seen.has(p.id)||other.has(p.id)||(p.pre!=='chip'&&p.pre!=='sand')||!(p.first>0)||!(p.putts>0))continue;tagged++;rounds.add(p.date+'|'+p.course);
     tries.push({up:p.putts===1,d:null,lie:p.pre==='sand'?'sand':'rough',bench:B.ud(0),src:'putts'});prox.push({ft:+p.first,green:true,lie:p.pre==='sand'?'sand':'rough',d:null})}
   const n=tries.length,ups=tries.filter(t=>t.up).length,fts=prox.map(p=>p.ft);
   return{tries:n,ups,rate:n?ups/n:null,bench:n?sum(tries.map(t=>t.bench))/n:null,tagged,
     proxN:prox.length,proxAvg:prox.length?sum(fts)/prox.length:null,proxMed:med(fts),proxBench:B.prox,onGreen:prox.length?prox.filter(p=>p.green).length/prox.length:null,
     inside6:prox.length?prox.filter(p=>p.ft<=6).length/prox.length:null,
-    sgN:sgs.length,sgTotal:sgs.length?sum(sgs):null,sgPerShot:sgs.length?sum(sgs)/sgs.length:null,rounds:rounds.size,sgPerRound:sgs.length&&rounds.size?sum(sgs)/rounds.size:null};
+    sgN:sgs.length,sgTotal:sgs.length?sum(sgs):null,sgPerShot:sgs.length?sum(sgs)/sgs.length:null,rounds:rounds.size,sgRounds:sgRounds.size,sgPerRound:sgs.length?sum(sgs)/sgRounds.size:null};
 }
 
 /* input {putts, shots, hcp, sg: shot => strokes gained or null}; everything returned is plain data */

@@ -131,23 +131,31 @@ def test_short_game():
         shot(7, 2, 'fairway', 40, end=dict(lie='green', d=3)), shot(8, 1, 'tee', 30, end=dict(lie='green', d=3)),
         # hole 9: chip with a penalty stroke, then one putt: 3 strokes
         shot(9, 3, 'rough', 18, end=dict(lie='green', d=2), pen=1),
+        # hole 10: the only logged chip stays off the green, one putt logged: another chip was needed, not up and down
+        shot(10, 3, 'rough', 14, end=dict(lie='rough', d=4)),
+        # hole 15: 40 yd pitch onto the green, putt tagged chip: the logged shot wins, not counted
+        shot(15, 2, 'fairway', 40),
+        # hole 16: approach logged as missing the green, chip not logged, putt tagged chip: counted from the tag
+        shot(16, 2, 'fairway', 150, end=dict(lie='rough', d=9)),
     ]
     P = [putt(1, 4, 1), putt(3, 21, 2), putt(9, 6, 1), putt(7, 9, 2),
-         putt(12, 5, 1, pre='chip'), putt(13, 12, 2, pre='sand'), putt(14, 30, 2, pre='app'), putt(1, 4, 1, pre='chip', date='2026-01-02')]
+         putt(12, 5, 1, pre='chip'), putt(13, 12, 2, pre='sand'), putt(14, 30, 2, pre='app'), putt(1, 4, 1, pre='chip', date='2026-01-02'),
+         putt(10, 3, 1), putt(15, 9, 1, pre='chip'), putt(16, 7, 2, pre='chip')]
     P[0]['pre'] = 'chip'  # hole 1 has shots: the tag must not count it twice
     r = run(dict(hcp=10, putts=P, shots=S), sg_const=-.25)['r']['short']
-    # tries: holes 1 Y, 2 N, 3 N, 4 Y, 5 Y, 9 N from shots; 12 Y, 13 N, second-day hole 1 Y from the tag
-    assert (r['tries'], r['ups'], r['tagged']) == (9, 5, 3)
-    near(r['rate'], 5 / 9)
+    # tries: holes 1 Y, 2 N, 3 N, 4 Y, 5 Y, 9 N, 10 N from shots; 12 Y, 13 N, 16 N, second-day hole 1 Y from the tag
+    assert (r['tries'], r['ups'], r['tagged']) == (11, 5, 4)
+    near(r['rate'], 5 / 11)
     # benchmark at 10: 47% under 25 yd, 20% for hole 3's 28 yd; tagged holes use the under-25 number
-    near(r['bench'], (8 * .47 + .20) / 9)
-    # proximity in feet: 4, 30, 6, 21, 0, 3, 15, 6 from shots and 5, 12, 4 from tagged putts
-    px = [4, 30, 6, 21, 0, 3, 15, 6, 5, 12, 4]
+    near(r['bench'], (10 * .47 + .20) / 11)
+    # proximity in feet: 4, 30, 6, 21, 0, 3, 15, 6, 12 from shots and 5, 12, 7, 4 from tagged putts
+    px = [4, 30, 6, 21, 0, 3, 15, 6, 12, 5, 12, 7, 4]
     assert r['proxN'] == len(px); near(r['proxAvg'], sum(px) / len(px), 1e-9); near(r['proxMed'], 6)
-    near(r['onGreen'], 10 / 11); near(r['inside6'], 7 / 11); near(r['proxBench'], 15)
-    # strokes gained: summed over the 7 short-game shots that have a value (hole 6 has none; hole 9 carries a penalty)
-    assert r['sgN'] == 7; near(r['sgTotal'], 7 * -.25 - 1, 1e-9); near(r['sgPerShot'], r['sgTotal'] / 7)
-    assert r['rounds'] == 2; near(r['sgPerRound'], r['sgTotal'] / 2)
+    near(r['onGreen'], 11 / 13); near(r['inside6'], 7 / 13); near(r['proxBench'], 15)
+    # strokes gained: summed over the 8 short-game shots that have a value (hole 6 has none; hole 9 carries a penalty)
+    assert r['sgN'] == 8; near(r['sgTotal'], 8 * -.25 - 1, 1e-9); near(r['sgPerShot'], r['sgTotal'] / 8)
+    # per round counts only the round with measured shots, not the second day that only has a tagged putt
+    assert (r['rounds'], r['sgRounds']) == (2, 1); near(r['sgPerRound'], r['sgTotal'])
     e = run(dict(hcp=10))['r']
     assert e['holes'] == 0 and e['short']['tries'] == 0 and e['short']['rate'] is None and e['film'] == []
 
