@@ -79,21 +79,21 @@ const hazKey=(hz,ms)=>{if(!hz)return null;const L=hz.L.length>0,R=hz.R.length>0;
 const ROWS={par:[[3,'Par 3s'],[4,'Par 4s'],[5,'Par 5s']],
   dog:[['left','Doglegs left'],['right','Doglegs right'],['straight','Straight par 4s and 5s']],
   haz:[['miss','Trouble on your miss side'],['other','Trouble only on the other side'],['both','Trouble both sides'],['leftonly','Trouble left only'],['rightonly','Trouble right only'],['none','No trouble mapped there']]};
-/* rounds: stored 18Birdies rounds. resolve(round) -> {course, tee} or null when the course has no map. clubs: TrackMan bag (may be empty). */
+/* rounds: stored 18Birdies rounds. resolve(round) -> {course, tee, off} (off = 9 for a back nine on its own), or null or {why, between} when no course map could be matched. clubs: TrackMan bag (may be empty). */
 HT.analyse=function(rounds,resolve,clubs,opt){opt=opt||{};const minP=opt.minPlays||MINP,tc=HT.teeClub(clubs),teeShot=tc?tc.total:0;
   const plays=[],skip={},used=[],facts={},tees={};let fl=0,fr=0,gl=0,gr=0;
-  const drop=(r,why)=>{const k=r.course+'|'+why;(skip[k]||(skip[k]={course:r.course,why,rounds:0})).rounds++};
+  const drop=(r,why,between)=>{const k=r.course+'|'+why;(skip[k]||(skip[k]={course:r.course,why,rounds:0,...(between?{between}:{})})).rounds++};
   for(const r of rounds||[]){if(!r||!Array.isArray(r.holes))continue;const sc=r.holes.map(x=>+x||0),played=sc.filter(x=>x>0).length;if(!played)continue;
-    const m=resolve(r);if(!m||!m.course||!(m.course.holes||[]).length){drop(r,'nomap');continue}
-    const c=m.course,nh=c.holes.length,idx=i=>nh===9?i%9:i;
-    if(nh!==9&&sc.some((x,i)=>x>0&&i>=nh)){drop(r,'holes');continue}
+    const m=resolve(r);if(!m||!m.course||!(m.course.holes||[]).length){drop(r,m&&m.why||'nomap',m&&m.between);continue}
+    const c=m.course,nh=c.holes.length,idx=i=>nh===9?i%9:i+(m.off||0);
+    if(nh!==9&&sc.some((x,i)=>x>0&&idx(i)>=nh)){drop(r,'holes');continue}
     /* check the map is the course that was played: par of the holes played must equal strokes minus the 18Birdies score to par */
     const parSum=sc.reduce((s,x,i)=>s+(x>0?c.holes[idx(i)].par:0),0),tot=sc.reduce((s,x)=>s+x,0);
     if(r.toPar!=null&&Math.abs(tot-r.toPar-parSum)>1){drop(r,'par');continue}
     const fk=c.id+'|'+m.tee,HF=facts[fk]||(facts[fk]=HT.holeFacts(c,m.tee,teeShot));
     (tees[c.id]||(tees[c.id]={})) [m.tee]=((tees[c.id][m.tee])||0)+1;
     used.push(r);const st=r.st||{};fl+=st.fl|0;fr+=st.fr|0;gl+=st.gl|0;gr+=st.gr|0;
-    sc.forEach((x,i)=>{if(x>0){const f=HF[idx(i)];plays.push({cid:c.id,cname:c.name,rc:r.course,f,over:x-f.par,ts:r.ts||0})}})}
+    sc.forEach((x,i)=>{if(x>0){const f=HF[idx(i)];plays.push({cid:c.id,cname:c.name,f,over:x-f.par,ts:r.ts||0})}})}
   const miss={tee:missSide(fl,fr,tc),green:missSide(gl,gr,null)};
   for(const p of plays)p.hz=hazKey(p.f.haz,p.f.par===3?miss.green.side:miss.tee.side);
   const H=plays.length,sumOver=plays.reduce((s,p)=>s+p.over,0),avg=H?sumOver/H:0;
@@ -113,7 +113,7 @@ HT.analyse=function(rounds,resolve,clubs,opt){opt=opt||{};const minP=opt.minPlay
     for(const[k,l]of ROWS.haz){const r=row('haz',k,l,P.filter(p=>p.hz===k),all,av);if(r)D.haz.push(r)}
     return{holes:all,avg:av,avg45:av45,per18:av*18,dims:D}}
   function blowups(P){const B=P.filter(p=>p.over>=2),all=P.length,over=P.reduce((s,p)=>s+p.over,0),bo=B.reduce((s,p)=>s+p.over,0),by={};
-    for(const p of P){const k=p.cid+'#'+p.f.n,o=by[k]||(by[k]={course:p.cname,cid:p.cid,rc:p.rc,n:p.f.n,par:p.f.par,yds:p.f.yds,plays:0,blow:0});o.plays++;if(p.over>=2)o.blow++}
+    for(const p of P){const k=p.cid+'#'+p.f.n,o=by[k]||(by[k]={course:p.cname,cid:p.cid,n:p.f.n,par:p.f.par,yds:p.f.yds,plays:0,blow:0});o.plays++;if(p.over>=2)o.blow++}
     return{n:B.length,per18:all?B.length/all*18:0,strokes:bo,share:over>0?bo/over:0,saveIfBogey:all?B.reduce((s,p)=>s+p.over-1,0)/all*18:0,
       holes:Object.values(by).filter(o=>o.blow>=2).sort((a,b)=>b.blow/b.plays-a.blow/a.plays||b.blow-a.blow).slice(0,5)}}
   const T=table(plays),flat=T2=>[...T2.dims.par,...T2.dims.len,...T2.dims.dog,...T2.dims.haz];
@@ -121,12 +121,12 @@ HT.analyse=function(rounds,resolve,clubs,opt){opt=opt||{};const minP=opt.minPlay
   /* leaks: hole types that cost more than the golfer's average hole, ranked by strokes a round */
   const leaks=flat(T).filter(r=>!r.thin&&r.vs>=.1&&!(r.dim==='par'&&T.dims.len.some(l=>!l.thin&&l.vs>=.1&&String(l.k)[0]==r.k)))
     .sort((a,b)=>b.per18-a.per18).slice(0,4);
-  const cby={};for(const p of plays)(cby[p.cid]||(cby[p.cid]={id:p.cid,name:p.cname,rc:p.rc,P:[]})).P.push(p);
+  const cby={};for(const p of plays)(cby[p.cid]||(cby[p.cid]={id:p.cid,name:p.cname,P:[]})).P.push(p);
   const nr={};for(const r of used){const m=resolve(r);nr[m.course.id]=(nr[m.course.id]||0)+1}
   const courses=Object.values(cby).map(c=>{const t=table(c.P),b=blowups(c.P),tt=Object.entries(tees[c.id]).sort((a,b)=>b[1]-a[1])[0][0];
     const byH={};for(const p of c.P){const o=byH[p.f.n]||(byH[p.f.n]={n:p.f.n,par:p.f.par,yds:p.f.yds,len:p.f.len,dog:p.f.dog,hz:p.hz,plays:0,over:0,blow:0});o.plays++;o.over+=p.over;if(p.over>=2)o.blow++}
     const worst=Object.values(byH).filter(h=>h.plays>=2).map(h=>({...h,avg:h.over/h.plays})).sort((a,b)=>b.avg-a.avg).slice(0,3);
-    return{id:c.id,name:c.name,rc:c.rc,rounds:nr[c.id],tee:tt,...t,blow:b,worst}}).sort((a,b)=>b.holes-a.holes);
+    return{id:c.id,name:c.name,rounds:nr[c.id],tee:tt,...t,blow:b,worst}}).sort((a,b)=>b.holes-a.holes);
   const HFall=Object.entries(facts).flatMap(([k,v])=>v),sup={par:true,len:HFall.some(f=>f.len),dogKnown:HFall.filter(f=>f.par>3&&f.dog).length,dogAll:HFall.filter(f=>f.par>3).length,
     hazKnown:HFall.filter(f=>f.haz).length,hazAll:HFall.length};
   return{rounds:used.length,holes:H,avg,avg45:T.avg45,per18:avg*18,dims:T.dims,leaks,blow:bl,courses,miss,teeClub:tc?{name:tc.name,total:Math.round(tc.total)}:null,
@@ -162,9 +162,10 @@ function ensure(){let c=Q('#htCard');if(c)return c;const body=Q('#gBody');if(!bo
   Q('#htSel').onchange=e=>{V.course=e.target.value;render()};return Q('#htCard')}
 function rounds(){const all=LSg('b18',[]),B=typeof B18!=='undefined'?B18:null,w=Q('#gWin')?.value||'20';return B?B.window(all,w):all.filter(r=>r.n>=9)}
 function resolver(){const cc=root.__cc||{},pos=LSg('pos',null),memo=new Map();
-  return r=>{if(memo.has(r.id))return memo.get(r.id);let out=null;const b=cc.findCourse?.(r.course),c=b&&!b.user?HT.overlay(b,(cc.S?.userCourses||[]).find(u=>u.from===b.id)):b;
-    if(c){const t=HT.pickTee(r,c,pos&&pos.c===c.id?pos.t:null);out={course:c,tee:t.tee,src:t.src}}memo.set(r.id,out);return out}}
-const WHY={nomap:'no map of that course in the app',par:'the hole pars on the map do not add up to that round',holes:'more holes scored than the map has'};
+  return r=>{if(memo.has(r.id))return memo.get(r.id);const m=root.__ccRoundMatch.match(r,cc.S?.courses);let out=m;const b=m.course,c=b&&!b.user?HT.overlay(b,(cc.S?.userCourses||[]).find(u=>u.from===b.id)):b;
+    if(c){const t=HT.pickTee(r,c,pos&&pos.c===c.id?pos.t:null);out={course:c,off:m.off,tee:t.tee,src:t.src}}memo.set(r.id,out);return out}}
+const WHY={nomap:'no map of that course in the app',par:'the hole pars on the map do not add up to that round',holes:'more holes scored than the map has',unsure:'more than one course there fits the scores'};
+const whyTxt=x=>x.between?`the scores fit ${x.between.map(esc).join(' and ')}`:WHY[x.why];
 const shotTxt=r=>{const s=r.shot;if(!s)return'';const m=s.miss?.text||'';
   return`${s.shot[0].toUpperCase()+s.shot.slice(1)}${r.dim==='dog'||r.dim==='haz'?'':` of about ${s.dist} yds`}: ${esc(s.partial?'a part swing with your '+s.club:s.club)}${m?', which '+esc(m)+' on TrackMan':''}`};
 function tableHtml(T,A,one){const grp=[['par','By par'],['len','By hole length'],['dog','By dogleg direction'],['haz',`By trouble beside the ${'landing zone or green'}`]];let o='';
@@ -178,12 +179,12 @@ function render(){const card=ensure();if(!card)return;const R=rounds(),res=resol
   const A=HT.analyse(R,res,sample?[]:clubs);V.last=A;const sel=Q('#htSel'),body=Q('#htBody');
   if(!A.courses.some(c=>c.id===V.course))V.course='';
   sel.innerHTML='<option value="">All mapped courses</option>'+A.courses.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} (${c.rounds} round${c.rounds===1?'':'s'})</option>`).join('');sel.value=V.course;sel.parentElement.hidden=!A.courses.length;
-  const skipped=A.skipped.reduce((s,x)=>s+x.rounds,0),skipTxt=skipped?` ${skipped} round${skipped===1?' is':'s are'} left out: ${A.skipped.slice(0,4).map(x=>`${esc(x.course)} (${x.rounds}, ${WHY[x.why]})`).join('; ')}${A.skipped.length>4?' and others':''}. Add a course on the Play tab's course picker to bring its rounds in.`:'';
+  const skipped=A.skipped.reduce((s,x)=>s+x.rounds,0),skipTxt=skipped?` ${skipped} round${skipped===1?' is':'s are'} left out: ${A.skipped.slice(0,4).map(x=>`${esc(x.course)} (${x.rounds}, ${whyTxt(x)})`).join('; ')}${A.skipped.length>4?' and others':''}. Add a course on the Play tab's course picker to bring its rounds in.`:'';
   if(!A.holes){body.innerHTML=`<p class="empty-note" style="margin-top:8px">This needs rounds on a course the app has a map of, because 18Birdies does not export hole pars or yardages.${skipTxt}</p>`;return}
   const c=V.course?A.courses.find(x=>x.id===V.course):null,T=c||A,bl=c?c.blow:A.blow;
   let o=`<p class="muted" style="margin-top:8px">${c?`${esc(c.name)}: ${c.rounds} round${c.rounds===1?'':'s'}, ${c.holes} holes, lengths from the ${esc(c.tee)} tees.`:`${A.rounds} round${A.rounds===1?'':'s'} and ${A.holes} holes on ${A.courses.length} mapped course${A.courses.length===1?'':'s'}.`} Your average hole is ${sg(T.avg)} to par (${sg(T.per18,f1)} per 18).${c?'':skipTxt}</p>`;
   if(!c){o+=A.leaks.length?`<div class="htLk"><h4>Biggest leaks</h4><ol class="plan">${A.leaks.map(leakLi).join('')}</ol></div>`:`<p class="muted">No hole type with ${MINP} or more holes played costs clearly more than your average hole yet.</p>`}
-  else if(c.worst.length)o+=`<div class="htLk"><h4>Holes that cost the most here</h4><ol class="plan">${c.worst.map(h=>{const s=HT.shotFor(h.par,h.yds,sample?[]:clubs),ga=root.__cc?.goAttr?.(c.rc,h.n)||'';
+  else if(c.worst.length)o+=`<div class="htLk"><h4>Holes that cost the most here</h4><ol class="plan">${c.worst.map(h=>{const s=HT.shotFor(h.par,h.yds,sample?[]:clubs),ga=root.__cc?.goAttr?.(c.id,h.n)||'';
     return`<li><div class="pt"><b>Hole ${h.n}: ${sg(h.avg)} to par</b><span class="pill num">${h.plays} plays, ${h.blow} double${h.blow===1?'':'s'}+</span></div><div class="muted">Par ${h.par}, ${h.yds} yds${h.dog==='left'||h.dog==='right'?', dogleg '+h.dog:''}${h.hz==='miss'?', trouble on your miss side':''}.${s?` ${shotTxt({shot:s,dim:'len'})}.`:''}${ga?` <button type="button" class="lnk"${ga}>Open on Play</button>`:''}</div></li>`}).join('')}</ol></div>`;
   o+=tableHtml(T,A,!!c);
   o+=`<div class="htBlow"><h4>Blow-up holes (double bogey or worse)</h4><p>${bl.n?`<b>${f1(bl.per18)} a round</b> (${bl.n} in ${T.holes} holes). They hold ${Math.round(bl.share*100)}% of your strokes over par; turning each into a bogey is worth about <b>${f1(bl.saveIfBogey)} strokes a round</b>.`:'None in these rounds.'}</p>`+
@@ -191,7 +192,7 @@ function render(){const card=ensure();if(!card)return;const R=rounds(),res=resol
     (bl.holes.length?`<p class="muted">Repeat offenders: ${bl.holes.map(h=>`${c?'':esc(h.course)+' '}hole ${h.n} (${h.blow} of ${h.plays} plays)`).join(', ')}.</p>`:'')+'</div>';
   const S=A.support,ms=A.miss;
   o+=`<details><summary>What this is based on</summary><p class="muted">Estimates. 18Birdies exports one score per hole and no shots, so a hole type's cost is real but the shot that lost the stroke is inferred: the club is the one your TrackMan carries say that length asks for${A.teeClub?` after a ${esc(A.teeClub.name)} of ${A.teeClub.total} yds`:''}, and its miss is the range pattern, not what happened on that hole. Logged shots (Play tab) will replace the inference.</p>
-  <p class="muted">Par and length come from the course map, since 18Birdies exports neither; a round is used only when the map's pars add up to its score to par. 18Birdies does not store the tee you played either: lengths use the tee named on that round's measured drives, else the tee last picked for that course in this app, else the app's default tee${A.courses.length?` (${A.courses.slice(0,4).map(x=>esc(x.name.replace(/ Golf.*| \(.*/,''))+': '+esc(x.tee)).join(', ')})`:''}.</p>
+  <p class="muted">Par and length come from the course map, since 18Birdies exports neither; a round is used only when the map's pars add up to its score to par. At a club with several courses, the one played is worked out from the scores: its pars must give the same number of pars, bogeys and doubles that 18Birdies counted, and no other course there may fit. 18Birdies does not store the tee you played either: lengths use the tee named on that round's measured drives, else the tee last picked for that course in this app, else the app's default tee${A.courses.length?` (${A.courses.slice(0,4).map(x=>esc(x.name.replace(/ Golf.*| \(.*/,''))+': '+esc(x.tee)).join(', ')})`:''}.</p>
   <p class="muted">Dogleg direction is read from the hole line (a turn of ${BEND}° or more): known for ${S.dogKnown} of ${S.dogAll} par 4s and 5s here. Trouble means traced water, bunkers or trees within 45 yds of the line where your tee shot lands (beside the green on par 3s): known for ${S.hazKnown} of ${S.hazAll} holes. Trees are only partly traced on most courses, and out of bounds is not mapped at all.</p>
   <p class="muted">Miss side: ${ms.tee.side?`tee shots ${ms.tee.side} (${ms.tee.src==='18Birdies'?`${ms.tee.pct}% of ${ms.tee.n} left or right fairway misses in 18Birdies`:`${esc(ms.tee.club)} averages ${ms.tee.bias} yds ${ms.tee.side} on TrackMan`})`:'tee shots have no clear side, so trouble is shown as left, right or both'}; ${ms.green.side?`missed greens ${ms.green.side} (${ms.green.pct}% of ${ms.green.n})`:'missed greens have no clear side'}. Rows in grey have under ${MINP} holes played. Every round in the Rounds filter above counts the same here.${sample?' The sample golfer\'s clubs are not used; import your TrackMan sessions for the club match.':''}</p></details>`;
   body.innerHTML=o}
