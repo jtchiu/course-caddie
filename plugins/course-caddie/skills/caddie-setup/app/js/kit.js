@@ -19,6 +19,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .dcCh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .dcCh button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:14.5px;line-height:1.15;padding:4px;cursor:pointer}
 .dcCh button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.dcSays{margin:0 0 10px;color:var(--mute);font-size:14px}
 .dcNo{min-height:44px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:14px;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .dcNo[aria-pressed=true]{color:var(--ink);font-weight:600}
 .dcL{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}

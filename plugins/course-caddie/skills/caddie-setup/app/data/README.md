@@ -64,9 +64,9 @@ One swing analysis per document, unchanged from the Course Caddie MCP server (`s
 A putting document (`lists/putts`) can also carry `pre` (`app`, `chip` or `sand`): what the first putt came after. js/short-game.js counts up-and-downs from it.
 
 ## data/users/<id>/lists/dblcheck
-Double check (js/double-check.js), one document per round, id `<date>_<courseId>`: `date`, `course`, `courseName`, `src` (`app`, `photo`, `typed`, `18birdies`), `n` (holes played), `score`, `par`, `doubles` `[{h, par, s, p}]` (hole, par, strokes, putts when known), `why` `{hole: cause}` with cause `tee`, `pen`, `contact`, `chip`, `putt`, `decide` or `none` (can't remember), `pars` when the golfer typed them, `ts`. The main cause shows after 12 answers over 3 rounds, from the last 10 rounds.
+Double check (js/double-check.js), one document per round, id `<date>_<courseId>`: `date`, `course`, `courseName`, `src` (`app`, `photo`, `typed`, `18birdies`), `n` (holes played), `score`, `par`, `doubles` `[{h, par, s, p}]` (hole, par, strokes, putts when known), `why` `{hole: cause}` with cause `tee`, `app` (missed green), `pen`, `contact`, `chip`, `putt`, `decide` or `none` (can't remember), `auto` `{hole: 1}` for causes filled in from the card and not yet confirmed, `read` once the card's misses were used, `m` on a double (same shape as `miss` below), `pars` when the golfer typed them, `ts`. The main cause shows after 12 answers over 3 rounds, from the last 10 rounds.
 
-A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}`. The photo is not stored. A course without a map gets the id `x-<name>`.
+A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}` and `miss` `{hole: {f, g, c, b, x}}` (fairway and green: `hit`, `left`, `right`, `short`, `long`; chips, greenside sand shots, penalties; blanks on the card are left out). The photo is not stored. A course without a map gets the id `x-<name>`.
 
 ## Practice that follows one weakness
 All under `data/users/<id>/lists/`; every document has `id` and `ts`.
