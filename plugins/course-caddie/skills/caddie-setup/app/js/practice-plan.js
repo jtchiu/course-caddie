@@ -25,8 +25,8 @@ const RCA={gate:'tee',ladder:'app',wedge:'app',updn:'arg',lag:'putt',circ:'putt'
 function build(){const D=PP.d;if(!D||!D.P)return null;const save={};for(const i of D.P)save[i.k]=i.save;
   /* the after-round recap's costliest shots: their drills go first and their strokes add time to that part of the game */
   const RC=window.__ccRecap,rc={};/* the monthly recap of caddie chats (caddie-talk.js) adds its drills the same way */
-  for(const it of [...(RC&&RC.items||[]),...(window.__ccChatRecap&&window.__ccChatRecap.items||[])]){const k=RCA[it.drill];if(!k)continue;save[k]=(save[k]||0)+it.s;(rc[it.drill]=rc[it.drill]||{s:0,why:[]}).s+=it.s;rc[it.drill].why.push(it.why)}
-  const L=drills(D.A,D.b).filter(x=>save[x.k]>0).map(x=>({...x,s:save[x.k]*x.share+(rc[x.id]?rc[x.id].s*(1-x.share):0),rc:rc[x.id]?rc[x.id].why:null})).sort((a,b)=>(!!b.rc-!!a.rc)||b.s-a.s);
+  for(const it of [...(RC&&RC.items||[]),...(window.__ccChatRecap&&window.__ccChatRecap.items||[]),...(window.__ccDbl&&window.__ccDbl.items||[]).map(x=>({...x,dbl:1}))]){const k=RCA[it.drill];if(!k)continue;save[k]=(save[k]||0)+it.s;(rc[it.drill]=rc[it.drill]||{s:0,why:[],round:0}).s+=it.s;if(!it.dbl)rc[it.drill].round=1;rc[it.drill].why.push(it.why)}
+  const L=drills(D.A,D.b).filter(x=>save[x.k]>0).map(x=>({...x,s:save[x.k]*x.share+(rc[x.id]?rc[x.id].s*(1-x.share):0),rc:rc[x.id]?rc[x.id].why:null,rcRound:!!(rc[x.id]&&rc[x.id].round)})).sort((a,b)=>(!!b.rc-!!a.rc)||b.s-a.s);
   const wt=x=>x.share+(x.rc?.5:0);
   const prac=Object.keys(save).filter(k=>k!=='mgmt'),B=PP.min,floor=B>=180?15:10,area={};
   /* time follows strokes, but no part takes more than 55% so the rest of the game keeps moving */
@@ -52,13 +52,13 @@ const NAME={putt:'Putting',app:'Approach',arg:'Around the green',tee:'Off the te
 const met=(x,v)=>v==null||v===''?null:(x.hi?+v>=x.goal:+v<=x.goal);
 function render(){const card=$('#pp');if(!card)return;const R=build();card.hidden=!R||!R.L.length;if(card.hidden)return;
   const D=PP.d,wk=week(),weeks=Object.keys(PP.log).filter(w=>w<wk).sort().slice(-4);$('#ppMin').value=String(PP.min);
-  $('#ppSub').textContent=(window.__ccRecap&&R.L.some(x=>x.rc)?`Recap of ${window.__ccRecap.label} is folded in: its costliest shots' drills come first. `:'')+`About ${f1(R.L.reduce((s,x)=>s+x.s,0))} strokes per round are on the table against a ${D.b.h===0?'scratch golfer':Math.round(D.b.h)+' handicap'}. Time goes where the strokes are, at least 10 minutes for anything that counts. ${R.n} sessions of about ${Math.round(R.per)} minutes.`;
+  $('#ppSub').textContent=(window.__ccRecap&&R.L.some(x=>x.rcRound)?`Recap of ${window.__ccRecap.label} is folded in: its costliest shots' drills come first. `:'')+`About ${f1(R.L.reduce((s,x)=>s+x.s,0))} strokes per round are on the table against a ${D.b.h===0?'scratch golfer':Math.round(D.b.h)+' handicap'}. Time goes where the strokes are, at least 10 minutes for anything that counts. ${R.n} sessions of about ${Math.round(R.per)} minutes.`;
   $('#ppSplit').innerHTML=Object.entries(R.area).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,m])=>`<span style="flex:${m}" title="${esc(NAME[k])}: ${m} min"><i>${esc(NAME[k])}</i> <b class="num">${m} min</b></span>`).join('');
   $('#ppSess').innerHTML=R.S.map((it,i)=>`<div class="card" style="padding:14px 16px"><div class="kl">Session ${i+1} · ${it.reduce((s,x)=>s+x[1],0)} min</div><ul class="plan" style="padding-left:18px;margin-top:8px">${it.map(([x,m])=>`<li style="margin-bottom:6px">${esc(x.t)} <span class="muted num">${m} min</span></li>`).join('')}</ul></div>`).join('')
     +(R.L.some(x=>x.k==='mgmt')?`<div class="card" style="padding:14px 16px"><div class="kl">On the course</div><ul class="plan" style="padding-left:18px;margin-top:8px"><li>Bogey rule round <span class="muted">next time you play</span></li></ul></div>`:'');
   $('#ppList').innerHTML=R.L.map(x=>{const v=(PP.log[wk]||{})[x.id],ok=met(x,v);
     const hist=weeks.map(w=>{const h=(PP.log[w]||{})[x.id];if(h==null)return'';const g=met(x,h);return`<span class="pill num" title="Week ${esc(w.slice(6))}${g?': goal met':''}">${esc(w.slice(6))}: ${esc(h)}${g?' ✓':''}</span>`}).filter(Boolean).join(' ');
-    return`<li><div class="pt"><b>${esc(x.t)}</b><span class="pill num">≈ ${f1(x.s)} strokes</span>${x.rc?'<span class="pill">From your last round</span>':''}<span class="muted">${esc(NAME[x.k])}</span></div>${x.rc?`<div style="font-size:14px;margin:2px 0">${x.rc.map(esc).join('. ')}.</div>`:''}<div class="muted">${esc(x.how)}</div>
+    return`<li><div class="pt"><b>${esc(x.t)}</b><span class="pill num">≈ ${f1(x.s)} strokes</span>${x.rc?`<span class="pill">From your ${x.rcRound?'last round':'double check'}</span>`:''}<span class="muted">${esc(NAME[x.k])}</span></div>${x.rc?`<div style="font-size:14px;margin:2px 0">${x.rc.map(esc).join('. ')}.</div>`:''}<div class="muted">${esc(x.how)}</div>
     <div class="row" style="margin-top:6px;gap:10px;align-items:center;flex-wrap:wrap"><span>Goal <b class="num">${x.hi?'':'≤ '}${x.goal}</b> <span class="muted">${esc(x.unit)}</span></span>
     <label>This week <input type="number" inputmode="numeric" min="0" max="200" data-pp="${x.id}" value="${v==null?'':esc(v)}" style="width:90px;margin-left:6px"></label>${ok==null?'':ok?'<span class="pill">Goal met</span>':''}${hist?`<span class="muted">Before:</span> ${hist}`:''}</div></li>`}).join('');
 }

@@ -17,6 +17,8 @@ Course Caddie is a shareable app: each golfer imports their own TrackMan CSVs, a
 | On-course carry per club (course rounds or typed) | `db_get` path `data/users/<id>/oncourse` |
 | Shots logged on the course (finish, miss tags) | `db_list` collection `data/users/<id>/lists/shots` |
 | Putts logged per hole | `db_list` collection `data/users/<id>/lists/putts` |
+| Rounds scored in the app or read from a scorecard photo | `db_list` collection `data/users/<id>/lists/liverounds` (finished ones have `done: true`) |
+| What started each double bogey or worse | `db_list` collection `data/users/<id>/lists/dblcheck` |
 
 ## Session documents
 
@@ -58,3 +60,8 @@ One document per swing, written by the app (js/swing-notes.js, critique by js/sw
 One swing analysis per document, unchanged from the Course Caddie MCP server (`save_swing_analysis`), read by js/swing-drift.js. Main fields: `id`, `date`, `club`, `view` (`dtl` or `fo`), `segments` = list of `{segment, phase, observed, baseline, direction, drift (0 to 3), confidence, t, tm_link}`, `priority`, `fix`, `drill`.
 
 A putting document (`lists/putts`) can also carry `pre` (`app`, `chip` or `sand`): what the first putt came after. js/short-game.js counts up-and-downs from it.
+
+## data/users/<id>/lists/dblcheck
+Double check (js/double-check.js), one document per round, id `<date>_<courseId>`: `date`, `course`, `courseName`, `src` (`app`, `photo`, `typed`, `18birdies`), `n` (holes played), `score`, `par`, `doubles` `[{h, par, s, p}]` (hole, par, strokes, putts when known), `why` `{hole: cause}` with cause `tee`, `pen`, `contact`, `chip`, `putt`, `decide` or `none` (can't remember), `pars` when the golfer typed them, `ts`. The main cause shows after 12 answers over 3 rounds, from the last 10 rounds.
+
+A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}`. The photo is not stored. A course without a map gets the id `x-<name>`.
