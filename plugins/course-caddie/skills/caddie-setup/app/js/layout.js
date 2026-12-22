@@ -125,12 +125,12 @@ if(matchMedia('(pointer:coarse)').matches&&window.HTMLDialogElement){
   document.head.insertAdjacentHTML('beforeend','<style>dialog.a3f:focus{outline:none}</style>')}
 
 const GROUPS=[
-  ['This round',['[data-fr]','[data-rp]','[data-go=plan]','[data-pg]','[data-pgj]','[data-p3t]','[data-go=cond]','[data-go=course]','[data-go=tee]','[data-qpt]']],
+  ['This round',['[data-sc-open]','[data-rp]','[data-go=plan]','[data-pg]','[data-p3t]','[data-go=cond]','[data-go=course]','[data-go=tee]','[data-qpt]','[data-fr]']],
   ['Before you tee off',['[data-rc-open]','[data-pw-open]','[data-off]']],
   ['GPS and map fixes',['[data-go=gps]','[data-gpscheck]','[data-hfix=tee]','[data-hfix=green]']],
-  ['More',['[data-dc-add]','[data-tv]','[data-pm-menu]','[data-onb]']]];
-/* the tab bar is on every phone screen now, so the menu no longer repeats its pages */
-const IN_TABS='[data-ws],[data-go=bag],[data-go=game],[data-go=ask],[data-go=data]';
+  ['Off the course',['[data-mt]','[data-onb]']]];
+/* the tab bar and All tools (js/app-nav.js) hold every page, so this menu keeps to the round */
+const IN_TABS='[data-ws],[data-go=bag],[data-go=game],[data-go=ask],[data-go=data]:not([data-onb]),[data-dc-add],[data-tv],[data-pm-menu],[data-pgj]';
 function sortMenu(){
   const ul=Q('#mcMenu ul');if(!ul)return;
   for(const b of ul.querySelectorAll(IN_TABS))b.parentElement.remove();
@@ -151,8 +151,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(min-width:901px){body.rs.rs-hole #rpBtn{display:none}}
 /* ---- one navigation on phones: the tab bar stays on Play, Home and Trips too ---- */
 @media(max-width:900px){
- :root{--tabH:calc(65px + env(safe-area-inset-bottom,0px))}
- .rail{padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));gap:2px}
+ :root{--safeB:env(safe-area-inset-bottom,0px);--tabH:calc(65px + var(--safeB))}
+ /* the Claude app shows this page down to the glass without passing on the home bar's inset: keep the tabs above it */
+ :root.homeBar{--safeB:max(20px,env(safe-area-inset-bottom,0px))}
+ .rail{padding:4px 4px calc(4px + var(--safeB));gap:2px}
  .rail button{min-height:56px;padding:6px 0;gap:3px;min-width:0}
  main{padding-bottom:calc(var(--tabH) + 12px)}
  body.mc-play .rail{display:flex}
@@ -228,7 +230,7 @@ function fold(el,o={}){if(!el||el.__fold)return;el.__fold=1;
     queueMicrotask(()=>{mo.takeRecords();busy=false})};
   const mo=new MutationObserver(run);mo.observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});run()}
 window.__ccFold=fold;
-const FOLDS=[['#bagSub'],['#bag .bag .card>p.muted:not([id])'],['#grCard>p.muted'],['#grBody>p.muted',{all:1}],['#rlCard>p.muted'],['#wmSub'],['#curveSub'],['#curveNote'],
+const FOLDS=[['#bagSub'],['#gSub'],['#bag .bag .card>p.muted:not([id])'],['#grCard>p.muted'],['#grBody>p.muted',{all:1}],['#rlCard>p.muted'],['#wmSub'],['#curveSub'],['#curveNote'],
   ['#rsSim p.rsM'],['#dimCard .dimMain>p.muted'],['#data .grid2 p.muted:not([id])'],['#gEmpty .empty-note'],['.mcCmp>p',{label:'How to read this'}]];
 function foldAll(){for(const [sel,o] of FOLDS)for(const el of QA(sel))if(!el.closest('details.how')&&el.textContent.trim().length>150)fold(el,o)}
 

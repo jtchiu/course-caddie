@@ -55,7 +55,7 @@ a.btn{display:inline-flex;align-items:center;color:var(--ink);text-decoration:no
 .akNote{font-size:13px;color:var(--mute);margin:0}
 #ask.akNoChat .akLog{margin-bottom:12px}#ask.akNoChat .akChips::before{content:"Try asking";flex:0 0 100%;font-size:13px;color:var(--mute)}#ask.akNoChat .akOut{margin-top:12px}.akChips .btn{min-height:44px;text-align:left}
 .akOut{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
-@media(max-width:900px){.akForm{bottom:calc(72px + env(safe-area-inset-bottom,0px))}#ask .wrap{padding-bottom:96px}}
+@media(max-width:900px){.akForm{bottom:calc(var(--tabH,72px) + 6px + var(--rtH,0px))}#ask .wrap{padding-bottom:96px}}
 @media(max-width:600px){.ldTop{grid-template-columns:26px minmax(0,1fr)}.ldN{grid-column:2}.ldList details{margin-left:0}}
 `;
 document.head.insertAdjacentHTML('beforeend',`<style id="onbCss">${css}</style>`);

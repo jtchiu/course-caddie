@@ -208,7 +208,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #tv .go{margin-top:auto;position:sticky;bottom:0;padding-top:10px;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 14px);display:grid;gap:4px}
 #tv .go .tb.p{min-height:56px;border-radius:16px;font-size:17px}
 #tvRail{display:flex}
-#ws .wsTop:has(#wsTv:not([hidden])){justify-content:flex-start;align-items:center}#ws .wsTop:has(#wsTv:not([hidden])) #wsDate{margin-left:auto}#wsTv{margin-left:10px}
+#ws .wsTop:has(#wsTv:not([hidden])){justify-content:flex-start;align-items:center}#ws .wsTop .pmSeg{margin-left:auto}#wsTv{margin-left:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){#tvRail{display:none}}
 @media(min-width:901px){#tv .tvIn{padding-top:40px}}
 </style>`);
@@ -380,7 +380,7 @@ Q('#mcMenu')?.addEventListener('click',e=>{if(!e.target.closest('[data-tv]'))ret
 {const r=Q('#wsRail')||Q('nav.rail .brand');if(r)r.insertAdjacentHTML('afterend','<button type="button" id="tvRail" class="wsRail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-14 4 9 3-5 5 10z"/></svg>Trips</button>')}
 Q('#tvRail')?.addEventListener('click',()=>open());
 {const w=Q('#ws .wsTop');if(w){w.insertAdjacentHTML('beforeend','<button type="button" id="wsTv" class="btn" hidden style="min-height:40px">Trip</button>');Q('#wsTv').onclick=()=>open()}}
-function paintWs(){const b=Q('#wsTv');if(!b)return;const t=current();b.hidden=!t;if(t)b.textContent=t.name.length>18?'Trip':t.name;
+function paintWs(){const b=Q('#wsTv');if(!b)return;const t=current();b.hidden=!t;if(t){const n=t.name.replace(/\s*20\d\d$/,'');b.textContent=n.length>14?'Trip':n}
   /* phones have no Trips tab, so Home always offers it */
   if(!t&&matchMedia('(max-width:900px)').matches){b.hidden=false;b.textContent='Trips'}}
 subs.push(paintWs);

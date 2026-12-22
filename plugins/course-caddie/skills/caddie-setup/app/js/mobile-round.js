@@ -95,6 +95,7 @@ const css=`
  .mcTop{display:flex;position:sticky;top:0;z-index:2;order:-10;align-items:center;justify-content:space-between;gap:12px;margin:0 calc(-1 * max(16px,4vw)) 8px;padding:max(10px,env(safe-area-inset-top,0px)) max(16px,4vw) 10px;background:var(--panel);border-bottom:1px solid var(--line)}
  .mcTop b{font-weight:600;font-size:17px}
  body.mc-side .side>*{order:5}body.mc-side .side>.mcTop{order:-10}
+ body.mc-side.mc-det .picks,body.mc-side.mc-det .typed{display:none}/* the menu has the course, the Yards button the yardage */
  body.mc-side .picks{order:0;margin:0}body.mc-side .typed{order:1;margin:0}body.mc-side .condbox{order:2;margin:0}body.mc-side #planBtn{order:3}
  body.mc-side .dist,body.mc-side .lab{order:4}body.mc-side .rec{order:5}body.mc-side .alts{order:6}body.mc-side #howNote{order:7}body.mc-side .slog,body.mc-side .plog{order:8}
  .mcMenu{display:block;padding:0;border:0;border-radius:22px 22px 0 0;margin:auto 0 0;width:100vw;max-width:100vw;background:var(--panel);color:var(--ink)}
@@ -144,7 +145,7 @@ const rng=L=>{const a=Math.min(L.lo,L.hi),b=Math.max(L.lo,L.hi),A=lv(a),B=lv(b),
 const S=()=>window.__cc&&window.__cc.S;
 const click=sel=>{const b=Q(sel);if(b)b.click()};
 
-function openSide(target,title){document.body.classList.add('mc-side');Q('.mcTop b').textContent=title||'Shot details';side.scrollTop=0;
+function openSide(target,title){document.body.classList.add('mc-side');document.body.classList.toggle('mc-det',title==='Shot details');Q('.mcTop b').textContent=title||'Shot details';side.scrollTop=0;
   if(target){const t=Q(target);if(t){if(t.tagName==='DETAILS')t.open=true;setTimeout(()=>t.scrollIntoView({block:'start'}),80)}}
   Q('#mcDone').focus({preventScroll:true})}
 function closeSide(){document.body.classList.remove('mc-side');Q('#mcMore').focus({preventScroll:true});sync()}

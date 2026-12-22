@@ -541,7 +541,16 @@ function inPoly(pt,F){const[x,y]=pt,b=F.b;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])retu
 const ORDER=['water','sand','green','tee','fairway','trees'];
 function segD(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 function lineD(p,L){let m=1e9;for(let i=1;i<L.length;i++)m=Math.min(m,segD(p,L[i-1],L[i]));return m}
-function lieAt(pt,H){for(const k of ORDER)for(const F of H.f[k])if(inPoly(pt,F))return k;if(H.generic)return'rough';const d=lineD(pt,H.line);if(d>55||(d>30&&inBend(pt,H.line)))return'trees';return'rough'}
+/* What a point lies on. Planning a round asks this millions of times, so each 4-yd square of the hole remembers its answer: a square no outline
+   crosses lies on one thing; a square on an edge keeps only the outlines that reach it, in ORDER. Same answers as testing every outline. */
+function lieCell(gx,gy,H){const x0=gx*4,y0=gy*4,x1=x0+4,y1=y0+4,mid=[x0+2,y0+2],L=[];
+  for(const k of ORDER)for(const F of H.f[k]){const b=F.b;if(x1<b[0]||x0>b[2]||y1<b[1]||y0>b[3])continue;const p=F.p;let hit=false;
+    for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],c=p[j];if(Math.min(a[0],c[0])<=x1&&Math.max(a[0],c[0])>=x0&&Math.min(a[1],c[1])<=y1&&Math.max(a[1],c[1])>=y0){hit=true;break}}
+    if(hit)L.push([k,F]);else if(inPoly(mid,F)){L.push([k,null]);return L}}
+  if(!H.generic){const d=lineD(mid,H.line);if(d>58)L.push(['trees',null]);else if(d<27)L.push(['rough',null])}/* corners are 2.83 yds from the middle, so the 55 and 30 yd limits can't be crossed inside the square */
+  return L}
+function lieAt(pt,H){const G=H.lg||(H.lg=new Map()),gx=Math.floor(pt[0]/4),gy=Math.floor(pt[1]/4),key=gx*100003+gy;let L=G.get(key);if(!L)G.set(key,L=lieCell(gx,gy,H));
+  for(const c of L)if(!c[1]||inPoly(pt,c[1]))return c[0];if(H.generic)return'rough';const d=lineD(pt,H.line);if(d>55||(d>30&&inBend(pt,H.line)))return'trees';return'rough'}
 /* inside a dogleg: the wedge on the inner side of a bend of more than 20 degrees. Cutting the corner there usually means trees, so rough stops at 30 yds from the centre line instead of 55 */
 function inBend(p,L){const cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
   for(let i=1;i<L.length-1;i++){const a=L[i-1],b=L[i],c=L[i+1],v1=[b[0]-a[0],b[1]-a[1]],v2=[c[0]-b[0],c[1]-b[1]],t=v1[0]*v2[1]-v1[1]*v2[0],ang=Math.abs(Math.atan2(t,v1[0]*v2[0]+v1[1]*v2[1]));
@@ -1269,5 +1278,6 @@ render();
 <script src="js/four-weeks.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/desktop.js"></script>
+<script src="js/app-nav.js"></script>
 </body>
 </html>

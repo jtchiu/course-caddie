@@ -24,7 +24,7 @@ body.dk-ov nav.rail button[aria-selected=true]{background:transparent;color:var(
 nav.rail .wsRail[aria-current=page]{background:var(--panel);color:var(--ink)}
 @media(min-width:901px){
  /* ---- full-window pages open beside the rail ---- */
- #ws,#pm,#tv{left:${RAIL}px}
+ #ws,#pm,#tv,#mt{left:${RAIL}px}
 
  /* ---- Home ---- */
  #ws .wsIn{max-width:1160px;padding:36px 40px 40px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(340px,1fr);gap:16px 24px;align-content:start;align-items:start}
@@ -126,29 +126,28 @@ homeCols();
 /* ---------- rail: tabs close the full-window pages; Home/Trips show which one is open ---------- */
 const desk=matchMedia('(min-width:901px)');
 const open=id=>{const e=Q(id);return!!e&&!e.hidden};
-function railState(){const ws=open('#ws'),pm=open('#pm'),tv=open('#tv');
-  document.body.classList.toggle('dk-ov',ws||pm||tv);
-  const h=Q('#wsRail'),t=Q('#tvRail');
-  /* phones have no Trips tab: Trips opens from Home, so Home stays lit */
-  if(h){if((!tv&&(ws||pm))||(tv&&!desk.matches))h.setAttribute('aria-current','page');else h.removeAttribute('aria-current')}
-  if(t){if(tv)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}}
+const PAGES=['#ws','#pm','#tv','#rx','#mt'];/* full-window pages over the tabs: Home, Practice, Trips, Plan a round (phones), All tools */
+function railState(){const ws=open('#ws'),pm=open('#pm'),tv=open('#tv'),mt=open('#mt'),rx=open('#rx'),ph=!desk.matches,over=ws||pm||tv||mt||rx;
+  document.body.classList.toggle('dk-ov',over);
+  /* phones have no tab for Trips, Practice, Ask or Data: More is lit when it opened them, else Home */
+  const more=!ws&&(mt||rx||(ph&&(pm||tv)&&window.__ccVia==='more')||(ph&&!over&&!!Q('nav.rail [data-tab=ask][aria-selected=true],nav.rail [data-tab=data][aria-selected=true]')));
+  const mark=(id,on)=>{const b=Q(id);if(!b)return;if(on){if(!b.hasAttribute('aria-current'))b.setAttribute('aria-current','page')}else if(b.hasAttribute('aria-current'))b.removeAttribute('aria-current')};
+  mark('#mtRail',more);mark('#wsRail',!more&&(ws||pm||(tv&&ph)));mark('#tvRail',tv)}
 const mo=new MutationObserver(railState);
-for(const id of ['#ws','#pm','#tv'])if(Q(id))mo.observe(Q(id),{attributes:true,attributeFilter:['hidden']});
-railState();
-Q('nav.rail')?.addEventListener('click',e=>{
-  const tab=e.target.closest('[data-tab]'),home=e.target.closest('#wsRail'),trips=e.target.closest('#tvRail');
-  if(tab){if(open('#tv'))window.__ccTrip?.close();if(open('#pm'))window.__ccPractice?.close();
-    const ws=Q('#ws');if(ws&&!ws.hidden){ws.hidden=true;document.documentElement.style.overflow='';setTimeout(()=>window.__ccRefresh?.(),0)}}
-  else if(home){if(open('#tv'))window.__ccTrip?.close();if(open('#pm'))window.__ccPractice?.close()}
-  else if(trips){if(open('#pm'))window.__ccPractice?.close()}
-},true);
+/* js/app-nav.js and js/research.js add their pages: watch the body for all of them */
+function closeAll(){if(open('#tv'))window.__ccTrip?.close();if(open('#pm'))window.__ccPractice?.close();if(open('#rx'))window.__ccResearch?.close();if(open('#mt'))window.__ccTools?.close();
+  const ws=Q('#ws');if(ws&&!ws.hidden){ws.hidden=true;setTimeout(()=>window.__ccRefresh?.(),0)}document.documentElement.style.overflow=''}
+window.__ccShell={closeAll,sync:railState};
+function watch(){for(const id of PAGES)if(Q(id))mo.observe(Q(id),{attributes:true,attributeFilter:['hidden']});const n=Q('nav.rail');if(n)mo.observe(n,{subtree:true,attributes:true,attributeFilter:['aria-selected']});railState()}
+watch();document.addEventListener('DOMContentLoaded',watch);
+Q('nav.rail')?.addEventListener('click',e=>{if(e.target.closest('[data-tab],#wsRail,#tvRail')){window.__ccVia='';closeAll()}},true);
 
 /* ---------- Ask: what the caddie can read ---------- */
 function askPanel(){const w=Q('#ask .wrap');if(!w)return;let box=Q('#dkAsk');
   if(!box){w.insertAdjacentHTML('beforeend','<aside class="card" id="dkAsk" aria-label="What your caddie can read"></aside>');box=Q('#dkAsk')}
   const S=window.__cc?.S||{},c=S.course,rows=[];
   if(c){const t=(c.teeSets||[]).find(x=>x.name===S.tee);rows.push(['Course on Play',`${esc(c.name)}${S.tee?`, ${esc(S.tee)} tees`:''}${S.hole?`, hole ${S.hole}`:''}${t?.total?` (${t.total.toLocaleString()} yds)`:''}`])}
-  const bag=(Q('#bagSub')?.textContent||'').match(/^\d[\d,]* clean shots across \d+ clubs/);rows.push(['Your bag',bag?esc(bag[0])+'.':'No TrackMan sessions yet. Add them on the Data tab.']);
+  const K=S.clubs||[],bag=K.reduce((a,k)=>a+k.shots.length,0);rows.push(['Your bag',bag?`${bag.toLocaleString()} clean shots across ${K.length} clubs.`:'No TrackMan sessions yet. Add them on the Data tab.']);
   const g=(Q('#gSub')?.textContent||'').match(/^\d+ rounds imported[^.]*\./);rows.push(['18Birdies rounds',g?esc(g[0]):'None imported yet.']);
   const cr=(window.__ccCourseShots||[]).length;if(cr)rows.push(['TrackMan course shots',`${cr.toLocaleString()} shots blended into your clubs.`]);
   try{const P=window.__ccProfile;const h=P?.hcp?.();if(h!=null&&isFinite(h))rows.push(['Handicap',`${(+h).toFixed(1)}`])}catch(e){}

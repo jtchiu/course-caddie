@@ -323,5 +323,5 @@ if(location.hash==='#join')setTimeout(jOpen,600);
 addEventListener('hashchange',()=>{if(location.hash==='#join')jOpen()});
 if(JN?.code)jConnect();
 
-window.__ccGames={open,calc,get party(){return PG}};
+window.__ccGames={open,join:jOpen,calc,get party(){return PG}};
 })();
