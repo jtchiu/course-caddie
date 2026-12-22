@@ -52,7 +52,7 @@ document.head.insertAdjacentHTML('beforeend',`<style id="layoutCss">${css}</styl
 
 /* ---------- My game sections ---------- */
 const SECS=[['sum','Summary'],['last','Last round','Round'],['practice','Practice'],['trends','Trends'],['putting','Putting']];
-const BY_ID={gEmpty:'sum',hpCard:'sum',goal:'trends',gKpi:'sum',rcCard:'last',dayCard:'last',rvCard:'last',stCard:'last',tkCard:'last',tkMon:'practice',trCard:'last',pp:'practice',sfCard:'practice',swCard:'practice',sdCard:'practice',pgCard:'trends',pCard:'putting',sgnCard:'putting',pwCard:'putting',gnCard:'putting'};
+const BY_ID={gEmpty:'sum',fcCard:'sum',dcCard:'sum',fcRest:'practice',cgCard:'practice',srCard:'practice',lsCard:'practice',hmCard:'putting',hpCard:'sum',goal:'trends',gKpi:'sum',rcCard:'last',dayCard:'last',rvCard:'last',stCard:'last',tkCard:'last',tkMon:'practice',trCard:'last',pp:'practice',sfCard:'practice',swCard:'practice',sdCard:'practice',pgCard:'trends',pCard:'putting',sgnCard:'putting',pwCard:'putting',gnCard:'putting'};
 const BY_CHILD=[['#gSg','sum'],['#gPlan','sum'],['#gTrend','trends'],['#gMiss','trends'],['#gCourses','trends']];
 function secOf(el){
   if(BY_ID[el.id])return BY_ID[el.id];
@@ -128,7 +128,7 @@ const GROUPS=[
   ['This round',['[data-fr]','[data-rp]','[data-go=plan]','[data-pg]','[data-pgj]','[data-p3t]','[data-go=cond]','[data-go=course]','[data-go=tee]','[data-qpt]']],
   ['Before you tee off',['[data-rc-open]','[data-pw-open]','[data-off]']],
   ['GPS and map fixes',['[data-go=gps]','[data-gpscheck]','[data-hfix=tee]','[data-hfix=green]']],
-  ['More',['[data-tv]','[data-pm-menu]','[data-onb]']]];
+  ['More',['[data-dc-add]','[data-tv]','[data-pm-menu]','[data-onb]']]];
 /* the tab bar is on every phone screen now, so the menu no longer repeats its pages */
 const IN_TABS='[data-ws],[data-go=bag],[data-go=game],[data-go=ask],[data-go=data]';
 function sortMenu(){

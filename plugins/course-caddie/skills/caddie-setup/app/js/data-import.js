@@ -42,7 +42,7 @@ if(host&&!Q('#dimCard'))host.insertAdjacentHTML('afterbegin',`<div class="card" 
   <label class="dimDrop" id="dimDrop" for="dimIn">
     <span class="btn pri" style="display:inline-flex;align-items:center">Choose files</span>
     <p class="muted">or drop them anywhere on this page</p>
-    <input id="dimIn" type="file" multiple accept=".csv,.json,.zip,.txt,text/csv,application/json,application/zip" style="position:absolute;width:1px;height:1px;opacity:0">
+    <input id="dimIn" type="file" multiple accept=".csv,.json,.zip,.txt,image/*,text/csv,application/json,application/zip" style="position:absolute;width:1px;height:1px;opacity:0">
   </label>
   <div id="dimOut" aria-live="polite"></div>
   <details id="dimHelp"><summary>Which files to grab</summary><ul>
@@ -110,7 +110,10 @@ async function runB18(files){const inp=Q('#b18In'),out=[];if(!inp?.onchange)retu
 
 let busy=false;
 async function importAll(list){
-  if(busy||!list.length)return;busy=true;const out=Q('#dimOut');
+  if(busy||!list.length)return;
+  /* pictures are scorecards: js/double-check.js reads them, and any other files carry on here */
+  const pics=list.filter(f=>/^image\//.test(f.type));if(pics.length&&window.__ccDouble){window.__ccDouble.add(pics);list=list.filter(f=>!pics.includes(f));if(!list.length)return}
+  busy=true;const out=Q('#dimOut');
   if(document.querySelector('nav [data-tab=data]')?.getAttribute('aria-selected')!=='true')document.querySelector('nav [data-tab=data]')?.click();
   Q('#dimCard')?.scrollIntoView({block:'start',behavior:'smooth'});
   out.innerHTML='<div class="msg">Reading your files…</div>';

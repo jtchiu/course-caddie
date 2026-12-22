@@ -173,7 +173,7 @@ function brief(){const C=cc(),S=C.S,w=here();if(!w||!S)return null;const c=S.cou
     course:{id:w.cid,name:w.name,tee:S.tee,par:holes.reduce((a,h)=>a+(h.par||0),0),yds:holes.reduce((a,h)=>a+(h.yds||0),0),holes:holes.length},
     now:{hole:w.hole,round:roundId(w.cid),liveRound:!!L},
     round:L?{id:L.id,target:L.target??null,scores:L.scores||{}}:null,
-    planReady:!!plan,keys:N?.keys||[],today:window.__ccDayTxt||null,swing:window.__ccFocus?.now?.()||null,onCourseDistancePct:S.adj??null,
+    planReady:!!plan,keys:N?.keys||[],today:window.__ccDayTxt||null,swing:window.__ccFocus?.now?.()||null,focus:window.__ccFour?.brief?.()||null,routine:window.__ccRoutine?.brief?.()||null,lesson:window.__ccLesson?.brief?.()||null,doublesFrom:window.__ccDouble?.main?.()?.what||null,onCourseDistancePct:S.adj??null,
     bag:bag(),holes,
     howTo:'Yards. sideBias/sideSpread: + right, - left, one standard deviation. plan = the app\'s optimizer per shot (club, aim, from yards, leaves yards). Log every exchange to lists/holetalk (see the caddie-talk skill).'}}
 window.addEventListener('cc:swing',()=>queueBrief(6000));/* new swing thoughts reach the chats without opening a hole */

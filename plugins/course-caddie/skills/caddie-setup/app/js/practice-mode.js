@@ -197,7 +197,7 @@ async function doScore(){const s=sessList().find(x=>x.id===impSel);if(!s)return;
   if(logged)for(const r of sc.res)if(r.hit)P.set(wk,r.id,r.v);
   SCORE={id:LIVE.id,date:s.date||LIVE.date,week:wk,sess:LIVE.sess,tm:s.id,n:sc.M.n,sc,logged};
   const rec={id:LIVE.id,date:s.date||LIVE.date,week:wk,sess:LIVE.sess,tm:s.id,start:LIVE.start,end:LIVE.end||Date.now(),drills:LIVE.drills,res:sc.res.map(r=>({id:r.id,t:({gate:'Gate',ladder:'Ladder',wedge:'Wedges'})[r.id]||short(r.t),v:r.v,of:r.of,goal:r.goal})),short:sc.short};
-  HIST=[rec,...HIST.filter(h=>h.id!==rec.id)].slice(0,30);LSs('pmHist',HIST);LIVE=null;saveLive();
+  HIST=[rec,...HIST.filter(h=>h.id!==rec.id)].slice(0,30);LSs('pmHist',HIST);LIVE=null;saveLive();dispatchEvent(new CustomEvent('cc:practiced'));
   if(db&&uid)try{await db.collection(`data/users/${uid}/lists/practicesessions`).doc(rec.id).set(rec)}catch(e){console.warn('practice session save',e)}
   V='score';paint()}
 
@@ -253,5 +253,7 @@ ppBtn();addEventListener('cc:plan',()=>setTimeout(ppBtn,50));
   if(got.length){const m=new Map(HIST.map(h=>[h.id,h]));for(const r of got)if(!m.has(r.id))m.set(r.id,r);HIST=[...m.values()].sort((a,b)=>(b.end||0)-(a.end||0)).slice(0,30);LSs('pmHist',HIST);if(!el.hidden&&V==='pick')paintPick()}}
   catch(e){console.warn('practice sessions db',e)}})();
 
-window.__ccPractice={open,close,match,blocks};
+/* one drill on its own, for the four-week focus (js/four-weeks.js) */
+function drill(id,min=25){if(!SIM[id])return;const d=(window.__ccPP?.build?.()?.L||[]).find(x=>x.id===id)||FALL[id];if(!LIVE||!LIVE.drills?.some(x=>x.tg.some(t=>t.log.length))){LIVE=newLive({n:null,sim:[[d,min]]});if(!LIVE.drills.length)LIVE=null;saveLive()}SCORE=null;V='pick';open()}
+window.__ccPractice={open,close,match,blocks,drill,get hist(){return HIST}};
 })();
