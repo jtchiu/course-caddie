@@ -136,8 +136,8 @@ function bias(clubId){const L=(window.__ccShots?.list?.()||[]).filter(s=>s.clubI
 function predict(res,s){const L=(res||[]).filter(q=>!q.putt&&q.club.id===s.clubId&&q.ends?.length);const r=(s.aim==='mine'?L.find(q=>q.manual):L.find(q=>!q.manual))||L[0];if(!r)return null;
   const E=r.ends,m=[E.reduce((a,p)=>a+p[0],0)/E.length,E.reduce((a,p)=>a+p[1],0)/E.length];let best=E[0],bd=1e9;for(const p of E){const d=Math.hypot(p[0]-m[0],p[1]-m[1]);if(d<bd){bd=d;best=p}}
   const f=r.f,rv=[f[1],-f[0]],ty=!!C().S.typed,[ba,bs]=ty?[0,0]:bias(s.clubId);
-  /* the map's caddie doesn't shorten shots from a bad lie (typed yards does): do it here, as typed yards would */
-  const k=ty?1:({rough:.94,sand:.88,trees:.75}[s.lie]||1),B=s.at||[0,0];if(k<1)best=[B[0]+(best[0]-B[0])*k,B[1]+(best[1]-B[1])*k];
+  /* the caddie's finishes already allow for the lie (club.lk); trees on a map count as rough there, so take the rest of the punch off here */
+  const k=ty?1:({rough:.94,sand:.88,trees:.75}[s.lie]||1)/(r.club.lk||1),B=s.at||[0,0];if(k<1)best=[B[0]+(best[0]-B[0])*k,B[1]+(best[1]-B[1])*k];
   return{pt:[best[0]+f[0]*ba+rv[0]*bs,best[1]+f[1]*ba+rv[1]*bs],f,r,learned:Math.abs(ba)+Math.abs(bs)>=1}}
 async function autoPlace(s,A){const c=C(),S=c.S,pr=predict(A.res,s);if(!pr)return;const H=A.H;
   const step=pr.r.club.total>=100?5:pr.r.club.total>=50?3:2;
