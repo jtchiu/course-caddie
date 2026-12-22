@@ -69,7 +69,7 @@ addEventListener('cc:holeScored',e=>{const L=live();if(!hr||!L)return;const{n,v,
     (met?`<p>Goal met: ${esc(met.text.replace(/^./,c=>c.toLowerCase()))}.</p>`:'')+
     (nx?`<p>${key?(key.kind==='danger'?`Next, hole ${nx.n}, a hard one: ${w} is fine.`:`Next, hole ${nx.n}: your best chance today.`):`Next, hole ${nx.n}: ${w} is on target.`}</p>`:'');
   hr.hidden=true;void hr.offsetWidth;hr.hidden=false;of=n;clearTimeout(ht);ht=setTimeout(hide,8000)});
-hr?.lastElementChild.addEventListener('click',()=>{const L=live(),n=of;hide();if(!L||n==null)return;window.__ccHole?.undo(n);if(C().S.hole!==n)C().goHole?.(L.course,n)});
+hr?.lastElementChild.addEventListener('click',()=>{const L=live(),n=of;hide();if(!L||n==null)return;const at=window.__ccHole?.undo(n);if(at&&C().S.hole!==at)C().goHole?.(L.course,at)});/* back to where the score was tapped */
 /* it steps aside as soon as you do something else on the map */
 Q('#map')?.addEventListener('pointerdown',()=>{if(!hr?.hidden)hide()});
 document.addEventListener('click',e=>{if(!hr?.hidden&&e.target.closest('#hPrev,#hNext,.holebar button,#mcLog,#mcNextBtn,#mcMenuBtn,nav.rail'))hide()});

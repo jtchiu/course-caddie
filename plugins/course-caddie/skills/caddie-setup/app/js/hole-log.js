@@ -31,9 +31,9 @@ const key=(L,n)=>(L.date+'_'+L.course+'_'+n).replace(/[^\w-]/g,'_');
 const putDoc=(L,n)=>W.__ccPutts?.P.list.find(x=>x.id===key(L,n))||null;
 /* what a hole held before its last score, so the result banner's Undo (js/round-loop.js) puts back score, putts, misses and the putting log */
 let last=null;
-function mark(n){const L=live(),F=o=>L[o]?.[n]??null;if(L)last={id:L.id,n,o:{score:F('scores'),putts:F('putts'),miss:F('miss')&&{...F('miss')},first:F('fp')},pd:putDoc(L,n)}}
+function mark(n){const L=live(),F=o=>L[o]?.[n]??null;if(L)last={id:L.id,n,at:S()?.hole??n,o:{score:F('scores'),putts:F('putts'),miss:F('miss')&&{...F('miss')},first:F('fp')},pd:putDoc(L,n)}}
 function undo(n){const L=live(),z=last;last=null;if(!L||z?.n!==n||z.id!==L.id)return false;R().setHole(n,z.o);const A=W.__ccPutts,d=putDoc(L,n);
-  if(A&&d!==z.pd){if(z.pd)A.save(z.pd);else A.remove(d.id);A.P.draft=null;A.entry();A.stats()}return true}
+  if(A&&d!==z.pd){if(z.pd)A.save(z.pd);else A.remove(d.id);A.P.draft=null;A.entry();A.stats()}return z.at}
 /* strokes that reached the green, from the shots logged on this hole: the cells that fit are ringed */
 function reached(L,n){const X=(W.__ccShots?.list?.()||[]).filter(s=>s.hk===key(L,n)),z=X[X.length-1];
   if(!z||z.end?.lie!=='green'||X.some(s=>s.end?.lie==='water'))return null;return X.length+X.reduce((a,s)=>a+(s.pen||0),0)}
