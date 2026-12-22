@@ -465,6 +465,7 @@ const CC={};
 function condClubs(){const F=condF(),key=[F.mph,F.head.toFixed(2),F.cross.toFixed(2),F.kT,F.kr,F.firm,F.dk,F.sp,F.dx].join();
   if(CC.c!==S.clubs||CC.w!==S.wclubs||CC.k!==key){CC.c=S.clubs;CC.w=S.wclubs;CC.k=key;CC.F=F;CC.full=F.on?(S.clubs||[]).map(c=>condClub(c,F)):S.clubs||[];CC.part=F.on?(S.wclubs||[]).map(c=>condClub(c,F)):S.wclubs||[]}return CC}
 function condTxt(){const W=window.__ccWx?.txt?.();if(W)return W;const m=Math.round(+COND.mph||0);return(m?m+' mph '+(WDIR.find(x=>x[0]===+COND.from)||WDIR[0])[1].toLowerCase():'calm')+', '+(+COND.temp||75)+'°F, '+FIRMTXT[COND.firm]+' ground'}
+function lieHtml(top){const k=top?.club?.lk;if(!k||S.typed)return'';return`<div class="cnd">${k<.9?'From the bunker':'Off the fairway'}: every club here is counted ${Math.round((1-k)*100)}% shorter than from the fairway.</div>`}
 function condHtml(top,D){const F=condF();if(!F.on||!top?.club||top.putt)return'';const b=top.club.partial?null:top.club.base0;
   return`<div class="cnd"><b>Plays like ${Math.round(D/(F.kw*F.kT))} yds</b> · ${esc(F.wx?.shot||condTxt())}.${b?` Your ${esc(top.club.name)} carries ${Math.round(top.club.carry)} today (${Math.round(b.carry)} normally) and totals ${Math.round(top.club.total)} (${Math.round(b.total)}).`:''}${Math.abs(F.cross)>=3?` The crosswind moves it about ${Math.round(Math.abs(.0045*F.cross*top.club.carry))} yds ${F.cross>0?'left':'right'}; the aim above already allows for it.`:''}${window.__ccDayTxt?` Today's check-in: ${esc(window.__ccDayTxt)}.`:''}</div>`}
 $('#cFrom').innerHTML='<optgroup label="Compass, turned for each shot">'+CDIR.map((t,i)=>`<option value="c${i*22.5}">${t}</option>`).join('')+'</optgroup><optgroup label="Against the shot you face">'+WDIR.map(([v,t])=>`<option value="r${v}">${t}</option>`).join('')+'</optgroup>';
@@ -595,18 +596,22 @@ function play(club,B,f,H,P,shots){
 }
 /* Tampa run: only the tee you play from (or one behind it) counts as a tee; forward tees sit where drives land */
 function atTee(B,h){const T=h.tees[S.tee]||Object.values(h.tees)[0],P=h.pin;if(dist(T,B)<12)return true;return Object.values(h.tees).some(t=>dist(t,B)<12&&dist(t,P)>=dist(T,P)-5)}
+/* what a bad lie does to distance and spread: typed yards use the lie typed; a mapped hole uses where the ball sits (js/quick-pos.js reads club.lk).
+   Trees on a map only mean well off the line, so they count as rough; the punch is for typed yards. A generic hole's fairway is invented, so no lie there. */
+const LIEK={rough:[.94,1.15],sand:[.88,1.25],trees:[.75,1.4]};
+function lieK(B,H,onTee){if(H.typed)return LIEK[S.typed.lie]||null;if(onTee||H.generic)return null;const l=lieAt(B,H);return LIEK[l==='trees'?'rough':l]||null}
+function lieClub(c,k){const f=s=>({...s,carry:s.carry*k[0],total:s.total*k[0],side:s.side*k[1],tside:s.tside*k[1]});
+  return{...c,lk:k[0],total:c.total*k[0],carry:c.carry*k[0],sample:c.sample.map(f),shots:c.shots?.map(f),ell:{...c.ell,mx:c.ell.mx*k[1],my:c.ell.my*k[0],r1:c.ell.r1*k[1],r2:c.ell.r2*k[1]}}}
 function optimize(){
   const H=holeData(),B=S.ball,P=S.pin,D=dist(B,P);
   if(!S.clubs?.length)return[];
   if(lieAt(B,H)==='green')return[{club:{name:'Putter',short:'Putt'},putt:true,e:E('green',D),D}];
   const u=[(P[0]-B[0])/D,(P[1]-B[1])/D],onTee=H.typed?S.typed.lie==='tee':atTee(B,H.h);
-  const CL=condClubs(),FC=CL.full;let opts=FC.filter(c=>c.id!=='Driver'||onTee).filter(c=>c.carry<D+40||c===FC[FC.length-1]);
-  opts.push(...CL.part.filter(c=>c.carry<D+30&&c.total>D*.6));/* X4: real half and three-quarter wedge swings */
+  const LK=lieK(B,H,onTee),lied=l=>LK?l.map(c=>lieClub(c,LK)):l,CL=condClubs(),FC=lied(CL.full);/* before the partial swings, so a partial from the rough is still hit the full yardage */let opts=FC.filter(c=>c.id!=='Driver'||onTee).filter(c=>c.carry<D+40||c===FC[FC.length-1]);
+  opts.push(...lied(CL.part).filter(c=>c.carry<D+30&&c.total>D*.6));/* X4: real half and three-quarter wedge swings */
   const wedges=FC.some(c=>isWedge(c.id))?FC.filter(c=>isWedge(c.id)):FC.slice(-2);/* partial swings with shortest clubs */
   const loft=wedges.reduce((a,w)=>w.total<a.total?w:a,wedges[0]);/* only the most lofted wedge is choked below about two thirds of its full shot */
   for(const w of wedges)if(D<w.total*0.92&&D>12&&(w===loft||D>=w.total*0.65)&&!CL.part.some(p=>p.base===w.id&&Math.abs(p.total-D)<=8)){const k=D/w.total;opts.push({...w,id:w.id+'p',name:w.name+' partial',fly:Math.round(w.carry*k),short:w.short+' ~'+Math.round(w.carry*k),partial:true,sample:w.sample.map(s=>{const ca=Math.max(1,w.carry*k+(s.carry-w.carry)*Math.max(k,.85));return{carry:ca,total:ca+Math.max(0,s.total-s.carry)*k,side:s.side*k,tside:s.tside*k}}),ell:scaleE(w.ell,k)});/* a feel partial keeps most of the full swing's distance spread: real half swings showed it */const L=opts[opts.length-1];if(L.partial)L.ell=ellipse(L.sample.map(s=>s.tside),L.sample.map(s=>s.total))}
-  const LIE=H.typed?{rough:[.94,1.15],sand:[.88,1.25],trees:[.75,1.4]}[S.typed.lie]:null;/* typed lie: shorter and wider from rough, bunker, trees */
-  if(LIE){const sc=s=>({carry:s.carry*LIE[0],total:s.total*LIE[0],side:s.side*LIE[1],tside:s.tside*LIE[1]});opts=opts.map(c=>({...c,total:c.total*LIE[0],carry:c.carry*LIE[0],sample:c.sample.map(sc),shots:c.shots?.map(sc),ell:{...c.ell,mx:c.ell.mx*LIE[1],my:c.ell.my*LIE[0],r1:c.ell.r1*LIE[1],r2:c.ell.r2*LIE[1]}}))}
   const A=D>230?40:D>120?24:14,step=D>120?2:1,res=[];
   const run=(c,a,sm)=>{const f=rot(u,-a*Math.PI/180);return{...play(c,B,f,H,P,sm),a,f}},better=(o,b)=>!b||o.e<b.e-1e-9||(Math.abs(o.e-b.e)<1e-9&&Math.abs(o.a)<Math.abs(b.a));
   for(const c of opts){let best=null;const st=Math.max(1,Math.ceil(c.sample.length/45)),coarse=c.sample.filter((_,i)=>i%st==0);
@@ -816,7 +821,7 @@ function render(){histLine();
   const top=res[0];
   if(top.putt){rec.innerHTML=`<div class="club">Putter</div><div class="aim">You're on the green, ${Math.round(D*3)} ft away.</div>${pgTips(top,D,f,b)}`;$('#alts').innerHTML='';}
   else{
-    rec.innerHTML=`<div class="club">${esc(top.club.name)}</div><div class="aim">${esc(aimText(top))}</div>${top.manual?`<div class="manual">Your own aim. ${top.e-top.bestE>0.005?`The best aim saves ${(top.e-top.bestE).toFixed(2)} strokes. Press Auto to use it.`:'This matches the best aim.'}</div>`:''}<div class="facts"><span>Expected <b>${top.e.toFixed(2)}</b> strokes to hole out</span><span>On green <b>${Math.round(top.green*100)}%</b></span><span>Trouble <b>${Math.round(top.trouble*100)}%</b></span><span>Typical total <b>${Math.round(top.club.total)}</b> yds${top.club.oc?' (on-course)':''}</span></div>${condHtml(top,D)}${layHtml(res,D)}${teeHtml(res,H)}${safeHtml(top,D)}${leaveHtml(top)}<div class="lr" style="font-size:12px;color:var(--mute);margin-top:6px">2 of 3 shots leave you between the long and short numbers. The map shows this club's own long, target, short and left/right spread.</div>${pgTips(top,D,f,b)}`;
+    rec.innerHTML=`<div class="club">${esc(top.club.name)}</div><div class="aim">${esc(aimText(top))}</div>${top.manual?`<div class="manual">Your own aim. ${top.e-top.bestE>0.005?`The best aim saves ${(top.e-top.bestE).toFixed(2)} strokes. Press Auto to use it.`:'This matches the best aim.'}</div>`:''}<div class="facts"><span>Expected <b>${top.e.toFixed(2)}</b> strokes to hole out</span><span>On green <b>${Math.round(top.green*100)}%</b></span><span>Trouble <b>${Math.round(top.trouble*100)}%</b></span><span>Typical total <b>${Math.round(top.club.total)}</b> yds${top.club.oc?' (on-course)':''}</span></div>${lieHtml(top)}${condHtml(top,D)}${layHtml(res,D)}${teeHtml(res,H)}${safeHtml(top,D)}${leaveHtml(top)}<div class="lr" style="font-size:12px;color:var(--mute);margin-top:6px">2 of 3 shots leave you between the long and short numbers. The map shows this club's own long, target, short and left/right spread.</div>${pgTips(top,D,f,b)}`;
     $('#alts').innerHTML=res.slice(0,6).map(r=>`<tr data-c="${esc(r.club.id)}" class="${r.club.id===S.sel?'sel':''}"><td><b>${esc(r.club.name)}</b></td><td>${aimShort(r)}</td><td class="num">${r.e.toFixed(2)}</td><td>${Math.round(r.green*100)}%</td><td>${Math.round(r.trouble*100)}%</td><td>${r.leave?(r.leave.mid<20?leaveTxt(r.leave.mid):Math.round(r.leave.mid)):''}</td></tr>`).join('');
   }
   $('#howNote').textContent=`Strokes is the expected number to hole out: this shot plus ${PM.on&&PM.m?'your own scoring curve (see My bag)':'an average amateur\'s strokes'} from where each of your real shots would finish. Lower is better. Aim is yards left or right of the same reference the caddie names above (the middle of the fairway where you land, or the pin). Leaves is the most likely distance left to the pin after that shot. Pick a row to see its pattern on the map.`;
@@ -1039,7 +1044,7 @@ function gpKey(){return [S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,win
 function gpSig(key){let h=2166136261;const add=t=>{t=String(t);for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619)};
   add(key);add(JSON.stringify([S.course.holes,S.course.features||0]));for(const l of['green','fairway','rough','sand','trees'])for(const d of[2,6,12,25,45,70,100,140,190,250])add(E(l,d).toFixed(4));
   for(const c of[...(S.clubs||[]),...(S.wclubs||[])]){let a=0;c.sample.forEach((x,i)=>{a=(a*31+x.carry*7+x.total*11+x.side*13+x.tside*17+i)%1e9});add(c.id+a.toFixed(3))}
-  for(const f of[gpHole,gpAim,aimText0,optimize,play,lieAt,lieCell,pinCost,condF,condClub,ellipse])add(f);return(h>>>0).toString(36)}
+  for(const f of[gpHole,gpAim,aimText0,optimize,lieK,lieClub,play,lieAt,lieCell,pinCost,condF,condClub,ellipse])add(f);return(h>>>0).toString(36)}
 function gpOne(n){const keep={hole:S.hole,ball:S.ball,pin:S.pin,aimAt:S.aimAt,sel:S.sel};CONDGP=true;/* a wind set against one shot is left out; a forecast or compass wind (js/weather.js) is turned for each hole */try{return gpHole(n)}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}}
 function gpStart(key){const sig=gpSig(key);if(GP.part?.sig===sig)return GP.part;const old=S.clubs?.length&&(LS.get('gpPlans',[])||[]).find(x=>x.sig===sig);return GP.part={sig,rows:old?old.plan.slice():[]}}
 function gpEnd(key,P){GP.part=null;GP.cache={key,plan:P.rows};if(S.clubs?.length)try{LS.set('gpPlans',[{sig:P.sig,plan:P.rows},...(LS.get('gpPlans',[])||[]).filter(x=>x.sig!==P.sig)].slice(0,6))}catch(e){}return P.rows}
