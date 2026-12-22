@@ -1,6 +1,6 @@
 /* The round as one clear loop (game design audit, Dec 22): plan the shot, log it, score the hole, see the result, go again.
    - One filled button at a time on the phone card. Off the green it is Log this shot; once the log knows the hole is over
-     (holed, or putts saved) it is the score, with the logged score picked out. Next shot stays, as the quiet way to look ahead.
+     (holed, or putts saved) it is Score hole, and the hole sheet (js/hole-log.js) offers the logged score in one tap. Next shot stays, as the quiet way to look ahead.
    - Hole result: a score answers back for a few seconds (what it was, against the hole's target, what's next) with Undo,
      because the app has already moved to the next hole.
    - Three goals per round (js/round-goals.js) on Home, the scorecard and Finish round.
@@ -45,16 +45,15 @@ let was='';
 function next(){const L=live(),n=C()?.S?.hole,ok=!!L&&L.course===C()?.S?.course?.id&&L.scores[n]==null,g=ok?logged(n):null;
   document.body.classList.toggle('rlScore',!!g);
   /* the putting log's Next hole used to leave the hole without a score: it now saves the one the log adds up to */
-  const nb=Q('#plog [data-k=next]');if(nb&&g){const t=`Score ${g.score}, next hole`;if(nb.textContent!==t){nb.textContent=t;nb.dataset.rl=g.score}}
+  const nb=Q('#plog [data-k=next]');if(nb&&g){const t=`Score ${g.score}, next hole`;if(nb.textContent!==t){nb.textContent=t;nb.dataset.rl=g.score;nb.dataset.rp=g.putts}}
   const k=g?n+':'+g.score:'';if(k===was)return;was=k;
-  if(g){/* the hole is over: open the score row with the logged score picked out. The putting sheet stays up (it has its own score button) */
-    R().chips(true);if(!g.putts&&mq.matches&&document.body.classList.contains('mc-side'))Q('#mcDone')?.click();const mc=Q('#mc');if(mc)mc.scrollTop=0}}
+  if(g){/* the hole is over: back to the card, where Score hole is now the filled button. The putting sheet stays up (it has its own score button) */
+    if(!g.putts&&mq.matches&&document.body.classList.contains('mc-side'))Q('#mcDone')?.click();const mc=Q('#mc');if(mc)mc.scrollTop=0}}
 let t=0;const soon=()=>{clearTimeout(t);t=setTimeout(next,60)};
 addEventListener('cc:shots',soon);addEventListener('cc:roundDone',soon);if(Q('#plog'))new MutationObserver(soon).observe(Q('#plog'),{childList:true});
 document.addEventListener('click',e=>{const b=e.target.closest('#plog [data-rl]'),L=live(),n=C()?.S?.hole;if(!b||!L||L.scores[n]!=null)return;e.preventDefault();e.stopImmediatePropagation();
-  if(mq.matches)Q('#mcDone')?.click();R().score(n,+b.dataset.rl);const M=live();if(M&&M.holes.every(h=>M.scores[h.n]!=null))setTimeout(()=>window.__ccFinish?.open(M),350)},true);
+  if(mq.matches)Q('#mcDone')?.click();window.__ccHole?.mark(n);R().score(n,+b.dataset.rl,+b.dataset.rp);const M=live();if(M&&M.holes.every(h=>M.scores[h.n]!=null))setTimeout(()=>window.__ccFinish?.open(M),350)},true);
 document.addEventListener('click',e=>{
-  if(e.target.closest('#mcLog'))R()?.chips(false);/* logging: fold the score row so the finish choices fit */
   if(e.target.closest('#plog,#stM,#slog'))soon()},true);
 if(Q('#hNum'))new MutationObserver(soon).observe(Q('#hNum'),{childList:true,characterData:true,subtree:true});
 
@@ -70,7 +69,7 @@ addEventListener('cc:holeScored',e=>{const L=live();if(!hr||!L)return;const{n,v,
     (met?`<p>Goal met: ${esc(met.text.replace(/^./,c=>c.toLowerCase()))}.</p>`:'')+
     (nx?`<p>${key?(key.kind==='danger'?`Next, hole ${nx.n}, a hard one: ${w} is fine.`:`Next, hole ${nx.n}: your best chance today.`):`Next, hole ${nx.n}: ${w} is on target.`}</p>`:'');
   hr.hidden=true;void hr.offsetWidth;hr.hidden=false;of=n;clearTimeout(ht);ht=setTimeout(hide,8000)});
-hr?.lastElementChild.addEventListener('click',()=>{const L=live(),n=of;hide();if(!L||n==null)return;R().unscore(n);if(C().S.hole!==n)C().goHole?.(L.course,n);R().chips(true)});
+hr?.lastElementChild.addEventListener('click',()=>{const L=live(),n=of;hide();if(!L||n==null)return;window.__ccHole?.undo(n);if(C().S.hole!==n)C().goHole?.(L.course,n)});
 /* it steps aside as soon as you do something else on the map */
 Q('#map')?.addEventListener('pointerdown',()=>{if(!hr?.hidden)hide()});
 document.addEventListener('click',e=>{if(!hr?.hidden&&e.target.closest('#hPrev,#hNext,.holebar button,#mcLog,#mcNextBtn,#mcMenuBtn,nav.rail'))hide()});

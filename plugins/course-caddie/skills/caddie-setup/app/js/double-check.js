@@ -87,7 +87,7 @@ document.body.insertAdjacentHTML('beforeend','<dialog id="dcDlg" class="dcDlg" a
 const dlg=$('#dcDlg'),body=$('#dcBody'),bar=$('#dcBar');
 
 /* ---------- rounds from every source, one entry per round ---------- */
-function fromLive(L){const holes=(L.holes||[]).map(h=>({n:h.n,par:h.par,s:+L.scores?.[h.n]||0,p:L.putts?.[h.n]??null,...(L.miss?.[h.n]?{m:L.miss[h.n]}:{})}));
+function fromLive(L){const holes=(L.holes||[]).map(h=>({n:h.n,par:h.par,s:+L.scores?.[h.n]||0,p:L.putts?.[h.n]??null,...(L.miss?.[h.n]?{m:L.miss[h.n]}:h.par===3&&L.green?.[h.n]?{m:{g:L.green[h.n]}}:{})}));
   return{id:L.id,date:L.date,course:L.course,courseName:L.courseName||L.course,tee:L.tee,src:L.src||'app',holes,ts:L.ts||0}}
 function from18(b,k){const c=find(b.course),n=(b.holes||[]).filter(x=>x>0).length,cid=c?.id||slug(b.course),id=`${b.date}_${cid}${k?'_'+(k+1):''}`,known=T.docs.find(d=>d.id===id)?.pars;
   const P=known||(c&&c.holes.length>=(b.holes||[]).length&&c.holes.map(h=>h.par)),H=(b.holes||[]).map((s,i)=>({n:i+1,par:P?.[i]||0,s:s||0,p:null}));

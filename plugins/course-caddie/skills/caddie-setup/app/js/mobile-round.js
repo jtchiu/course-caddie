@@ -39,7 +39,7 @@ const css=`
  .mcCarry{display:block}.mcRow1{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.mcRow1 .mcClubB{min-width:0;flex:0 1 auto;padding-bottom:4px;white-space:nowrap}.mcAimBox{margin-top:10px;font-size:15px;line-height:1.3;min-height:calc(2em*1.3);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.mcAimBox .mcAim{display:inline;margin:0;-webkit-line-clamp:unset}.mcAimBox .mcNote{display:inline;margin:0;font-size:inherit}
  .mcB .mcClubB{display:flex;min-height:40px}.mcDist{display:flex;gap:22px;align-items:baseline;margin-top:2px}.mcDist div{display:flex;align-items:baseline;gap:5px;font-size:14px;color:var(--mute);white-space:nowrap}.mcDist b{font-size:clamp(40px,11.5vw,46px);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.mcDist .c b{font-weight:600;color:var(--ink)}.mcDist .t b{font-weight:400;color:var(--mute)}
  .mcCarry .mcClubB{font-size:clamp(21px,6.2vw,28px);min-height:44px;line-height:1.05}
- .mcPin{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:center}.mcPin b{color:var(--ink);font-weight:600;font-size:16px;margin-left:3px}.mcPin .mcPl{display:block;text-align:right;font-size:12px;line-height:1.1}
+ .mcPin{border:0;background:transparent;padding:0;min-height:44px;margin-block:-12px;font:inherit;cursor:pointer;text-align:right;margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:center}.mcPin b{color:var(--ink);font-weight:600;font-size:16px;margin-left:3px}.mcPin .mcPl{display:block;text-align:right;font-size:12px;line-height:1.1}
  body.mc-aimmode .holebar,body.mc-aimmode .mcBar,body.mc-aimmode .mcTools,body.mc-aimmode .viewReset{display:none!important}
  .mcAimBar{display:none;position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top,0px));align-items:center;gap:8px;background:var(--over);border-radius:99px;padding:4px 4px 4px 16px}
  body.mc-aimmode .mcAimBar{display:flex}
@@ -166,14 +166,14 @@ function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),r
   Q('.mcFoot').hidden=false;
   const D=+Q('#dPin').textContent||0,f=Q('#dFront').textContent,b=Q('#dBack').textContent,top=R[0];
   const yard=`<div class="mcY"><b>${esc(Q('#dPin').textContent)}</b><div class="mcFb">${f!=='–'?`<div><span>${esc(f)}</span> front</div>`:''}${b!=='–'?`<div><span>${esc(b)}</span> back</div>`:''}${f==='–'&&b==='–'?'<div>yards to the pin</div>':''}</div></div>`;
-  if(top.putt){const ft=Math.round(D*3);body.innerHTML=`<div class="mcMain"><div class="mcY"><b>${ft}</b><div class="mcFb"><div>feet to the hole</div></div></div><div><div class="mcClub">Putter</div><div class="mcAim">${esc(rec.querySelector('.tips li b')?.textContent||'On the green.')}</div></div></div>`;Q('#mcLog').textContent='Log putts';return}
+  if(top.putt){const ft=Math.round(D*3);body.innerHTML=`<div class="mcMain"><div class="mcY"><b>${ft}</b><div class="mcFb"><div>feet to the hole</div></div></div><div><div class="mcClub">Putter</div><div class="mcAim">${esc(rec.querySelector('.tips li b')?.textContent||'On the green.')}</div></div></div>`;{const L=window.__ccRound?.live;Q('#mcLog').textContent=L&&!L.done&&L.course===s.course?.id?'Score hole':'Log putts'}return}
   Q('#mcLog').textContent='Log this shot';
   const sel=R.find(r=>r.club.id===s.sel)||top,isTop=sel===top;
   const aim=isTop?(rec.querySelector('.aim')?.textContent||aimFor(top,D)):aimFor(sel,D);
   const note=isTop?(top.manual?(top.e-top.bestE>0.005?`Your own aim costs ${(top.e-top.bestE).toFixed(2)} strokes`:'Your own aim, same as the best'):''):`${esc(top.club.name)} is best by ${(sel.e-top.e).toFixed(2)} strokes`;
   const L=sel.leave;
   const next=L?`<div class="mcNext"><span class="k">Then</span><b>${lv(L.mid)}</b><i>${rng(L)}</i>PINSLOT</div>`:'<div class="mcNext">PINSLOT</div>';
-  const pin=`<div class="mcPin" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b>${(()=>{const F=window.__cc?.condF?.();if(!F)return'';const pl=Math.round(D/(F.kw*F.kT));return Math.abs(pl-D)>=2?`<small class="mcPl">plays ${pl}</small>`:''})()}</div>`;
+  const pin=`<button type="button" class="mcPin" data-wind aria-label="Pin ${esc(Q('#dPin').textContent)} yards. Wind and conditions" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b>${(()=>{const F=window.__cc?.condF?.();if(!F)return'';const pl=Math.round(D/(F.kw*F.kT));return Math.abs(pl-D)>=2?`<small class="mcPl">plays ${pl}</small>`:F.on?'':'<small class="mcPl">Set wind</small>'})()}</button>`;
   const cc=sel.club,carry=Math.round(cc.fly||cc.carry||0),tot=Math.round(cc.total||0);
   const many=R.filter(r=>!r.manual).length>1;
   const club=`<button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button>`;
@@ -192,7 +192,7 @@ function fillCmp(){const s=S(),R=s?.lastRes||[],D=+Q('#dPin').textContent||0,alt
     const aim=Math.round(c.total>=D-15?D:c.total),sp=T.length?`${Math.round(qv(T,1/6))} to ${Math.round(qv(T,5/6))}<br>${sdT(qv(X,1/6))} to ${sdT(qv(X,5/6))}`:'';
     const d=r.e-best;return`<button data-c="${esc(c.id)}" aria-pressed="${c.id===cur}"><span><b>${esc(c.name)}</b><small>${d<.005?'best':'+'+d.toFixed(2)+' strokes'}</small></span><span class="n">${aim}</span><span class="sp">${sp}</span><span class="n">${r.leave?lv(r.leave.mid):'–'}</span></button>`}).join('')}
 const cmp=Q('#mcCmp');
-Q('#mcBody').addEventListener('click',e=>{if(e.target.closest('#mcClubB:not([disabled])')){fillCmp();cmp.showModal()}});
+Q('#mcBody').addEventListener('click',e=>{if(e.target.closest('[data-wind]')){openSide('#condBox','Wind and conditions');return}if(e.target.closest('#mcClubB:not([disabled])')){fillCmp();cmp.showModal()}});
 Q('#mcCmpX').onclick=()=>cmp.close();
 cmp.addEventListener('click',e=>{if(e.target===cmp){cmp.close();return}const b=e.target.closest('[data-c]');if(!b)return;const tr=[...document.querySelectorAll('#alts tr[data-c]')].find(t=>t.dataset.c===b.dataset.c);if(tr)tr.click();cmp.close()});
 Q('#mcAimBest').onclick=()=>{click('#autoAimBtn');later()};
