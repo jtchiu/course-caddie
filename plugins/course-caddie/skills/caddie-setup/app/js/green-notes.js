@@ -74,7 +74,7 @@ function panel(){const box=ensureBox();if(!box)return;const h=here();if(!h){box.
 <div class="gl">Grain runs (shiny = down-grain)</div><div class="gnr" role="group" aria-label="Grain">${GRAIN.map(([v,l])=>chip('grain',v,l)).join('')}</div>
 <div class="gl">Tricky spot or tip (optional)</div><div class="gnr" role="group" aria-label="Which pin">${ZONE.map(([v,l])=>chip('zone',v,l)).join('')}</div>
 <input type="text" id="gnText" maxlength="140" placeholder="e.g. back-left pin breaks hard toward the pond" value="${esc(d.text)}" aria-label="Note">
-<div class="gna"><button type="button" class="btn pri" data-gk="save">Save read</button><button type="button" class="btn" data-gk="cancel">Cancel</button>${doc?.reads?.some(r=>r.date===today())?'<button type="button" class="btn" data-gk="del">Delete today\'s</button>':''}</div>`;
+<div class="gna"><button type="button" class="btn pri" data-gk="save">Done</button>${doc?.reads?.some(r=>r.date===today())?'<button type="button" class="btn" data-gk="del">Delete today\'s</button>':''}</div>`;
   box.innerHTML=o}
 document.addEventListener('input',e=>{if(e.target.id==='gnText'&&G.draft)G.draft.text=e.target.value});
 document.addEventListener('keydown',e=>{if(e.target.id==='gnText'&&e.key==='Enter'){e.preventDefault();$('#gnote [data-gk=save]')?.click()}});
@@ -82,13 +82,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#gnote [da
   if(k==='open'){G.open=true;panel();return}
   if(k==='cancel'){G.open=false;G.draft=null;panel();return}
   if(k==='del'){const doc=G.map[h.id];if(doc){doc.reads=doc.reads.filter(r=>r.date!==today());if(doc.reads.length)await save(doc);else await removeDoc(h.id)}G.open=false;G.draft=null;refreshAll();return}
-  if(k==='save'){const text=($('#gnText')?.value||'').trim().slice(0,140);
-    if(!d.slope&&!d.speed&&!d.grain&&!text){$('#gnMsg').textContent='Tap at least one chip or type a note';return}
-    const doc=G.map[h.id]||{id:h.id,course:h.course,courseName:h.courseName,hole:h.hole,reads:[]};
+  const store=async()=>{const text=($('#gnText')?.value||'').trim().slice(0,140);
+    const old=G.map[h.id];if(!d.slope&&!d.speed&&!d.grain&&!text){/* everything untapped again: today's read goes */if(old){old.reads=old.reads.filter(r=>r.date!==today());if(old.reads.length)await save(old);else await removeDoc(h.id)}return}
+    const doc=old||{id:h.id,course:h.course,courseName:h.courseName,hole:h.hole,reads:[]};
     const r={date:today(),slope:d.slope,speed:d.speed,grain:d.grain,zone:text?d.zone:null,text:text||null};
     doc.reads=doc.reads.filter(x=>x.date!==r.date).concat([r]).sort((a,b)=>a.date.localeCompare(b.date)).slice(-30);doc.courseName=h.courseName;doc.updated=Date.now();
-    await save(doc);G.open=false;G.draft=null;refreshAll();return}
-  const v=k==='speed'?+b.dataset.v:b.dataset.v;d[k]=(String(d[k])===String(v)&&k!=='zone')?null:v;panel()});
+    await save(doc)};
+  if(k==='save'){d.text=$('#gnText')?.value||'';await store();G.open=false;G.draft=null;refreshAll();return}
+  const v=k==='speed'?+b.dataset.v:b.dataset.v;d[k]=(String(d[k])===String(v)&&k!=='zone')?null:v;panel();
+  if(k!=='zone'||d.text.trim()){await store();recTips();phone()}});/* chips save as they are tapped; Done only closes */
 
 /* ---------- the read, applied to this putt or approach (added under the caddie's own putting tips) ---------- */
 function frame(){const C=cc(),S=C.S;if(!S||S.typed||!C.holeData||!C.dist)return null;const H=C.holeData(),L=H.line||[],P=S.pin;if(!P||L.length<1)return null;
