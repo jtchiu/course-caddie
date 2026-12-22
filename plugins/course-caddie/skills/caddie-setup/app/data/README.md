@@ -19,6 +19,8 @@ Course Caddie is a shareable app: each golfer imports their own TrackMan CSVs, a
 | Putts logged per hole | `db_list` collection `data/users/<id>/lists/putts` |
 | Rounds scored in the app or read from a scorecard photo | `db_list` collection `data/users/<id>/lists/liverounds` (finished ones have `done: true`) |
 | What started each double bogey or worse | `db_list` collection `data/users/<id>/lists/dblcheck` |
+| Their four-week focus and its scores | `db_list` collection `data/users/<id>/lists/focus` (the running one has `status: "on"`) |
+| What their coach said | `db_list` collection `data/users/<id>/lists/lessons` |
 
 ## Session documents
 
@@ -65,3 +67,12 @@ A putting document (`lists/putts`) can also carry `pre` (`app`, `chip` or `sand`
 Double check (js/double-check.js), one document per round, id `<date>_<courseId>`: `date`, `course`, `courseName`, `src` (`app`, `photo`, `typed`, `18birdies`), `n` (holes played), `score`, `par`, `doubles` `[{h, par, s, p}]` (hole, par, strokes, putts when known), `why` `{hole: cause}` with cause `tee`, `pen`, `contact`, `chip`, `putt`, `decide` or `none` (can't remember), `pars` when the golfer typed them, `ts`. The main cause shows after 12 answers over 3 rounds, from the last 10 rounds.
 
 A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}`. The photo is not stored. A course without a map gets the id `x-<name>`.
+
+## Practice that follows one weakness
+All under `data/users/<id>/lists/`; every document has `id` and `ts`.
+- `focus` (js/four-weeks.js), id `<start>_<skill>`: `skill` (`home`, `lag`, `gate`, `ladder`, `wedge`, `updn`, `course`), `start`, `end` (28 days on), `why`, `status` (`on`, `done`, `stopped`), `scores` `[{d, v, of, src}]` (day, made, out of, id of the session it came from), `result` `{k: up|same|down|few, a, b}` once finished. The verdict pools the first seven days against the last week and later.
+- `focuscheck`, id `<ISO week>`: the weekly check-in shown on the focus card: `week`, `date` (YYYY-MM-DD), `focus` (the focus document's id), `text` (2 to 4 short plain sentences), `by` (`app` or `claude`). A Claude chat can write it.
+- `homeputt` (js/home-putt.js): `date`, `line`, `short`, `pace` (0 to 10 each), `v` (total), `of` 30.
+- `coursegame` (js/course-game.js): `date`, `course`, `courseName`, `nine`, `v` of `of` shots that counted, `shots` `[{h, k, club, y, r}]` (hole; `tee`, `out`, `lay` or `app`; club; carry asked for; `ok`, `S`, `G`, `L`, `R`).
+- `routine` (js/shot-routine.js): `current` has `steps`; `<round id>` has `ticks` `{hole: 1|0}` for the three checked holes.
+- `lessons` (js/lesson-page.js): `date`, `coach`, `thought`, `said`, `drill`. Keep swing advice in line with the newest one.

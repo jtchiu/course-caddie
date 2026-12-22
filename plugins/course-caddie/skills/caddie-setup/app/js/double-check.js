@@ -5,7 +5,7 @@
    and the round is saved like a round scored in the app. The photo itself is not stored. The same grid takes typed scores.
    Rounds come from 18Birdies (LS cc_b18, pars from the matching course map), finished app rounds and photo rounds (lists/liverounds).
    Stores: lists/dblcheck/<date>_<course> {id,date,course,courseName,src,n,score,par,doubles[{h,par,s,p}],why{hole:cause},pars?,ts},
-   LS cc_dblcheck. API: window.__ccDouble {open(round?),add(files?),main(),stats()}, window.__ccDbl {items} for the practice plan. */
+   LS cc_dblcheck. Styles of the dialog: js/kit.js. API: window.__ccDouble {open(round?),add(files?),main(),stats()}, window.__ccDbl {items} for the practice plan. */
 (()=>{
 /* ---------- pure parts (tests/test_double_check.py) ---------- */
 const CAUSE=[
@@ -64,39 +64,7 @@ const cc=()=>window.__cc||{},courses=()=>(cc().S?.courses||[]).filter(c=>!c.demo
 const T={docs:LSg('dblcheck',[]),live:[],db:null,uid:null,v:null,r:null,g:null,read:null,ac:null,msg:''};
 const col=k=>T.db.collection(`data/users/${T.uid}/lists/${k}`);
 
-document.head.insertAdjacentHTML('beforeend',`<style>
-#dcDlg{padding:0;border:0;outline:none;border-radius:22px;width:min(520px,100vw);max-width:100vw;max-height:100dvh;background:var(--panel);color:var(--ink);overflow:hidden;flex-direction:column}
-#dcDlg[open]{display:flex}#dcDlg::backdrop{background:rgba(0,0,0,.45)}
-@media(max-width:520px){#dcDlg{border-radius:0;width:100vw;height:100dvh}}
-.dc{flex:1;overflow:auto;padding:22px 18px 14px;padding-top:max(22px,env(safe-area-inset-top))}
-.dc h2{margin:0;font-size:22px;font-weight:600}.dc h3{margin:0}.dc p{margin:6px 0 0;line-height:1.45}
-.dcBar{display:flex;gap:8px;padding:12px 18px;padding-bottom:max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.dcBar .btn.pri{flex:1}
-.dcH{padding:14px 0;border-bottom:1px solid var(--line)}.dcH:last-child{border-bottom:0}
-.dcHt{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:16px}.dcHt b{font-weight:600}.dcHt span{color:var(--mute);font-size:14px;text-align:right}
-.dcCh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
-.dcCh button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:14.5px;line-height:1.15;padding:4px;cursor:pointer}
-.dcCh button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
-.dcNo{min-height:44px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:14px;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.dcNo[aria-pressed=true]{color:var(--ink);font-weight:600}
-.dcL{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-.dcL button{display:flex;width:100%;min-height:56px;justify-content:space-between;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:9px 14px;cursor:pointer}
-.dcL button span span{display:block;color:var(--mute);font-size:14px}.dcL button>em{font-style:normal;color:var(--acc);font-weight:600;font-size:14px;white-space:nowrap}
-.dcF{display:grid;gap:10px;margin-top:14px}.dcF label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
-.dcF input,.dcF select{width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 10px;box-sizing:border-box}
-.dcT{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px;font-variant-numeric:tabular-nums}
-.dcT th{font-weight:500;color:var(--mute);font-size:14px;text-align:center;padding:4px}.dcT td{padding:3px 4px;text-align:center}
-.dcT input{width:100%;max-width:76px;min-height:44px;text-align:center;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-sizing:border-box;padding:0}
-.dcT tr.q input[data-g=s]{border:2px solid var(--bad)}.dcT tr.tot td{font-weight:600;padding:8px 4px;border-bottom:1px solid var(--line)}
-.dcWarn{color:var(--bad)}
-.dcB{display:grid;gap:8px;margin-top:12px}.dcB>div{display:grid;grid-template-columns:104px minmax(0,1fr) 28px;gap:10px;align-items:center;font-size:15px}
-.dcB i{display:block;height:10px;border-radius:5px;background:var(--mute)}.dcB .m i{background:var(--acc)}.dcB .m span{font-weight:600}.dcB b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
-.dcRule{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--soft)}.dcRule p{margin:2px 0 0}.dcRule p+b{display:block;margin-top:10px}
-.dcBtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.dc [hidden],.dcBar [hidden]{display:none}
-#dcDlg button:focus-visible,#dcDlg input:focus-visible,#dcDlg select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-</style>`);
-document.body.insertAdjacentHTML('beforeend','<dialog id="dcDlg" aria-labelledby="dcTitle"><div class="dc" id="dcBody"></div><div class="dcBar" id="dcBar"></div></dialog><input type="file" id="dcIn" accept="image/*" multiple hidden>');
+document.body.insertAdjacentHTML('beforeend','<dialog id="dcDlg" class="dcDlg" aria-labelledby="dcTitle"><div class="dc" id="dcBody"></div><div class="dcBar" id="dcBar"></div></dialog><input type="file" id="dcIn" accept="image/*" multiple hidden>');
 const dlg=$('#dcDlg'),body=$('#dcBody'),bar=$('#dcBar');
 
 /* ---------- rounds from every source, one entry per round ---------- */
