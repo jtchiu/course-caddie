@@ -111,7 +111,7 @@ function update(){let rows=[];try{rows=analyze(collect())}catch(e){console.warn(
   render()}
 
 /* ---------- card ---------- */
-const css=document.createElement('style');css.textContent='#gapCard .gpl{margin:10px 0 0;padding:0;list-style:none}#gapCard .gpl li{padding:10px 0;border-top:1px solid var(--line)}#gapCard .gpl li:first-child{border-top:0}#gapCard td.neg{color:var(--bad)}#gapCard td.say{white-space:normal;text-align:left;min-width:220px}#gapCard .t th{vertical-align:bottom}';document.head.appendChild(css);
+const css=document.createElement('style');css.textContent='#gapCard .gpl{margin:10px 0 0;padding:0;list-style:none}#gapCard .gpl li{padding:10px 0;border-top:1px solid var(--line)}#gapCard .gpl li:first-child{border-top:0}#gapCard .t th:last-child{text-align:left}#gapCard .gpAll{margin:10px 0}#gapCard .gpAll summary{cursor:pointer;min-height:44px;display:flex;align-items:center}#gapCard .gpAll summary::before{content:"▸";margin-right:8px}#gapCard .gpAll[open] summary::before{content:"▾"}#gapCard td.neg{color:var(--bad)}#gapCard td.say{white-space:normal;text-align:left;min-width:220px}#gapCard .t th{vertical-align:bottom}';document.head.appendChild(css);
 function ensure(){if($('#gapCard'))return $('#gapCard');const a=$('#rlCard')||$('#grCard'),wm=$('#wmCard');if(!(a||wm))return null;
   const d=document.createElement('div');d.className='card';d.id='gapCard';d.style.marginTop='16px';(a||wm).parentNode.insertBefore(d,a?a.nextSibling:wm);
   d.innerHTML=`<h3 style="margin:0 0 4px">Range versus course</h3><p class="muted" style="margin-top:0">What each club does on the TrackMan range against what it does in rounds: TrackMan course rounds, grass days and full swings you logged on the Play tab. A club that is tight on the range and loose on the course is a club choice, aim or pressure problem. A club that is loose in both is a swing problem, and the one to film.</p><div id="gapBody"></div>`;return d}
@@ -120,7 +120,12 @@ function render(){const d=ensure();if(!d)return;const rows=G.rows,have=rows.filt
   if(!have.length){d.classList.add('is-empty');$('#gapBody').innerHTML=`<p class="empty-note" style="margin-top:12px">${rows.length?'No course shots to compare yet. Import a TrackMan course round, log a grass day, or tap Log this shot on the course and mark where full swings finish.':'Import your TrackMan sessions first.'} A club needs ${K.minN} course shots for a read.</p>`;return}
   d.classList.remove('is-empty');
   const hot=have.filter(r=>r.verdict==='swing'||r.verdict==='course'||r.verdict==='open'||r.shorter||r.biasShift!=null),src=k=>sum(have.map(r=>r.course.src[k]));
-  let o=hot.length?`<ul class="gpl">${hot.map(r=>`<li><b>${esc(r.name)}</b> <span class="pill">${r.verdict==='ok'?(r.shorter?'Shorter':'Aim'):TAG[r.verdict]}</span><div>${esc(r.say.join(' '))}</div></li>`).join('')}</ul>`
+  /* when most of the bag reads "swing", the same sentence for every club hides which one to film: name the loosest, fold the rest */
+  const li=r=>`<li><b>${esc(r.name)}</b> <span class="pill">${r.verdict==='ok'?(r.shorter?'Shorter':'Aim'):TAG[r.verdict]}</span><div>${esc(r.say.join(' '))}</div></li>`;
+  const sw=hot.filter(r=>r.verdict==='swing'),fold=sw.length>=4,few=fold?hot.filter(r=>r.verdict!=='swing'||r.shorter||r.biasShift!=null):hot,top=fold?sw.slice().sort((a,b)=>b.range.pctS-a.range.pctS).slice(0,2):[];
+  let o=hot.length?(fold?`<div class="msg">${sw.length} of ${have.length} clubs are loose on the range and on the course, so work on the swing, not one club. Film the widest first: ${top.map(r=>`${esc(r.name)} (side spread ${r.range.pctS.toFixed(1)}% of carry)`).join(', then ')}.</div>`:'')
+    +(few.length?`<ul class="gpl">${few.map(li).join('')}</ul>`:'')
+    +(fold?`<details class="gpAll"><summary>Every club's read</summary><ul class="gpl">${hot.map(li).join('')}</ul></details>`:'')
     :`<div class="msg">${have.some(r=>r.verdict!=='more')?'Every club with enough course shots holds up: the course matches the range.':`No club has ${K.minN} course shots yet.`}</div>`;
   o+=`<div class="scroll"><table class="t"><thead><tr><th>Club</th><th>Range carry</th><th>Course carry</th><th>Gap</th><th>Carry spread<br>range · course</th><th>Side spread<br>range · course</th><th>Mishits<br>range · course</th><th>Read</th></tr></thead><tbody>`;
   for(const r of have){const g=r.range,c=r.course,ok=r.verdict!=='more';
