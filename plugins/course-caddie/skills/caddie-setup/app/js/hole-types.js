@@ -154,6 +154,7 @@ document.head.insertAdjacentHTML('beforeend',`<style id="htCss">
 #htCard .htBlow h4,#htCard .htLk h4{margin:0 0 6px;font-size:15px}
 #htCard details{margin-top:14px}#htCard summary{cursor:pointer;color:var(--mute);min-height:32px}
 #htCard .htScroll{overflow-x:auto}
+@media(max-width:600px){#htCard .htT td.sh{min-width:300px}}/* two or three lines, not a tall empty row beside the first columns */
 </style>`);
 function ensure(){let c=Q('#htCard');if(c)return c;const body=Q('#gBody');if(!body)return null;
   const after=Q('#gPlan')?.closest('#gBody>*');const html='<div class="card" id="htCard"><div class="htTop"><h3>Where strokes go, by hole type <span class="pill">Estimate</span></h3><label>Course <select id="htSel"></select></label></div><div id="htBody"></div></div>';

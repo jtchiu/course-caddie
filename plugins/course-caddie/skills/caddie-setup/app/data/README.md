@@ -52,3 +52,9 @@ One document per course and hole, id `<courseId>_<hole>` (a private map copy use
 ## data/users/<id>/lists/swing
 
 One document per swing, written by the app (js/swing-notes.js, critique by js/swing-coach.js) or by the caddie-swing skill: `date`, `club`, `view` (`dtl`, `fo` or text), `say` (the golfer's own words), `summary`, `media` = list of `{id, type: video|image, name}` where the file is the artifact asset `/_blob/<id>`, `tm` (TrackMan medians for the club: `shots, face, path, f2p, attack, miss`), `thoughts` = one or two `{say, pos, why}` (short feels; js/swing-focus.js merges them across clubs), `strengths` and `findings` = lists of `{pos, t, text, better, conf, cue, box, marks}` (`cue` = a few words shown on the video at `t`; `box` = `[x0,y0,x1,y1]` to zoom to; `marks` = list of `{k: line|arrow|ring, p: [x0,y0,x1,y1], want}` drawn on that frozen frame by js/swing-overlay.js, all fractions of the whole frame, `want` = the goal; `t` = seconds into the video, `conf` = `likely` when TrackMan backs it, else `watch`), `fix`, `drills` = list of `{name, how, goal, for}`, `drill` (the first of them), `next`, `limits`, `clip` (id of the video that was read), `by`, `ts`. Swings waiting for a critique have `media` but no `fix` or `findings`.
+
+## data/users/<id>/lists/swingdrift
+
+One swing analysis per document, unchanged from the Course Caddie MCP server (`save_swing_analysis`), read by js/swing-drift.js. Main fields: `id`, `date`, `club`, `view` (`dtl` or `fo`), `segments` = list of `{segment, phase, observed, baseline, direction, drift (0 to 3), confidence, t, tm_link}`, `priority`, `fix`, `drill`.
+
+A putting document (`lists/putts`) can also carry `pre` (`app`, `chip` or `sand`): what the first putt came after. js/short-game.js counts up-and-downs from it.
