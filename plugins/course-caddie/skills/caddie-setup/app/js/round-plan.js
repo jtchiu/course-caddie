@@ -54,12 +54,12 @@ function sheet(o){const s=S(),c=s.course;let plan=C().gpPlan();if(!plan?.length)
   const nine=o?.nine&&c.holes.length===18?o.nine:null;if(nine)plan=plan.filter(p=>nine==='front'?p.n<=9:p.n>9);/* 9-hole round: front or back */
   const par=plan.reduce((a,p)=>a+p.par,0),exp=plan.reduce((a,p)=>a+(p.exp||p.par),0),H=hist(c,nine?plan.map(p=>p.n):null),T=nine?null:trHist(c);
   if(H&&T)H.sim={v:+T.v.toFixed(1),src:T.src};
-  const target=Math.round(H?W_REAL*H.v+(1-W_REAL)*exp:exp),d=(target-exp)/plan.length;
-  const holes=plan.map(p=>({n:p.n,par:p.par,yds:p.yds,t:+((p.exp||p.par)+d).toFixed(2),exp:p.exp||p.par,a:p.shots[0]?{club:p.shots[0].club,aim:p.shots[0].aim}:null}));
+  const target=Math.round(H?W_REAL*H.v+(1-W_REAL)*exp:exp),T1=window.__ccGoals.split(plan,target);/* whole strokes per hole that add up to the target */
+  const holes=plan.map((p,i)=>({n:p.n,par:p.par,yds:p.yds,t:T1[i],exp:p.exp||p.par,a:p.shots[0]?{club:p.shots[0].club,aim:p.shots[0].aim}:null}));
   const by=[...holes].sort((x,y)=>(y.exp-y.par)-(x.exp-x.par)),danger=by.slice(0,2),chance=[...holes].filter(h=>!danger.includes(h)).sort((x,y)=>(x.exp-x.par)-(y.exp-y.par))[0];
   return{course:c.id,courseName:c.name,tee:s.tee,nine,par,exp:+exp.toFixed(1),hist:H,target,holes,keys:[...danger.map(h=>({...h,kind:'danger'})),...(chance?[{...chance,kind:'chance'}]:[])]}}
 const shotTxt=a=>a?`<b>${esc(a.club)}</b> ${esc(a.aim)}`:'';
-const tgtWord=(t,par)=>{const o=t-par;return o<.35?'par':o<1.35?'bogey':o<2.35?'double':'triple'};
+const tgtWord=(t,par)=>{const o=t-par;return o<=-.65?'birdie':o<.35?'par':o<1.35?'bogey':o<2.35?'double':'triple'};
 
 /* ---------- styles + elements ---------- */
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -96,12 +96,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .scE{margin-top:16px;padding:14px;border-radius:16px;background:var(--soft)}.scE p{margin:0 0 10px;font-size:15px}.scE p b{font-size:17px}
 .scE .rpChips button{min-width:46px;min-height:46px;padding:0;font-size:17px;background:var(--panel)}.scE .rpChips button.par{border-color:var(--acc)}.scE .rpChips button[aria-pressed=true]{background:var(--acc)}
 .scE .scA{display:flex;gap:8px;margin-top:12px}.scE .scA .btn{min-height:44px}
-.rpRow{display:flex;align-items:center;gap:8px}.rpRow .st{flex:1;min-width:0}.rpRow .st b{font-size:17px;font-variant-numeric:tabular-nums}
+.rpRow{display:flex;align-items:center;gap:8px}.rpRow .st{flex:1;min-width:0}.rpRow .st b{display:block;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.rpRow .st small{display:block;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.rpRow .st small::first-letter{text-transform:uppercase}
 .rpRow button{min-height:38px;padding:0 14px;border:0;border-radius:99px;background:var(--acc);color:var(--accInk);font-weight:500;font-size:14px;cursor:pointer;white-space:nowrap}
 .rpRow button.q{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .rpNudge{margin-top:6px;padding-left:8px;border-left:2px solid var(--flag);font-size:13px}.rpNudge.ok{border-left-color:var(--acc)}.rpNudge b{color:var(--acc)}
-#rpChipsRow{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}#rpChipsRow button{flex:none;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;font-size:17px;font-weight:500;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}
-#rpChipsRow button.par{border-color:var(--acc)}#rpChipsRow button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+#rpChipsRow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px}#rpChipsRow button{min-height:48px;padding:0;border:1px solid var(--line);border-radius:12px;background:transparent;font-size:17px;font-weight:500;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}
+#rpChipsRow button.par{border-color:var(--acc)}#rpChipsRow button.sug{background:var(--soft);border:2px solid var(--acc);font-weight:700}.rpLg{grid-column:1/-1;margin:3px 0 0;font-size:14px;line-height:1.35}
+.rpTk{display:flex;align-items:flex-end;gap:3px;height:10px;margin-top:8px}.rpTk i{flex:1;height:3px;border-radius:2px;background:var(--line)}.rpTk .t{height:5px;background:var(--acc);opacity:.55}.rpTk .u{height:5px;background:var(--acc)}.rpTk .o{height:10px;background:var(--bad)}.rpTk .c{box-shadow:0 0 0 1.5px var(--ink)}
+#rpChipsRow button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
 @media(max-width:900px){.mc #rpStrip{margin:0 0 10px;border-radius:12px}}
 @media(max-width:900px){#rpBtn{display:none}.mc .rpX{display:none}}
 </style>`);
@@ -146,7 +148,7 @@ function cardDraw(){const L=LIVE;if(!L)return;const st=status(),n=L.holes.length
   Q('#scBody').innerHTML=`<div class="gph"><div><div class="gpk">Scorecard</div><h3 id="scT">${esc(L.courseName)}</h3><div class="muted">${esc(L.tee)} tees · par ${L.par}</div></div></div>
    <div class="scSum"><b>${st.done.length?st.tot:'–'}</b><span>${st.done.length?`${st.tot===st.par?'Even':sg(st.tot-st.par)} ${all?'for the round':'through '+st.done.length}<br>${d===0?'On plan':Math.abs(d)+(d>0?' behind plan':' ahead of plan')} · target ${L.target}`:`No scores yet<br>Target ${L.target}`}</span></div>${st.done.length&&!all?paceLine(pace(),false):''}
    ${parts.map(([H,l])=>`<div class="scN"><h4><span>${l} · par ${sum(H,x=>x.par)}</span><b>${H.some(x=>L.scores[x.n]!=null)?sum(H,x=>L.scores[x.n]):''}</b></h4><div class="scG">${H.map(cell).join('')}</div></div>`).join('')}
-   <div class="scE"><p><b>Hole ${h.n}</b> · par ${h.par}, ${h.yds} yds · ${tgtWord(h.t,h.par)} is on target</p><div class="rpChips" role="group" aria-label="Strokes on hole ${h.n}">${Array.from({length:10},(_,i)=>i+1).map(x=>`<button type="button" data-scv="${x}" class="${x===h.par?'par':''}" aria-pressed="${v===x}">${x}</button>`).join('')}</div><div class="scA"><button type="button" class="btn" id="scGo">Go to hole ${h.n}</button>${v!=null?'<button type="button" class="btn" id="scClr">Clear score</button>':''}</div></div>`;
+   ${window.__ccLoop?.goalsHtml?.(L)||''}<div class="scE"><p><b>Hole ${h.n}</b> · par ${h.par}, ${h.yds} yds · ${tgtWord(h.t,h.par)} is on target</p><div class="rpChips" role="group" aria-label="Strokes on hole ${h.n}">${Array.from({length:10},(_,i)=>i+1).map(x=>`<button type="button" data-scv="${x}" class="${x===h.par?'par':''}" aria-pressed="${v===x}">${x}</button>`).join('')}</div><div class="scA"><button type="button" class="btn" id="scGo">Go to hole ${h.n}</button>${v!=null?'<button type="button" class="btn" id="scClr">Clear score</button>':''}</div></div>`;
   Q('#scBar').innerHTML=`<button class="btn sp" id="scPlan">Today's plan</button>${window.__ccFinish?'<button class="btn" id="scEnd">Finish round</button>':''}<button class="btn pri" id="scX">Done</button>`}
 function cardOpen(){if(!LIVE||LIVE.done)return open();scH=null;cardDraw();if(!sc.open)sc.showModal?sc.showModal():sc.setAttribute('open','');sc.scrollTop=0}
 const cardClose=()=>{sc.close?sc.close():sc.removeAttribute('open');strip()};
@@ -209,21 +211,28 @@ function strip(){place();const s=S(),nm=Q('#rpMenuNm');
   if(nm)nm.textContent=LIVE&&!LIVE.done?'round on':window.__ccDayTxt?'checked in':'';
   if(!LIVE||LIVE.done||!s?.course||LIVE.course!==s.course.id){strEl.hidden=true;return}
   const st=status(),h=LIVE.holes.find(x=>x.n===s.hole),cur=h?LIVE.scores[h.n]:null,all=st.done.length===LIVE.holes.length;
-  const d=Math.round(st.diff),lead=st.done.length?`<b>${d===0?'On plan':Math.abs(d)+(d>0?' behind plan':' ahead of plan')}</b> · thru ${st.done.length}, ${st.tot} (${sg(st.tot-st.par)})`:`<b>Target ${LIVE.target}</b> · ${tgtWord(h?.t||4,h?.par||4)} on ${h?.n||1}`;
-  strEl.innerHTML=`<div class="rpRow"><div class="st">${all?`<b>Final ${st.tot}</b> · target ${LIVE.target} (${sg(st.tot-LIVE.target)})`:lead}</div>${h?`<button type="button" id="rpScore" class="${cur!=null?'q':''}" aria-expanded="${chipsOpen}">${cur!=null?`${h.n}: ${cur}`:`Score hole ${h.n}`}</button>`:''}<button type="button" id="rpMore" class="q" aria-label="Scorecard">Card</button></div>`+
-    `<div id="rpChipsRow" role="group" aria-label="Strokes on hole ${h?.n}" ${chipsOpen&&h?'':'hidden'}>${h?Array.from({length:7},(_,i)=>Math.max(1,h.par-2)+i).map(v=>`<button type="button" data-sc="${v}" class="${v===h.par?'par':''}" aria-pressed="${cur===v}">${v}${v===Math.max(1,h.par-2)+6?'+':''}</button>`).join(''):''}</div>`+(st.done.length?paceLine(pace(),all):'')+(all?'':nudge(st,h));
+  const d=Math.round(st.diff),lead=st.done.length?`<b>${d===0?'On plan':Math.abs(d)+(d>0?' behind':' ahead')}</b><small>thru ${st.done.length}, ${st.tot} (${sg(st.tot-st.par)})</small>`:`<b>Target ${LIVE.target}</b><small>${h?tgtWord(h.t,h.par)+' is on target here':''}</small>`;
+  const lg=cur==null&&h?window.__ccLoop?.logged?.(h.n):null;/* the shot and putting logs already know the score */
+  strEl.innerHTML=`<div class="rpRow"><div class="st">${all?`<b>Final ${st.tot}</b><small>target ${LIVE.target} (${sg(st.tot-LIVE.target)})</small>`:lead}</div>${h?`<button type="button" id="rpScore" class="${cur!=null?'q':''}" aria-expanded="${chipsOpen}">${cur!=null?`${h.n}: ${cur}`:`Score hole ${h.n}`}</button>`:''}<button type="button" id="rpMore" class="q" aria-label="Scorecard">Card</button></div>${ticks()}`+
+    `<div id="rpChipsRow" role="group" aria-label="Strokes on hole ${h?.n}" ${chipsOpen&&h?'':'hidden'}>${h?Array.from({length:7},(_,i)=>Math.max(1,h.par-2)+i).map(v=>`<button type="button" data-sc="${v}" class="${v===h.par?'par':''}${lg?.score===v?' sug':''}" aria-pressed="${cur===v}">${v}${v===Math.max(1,h.par-2)+6?'+':''}</button>`).join('')+(lg?`<p class="rpLg">Your log adds up to <b>${lg.score}</b>: ${lg.shots} shot${lg.shots===1?'':'s'}${lg.pen?`, ${lg.pen} penalty`:''}${lg.putts?`, ${lg.putts} putt${lg.putts===1?'':'s'}`:''}.</p>`:''):''}</div>`+(st.done.length?paceLine(pace(),all):'')+(all?'':nudge(st,h));
   strEl.hidden=false}
+/* one tick per hole: how the round is going at a glance. Taller = over target, so it doesn't lean on colour */
+function ticks(){const cur=S()?.hole;return`<div class="rpTk" aria-hidden="true">${LIVE.holes.map(h=>{const v=LIVE.scores[h.n],d=v==null?null:v-Math.round(h.t);return`<i class="${d==null?'':d>0?'o':d<0?'u':'t'}${h.n===cur?' c':''}"></i>`}).join('')}</div>`}
+function scored(n){const L=LIVE,h=L?.holes.find(x=>x.n===n);if(h)dispatchEvent(new CustomEvent('cc:holeScored',{detail:{n,v:L.scores[n],h}}))}
+function unscore(n){if(!LIVE||LIVE.scores[n]==null)return;delete LIVE.scores[n];LIVE.ts=Date.now();save();strip()}
 strEl.addEventListener('click',e=>{const t=e.target,s=S();
   if(t.closest('#rpMore'))return cardOpen();
   if(t.closest('#rpScore')){chipsOpen=!chipsOpen;strip();return}
-  const b=t.closest('[data-sc]');if(!b||!LIVE)return;const n=s.hole;LIVE.scores[n]=+b.dataset.sc;LIVE.ts=Date.now();save();chipsOpen=false;
+  const b=t.closest('[data-sc]');if(b&&LIVE)score(s.hole,+b.dataset.sc)});
+/* a hole's score from a tap: save it, move to the next hole, and say how it went (js/round-loop.js) */
+function score(n,v){if(!LIVE)return;LIVE.scores[n]=v;LIVE.ts=Date.now();save();chipsOpen=false;
   const nx=LIVE.holes.find(x=>x.n>n&&LIVE.scores[x.n]==null)||LIVE.holes.find(x=>LIVE.scores[x.n]==null);
-  if(nx&&nx.n===n+1)C().goHole?.(LIVE.course,nx.n);strip()});
+  if(nx&&nx.n===n+1)C().goHole?.(LIVE.course,nx.n);strip();scored(n)}
 function toast(t){const m=Q('#mapNote');if(m)m.textContent=t}
 let lastH=null;new MutationObserver(()=>{const n=S()?.hole;if(n!==lastH){lastH=n;chipsOpen=false}strip()}).observe(Q('#hNum'),{childList:true,characterData:true,subtree:true});
 new MutationObserver(()=>strip()).observe(Q('#rec'),{childList:true});
 Q('#courseSel')?.addEventListener('change',()=>setTimeout(strip,50));
 Q('#rpBtn')?.addEventListener('click',open);
 strip();pull();
-window.__ccRound={open,card:cardOpen,status:()=>LIVE&&!LIVE.done?status():null,sheet,ckTxt:()=>ckTxt(CK&&CK.date===iso()?CK:{feel:'normal',miss:'none'}),start:startRound,end:endRound,setCheckin,FEEL,MISS,get live(){return LIVE},get checkin(){return CK&&CK.date===iso()?CK:null},/* js/caddie-talk.js: a score said to the caddie fills an empty hole */setScore(n,v,force){if(!LIVE||!(v>0)||(LIVE.scores[n]!=null&&!force)||!LIVE.holes.some(h=>h.n===n))return false;LIVE.scores[n]=v;LIVE.ts=Date.now();save();strip();return true}};
+window.__ccRound={open,card:cardOpen,status:()=>LIVE&&!LIVE.done?status():null,sheet,ckTxt:()=>ckTxt(CK&&CK.date===iso()?CK:{feel:'normal',miss:'none'}),start:startRound,end:endRound,setCheckin,FEEL,MISS,get live(){return LIVE},get checkin(){return CK&&CK.date===iso()?CK:null},/* js/caddie-talk.js: a score said to the caddie fills an empty hole */setScore(n,v,force){if(!LIVE||!(v>0)||(LIVE.scores[n]!=null&&!force)||!LIVE.holes.some(h=>h.n===n))return false;LIVE.scores[n]=v;LIVE.ts=Date.now();save();strip();return true},score,unscore,chips(on){if(chipsOpen!==on){chipsOpen=on;strip()}},nm:NM,tgtWord};
 })();

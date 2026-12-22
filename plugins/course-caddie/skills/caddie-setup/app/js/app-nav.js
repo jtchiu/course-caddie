@@ -194,7 +194,7 @@ function jumps(){const nav=Q('#game .gnav'),g=Q('#game');if(!nav)return;let box=
     box.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b)jl[+b.dataset.j]?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})})}
   jl=QA(`#game [data-g="${g.dataset.sec}"]`).filter(e=>!e.hidden&&e.getClientRects().length&&title(e));
   const h=jl.map((e,i)=>`<button type="button" data-j="${i}">${esc(title(e))}</button>`).join('');box.hidden=jl.length<3;if(box.__h!==h){box.__h=h;box.innerHTML=h;box.scrollLeft=0}}
-let jt=0;const jSoon=()=>{clearTimeout(jt);jt=setTimeout(()=>{if(Q('#game.on')){jumps()}folds()},120)};
+let jt=0;const jSoon=()=>{clearTimeout(jt);jt=setTimeout(()=>{if(Q('#game.on')){jumps()}folds();foldCards()},120)};
 const sel=id=>Q(id)?.selectedOptions[0]?.textContent||'';
 function fold(row,text){if(!row)return;let b=row.previousElementSibling;if(!b?.classList.contains('flB')){row.insertAdjacentHTML('beforebegin','<button type="button" class="flB" aria-expanded="false"><span></span><span>Change</span></button>');b=row.previousElementSibling;
     b.addEventListener('click',()=>{const on=row.classList.toggle('flOn');b.setAttribute('aria-expanded',String(on));b.lastElementChild.textContent=on?'Close':'Change'});row.addEventListener('change',jSoon)}
@@ -207,4 +207,20 @@ new MutationObserver(jSoon).observe(Q('#bag'),{attributes:true,attributeFilter:[
 if(Q('#gBody'))new MutationObserver(jSoon).observe(Q('#gBody'),{childList:true,attributes:true,attributeFilter:['hidden']});
 if(Q('#game .wrap'))new MutationObserver(m=>{if(m.some(x=>[...x.addedNodes].some(n=>n.classList?.contains('card'))))jSoon()}).observe(Q('#game .wrap'),{childList:true});
 addEventListener('cc:plan',jSoon);jSoon();
+
+/* ---------- My game on phones: long cards open as their first screenful (the Summary was 12 screens, one round list 8) ---------- */
+document.head.insertAdjacentHTML('beforeend',`<style>.fcB{display:none}
+@media(max-width:900px){#game .fcC{position:relative;max-height:620px;overflow:clip}
+#game .fcC>.fcB{display:flex;position:absolute;left:0;right:0;bottom:0;align-items:flex-end;justify-content:center;height:112px;padding:0 0 12px;border:0;background:linear-gradient(transparent,var(--panel) 52px);color:var(--acc);font:inherit;font-weight:600;font-size:15px;cursor:pointer}
+#game .fcB:focus-visible{outline:2px solid var(--acc);outline-offset:-4px;border-radius:16px}
+#game .lnk{padding-block:9px}#game td .lnk{min-height:40px;min-width:40px}#game summary{min-height:40px;padding-block:9px}}</style>`);
+const opened=new Set();
+function unfold(c){if(!c.classList.contains('fcC'))return;opened.add(c.id);c.classList.remove('fcC');c.querySelector(':scope>.fcB')?.remove()}
+function foldCards(){if(!mq.matches||!Q('#game.on')){if(!mq.matches)QA('#game .fcC').forEach(unfold);return}
+  for(const c of QA('#game .card[data-g][id]')){if(c.hidden||opened.has(c.id)||!c.getClientRects().length)continue;const b=c.querySelector(':scope>.fcB');
+    if(c.classList.contains('fcC')){if(!b){c.classList.remove('fcC')}else{b.parentNode.append(b);if(c.scrollHeight>820)continue;c.classList.remove('fcC');b.remove();continue}}
+    if(c.scrollHeight>960){c.classList.add('fcC');c.insertAdjacentHTML('beforeend',`<button type="button" class="fcB">Show all of ${esc(title(c).replace(/^./,x=>x.toLowerCase()).replace(/^trackMan/,'TrackMan'))}</button>`)}}}
+Q('#game')?.addEventListener('click',e=>{const b=e.target.closest('.fcB');if(!b)return;const c=b.parentNode;unfold(c);c.tabIndex=-1;c.focus({preventScroll:true});c.style.outline='none'});
+{const prev=Element.prototype.scrollIntoView;/* a link to a card, or to something inside it, opens it first */
+ Element.prototype.scrollIntoView=function(...a){const c=this.closest?.('#game .fcC');if(c)unfold(c);return prev.apply(this,a)}}
 })();

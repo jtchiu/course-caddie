@@ -238,7 +238,7 @@ function open(){const ws=Q('#ws');if(ws&&!ws.hidden){ws.hidden=true;document.doc
   if(V!=='score')V=LIVE?(LIVE.end?'import':'run'):'pick';
   el.hidden=false;document.documentElement.style.overflow='hidden';
   const wait=(k=0)=>{if(S()?.course||k>25)paint();else setTimeout(()=>wait(k+1),200)};wait();
-  setTimeout(()=>IN.querySelector('.pmBig')?.focus({preventScroll:true}),60)}
+  setTimeout(()=>{/* focus the page, not the button: a ring nobody asked for read as an error (same fix as Home) */el.tabIndex=-1;el.style.outline='none';el.focus({preventScroll:true})},60)}
 function close(){el.hidden=true;document.documentElement.style.overflow='';clearInterval(poll)}
 {const top=Q('#ws .wsTop');if(top){top.insertAdjacentHTML('beforeend',seg('play'));}}
 Q('#ws')?.addEventListener('click',e=>{const b=e.target.closest('[data-pm-mode]');if(!b)return;if(b.dataset.pmMode==='practice'){window.__ccWelcome?.close?.();open()}});

@@ -85,9 +85,10 @@ function render(){const L=R,st=sum(L),day=new Date(L.date+'T12:00').toLocaleDate
   const rows=[];for(let i=0;i<L.holes.length;i+=9)rows.push(L.holes.slice(i,i+9));
   o+=rows.map(r=>`<div class="frCard">${r.map(h=>{const v=L.scores[h.n],t=Math.round(h.t),cl=v==null?'no':v>t?'up':v<t?'dn':'';return`<div class="${cl}${hot.has(h.n)?' hot':''}">${h.n}<b>${v??'·'}</b></div>`}).join('')}</div>`).join('');
   const half=a=>a.filter(h=>L.scores[h.n]!=null).reduce((x,h)=>x+L.scores[h.n],0),F=L.holes.filter(h=>h.n<=9),B=L.holes.filter(h=>h.n>9);
-  o+=`<div class="frCardK">${F.length&&B.length?`Front ${half(F)||'–'} · back ${half(B)||'–'} · `:''}red over target, green under, ringed cost the most</div>`;
+  o+=`<div class="frCardK">${F.length&&B.length?`Front ${half(F)||'–'} · back ${half(B)||'–'} · `:''}red over target, shaded under, ringed cost the most</div>`;
   o+=`<div class="frVs" style="margin-top:12px"><b class="${d>0?'frBad':'frGood'}">${over(d)} your target${st.all?` of ${L.target}`:` for those holes (${Math.round(st.tgt)})`}</b> · ${tp>0?'+':tp<0?'−':''}${tp?Math.abs(tp):'even'}${tp?' to par':' par'}${thru}</div>`;
   if(!st.all&&isLive())o+=`<p class="frNote">${L.holes.length-st.done.length} hole${L.holes.length-st.done.length>1?'s':''} still to play. Finish round saves it as a ${st.done.length}-hole round, so My game won't count it as a full ${L.holes.length}.</p>`;
+  o+=window.__ccLoop?.goalsHtml?.(L,{fin:1})||'';
   o+=`<div class="frSec"><h3>Where it went</h3>`;
   if(!c.bad.length)o+=`<p class="frNote" style="margin:0">No hole went over its target. That's the plan working.</p>`;
   else{o+=c.bad.map(x=>`<div class="frHl"><span><b>Hole ${x.h.n}</b> · par ${x.h.par}${x.h.yds?`, ${Math.round(x.h.yds)} yds`:''}</span><span class="r frBad">${x.s} vs ${x.t} target</span></div>`).join('');
@@ -123,6 +124,7 @@ function close(){offSub?.();offSub=null;if(dlg.open)dlg.close?dlg.close():dlg.re
 async function saveDone(L){const s=window.__cc?.S;if(!L?.id)return;for(let i=0;i<20&&!s?.db;i++)await new Promise(r=>setTimeout(r,300));if(!s?.db||!s.uid)return;
   try{await s.db.collection(`data/users/${s.uid}/lists/liverounds`).doc(L.id).set(clone({...L,done:true,ts:L.ts||Date.now()}))}catch(e){console.warn('finish round save',e)}}
 function record(L){const st=sum(L),p={course:L.course,courseName:L.courseName||L.course,date:L.date,score:st.score,target:L.target,thru:st.done.length,holes:L.holes.length,par:st.par,partial:!st.all,nine:L.nine||null,tgtPlayed:Math.round(st.tgt)};
+  {const g=window.__ccLoop?.goals?.(L);if(g?.length)p.goals=[g.filter(x=>x.state==='done').length,g.length]}
   if(!st.done.length)return;LSs('lastFinish',p);LSs('lastRound',{...clone(L),done:true});dispatchEvent(new CustomEvent('cc:roundDone',{detail:p}))}
 function markPartial(L){const n=L.holes.filter(h=>L.scores[h.n]!=null).length;if(n<L.holes.length){L.partial=true;L.thru=n}else{delete L.partial;L.thru=n}}
 async function endLive(){const RD=window.__ccRound;if(!isLive())return;markPartial(RD.live);

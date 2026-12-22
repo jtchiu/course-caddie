@@ -10,7 +10,6 @@ const Q=s=>document.querySelector(s),C=()=>window.__cc||{},S=()=>C().S,R=()=>win
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LSg=(k,d)=>{try{const v=localStorage.getItem('cc_'+k);return v?JSON.parse(v):d}catch(e){return d}},LSs=(k,v)=>{try{localStorage.setItem('cc_'+k,JSON.stringify(v))}catch(e){}};
 const iso=d=>{const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
-const tw=o=>o<.35?'par':o<1.35?'bogey':o<2.35?'double':'triple';
 const sgn=x=>{const r=Math.round(x);return r>0?'+'+r:r<0?'−'+(-r):'even'};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -31,8 +30,6 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #ws .wsTgt b{font-size:52px;font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 #ws .wsTgt span{font-size:15px}
 #ws .wsSub{font-size:14px;color:var(--mute);margin:4px 0 0}
-#ws .wsKeys{margin:10px 0 0;padding:0;list-style:none;font-size:14px;display:grid;gap:4px}
-#ws .wsKeys a{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;cursor:pointer}
 #ws .wsLbl{font-size:13px;color:var(--mute);margin-top:12px}#ws .wsLbl:first-child{margin-top:0}
 #ws .wsRows{display:grid;gap:2px}
 #ws .wsRow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:44px;padding:6px 4px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;text-align:left;border-radius:10px;cursor:pointer}
@@ -45,10 +42,9 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #ws .wsRow em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
 #ws .wsRow em.act{display:inline-flex;align-items:center;min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);font-size:14px;font-weight:500}
 #ws .wsRow:hover em.act{border-color:var(--mute)}
-#ws .wsKeys .wsHole{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;margin:0 2px;padding:0 9px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);font:inherit;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;vertical-align:middle}
-#ws .wsKeys .wsHole::after{content:"";position:absolute;inset:-6px -4px}
-#ws .wsKeys .wsHole:hover{border-color:var(--mute)}
-#ws .wsKeys li{line-height:2.4}
+#ws .wsHole{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;margin:0 2px;padding:0 9px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);font:inherit;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;vertical-align:middle}
+#ws .wsHole::after{content:"";position:absolute;inset:-6px -4px}
+#ws .wsHole:hover{border-color:var(--mute)}
 #ws .wsTodo{display:none}
 #ws .wsH{font-size:22px;font-weight:500;line-height:1.2;letter-spacing:-.01em;margin:0 0 6px}
 #ws .wsLead{font-size:15px;line-height:1.45;margin:0;max-width:60ch}
@@ -138,16 +134,15 @@ function planSig(){const s=S();return[s.course.id,s.tee,JSON.stringify(window.__
 function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
   if(!s?.course){box.innerHTML='<p class="wsSub">Loading…</p>';return}
   if(L&&L.course===s.course.id){const done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);
-    box.innerHTML=`<div class="wsK">Round in progress</div><div class="wsTgt"><b>${done.length?tot:L.target}</b><span>${done.length?`thru ${done.length}, ${Math.round(tot-tg)===0?'on plan':Math.abs(Math.round(tot-tg))+(tot>tg?' behind plan':' ahead of plan')}`:'target'}</span></div><p class="wsSub">${done.length?`Target ${L.target} · `:''}${esc(L.tee)} tees</p>`;return}
+    box.innerHTML=`<div class="wsK">Round in progress</div><div class="wsTgt"><b>${done.length?tot:L.target}</b><span>${done.length?`thru ${done.length}, ${Math.round(tot-tg)===0?'on plan':Math.abs(Math.round(tot-tg))+(tot>tg?' behind plan':' ahead of plan')}`:'target'}</span></div><p class="wsSub">${done.length?`Target ${L.target} · `:''}${esc(L.tee)} tees</p>${window.__ccLoop?.goalsHtml?.(L)||''}`;return}
   if(!s.clubs?.length){box.dataset.ok='';planKey='';box.innerHTML=`<h2 class="wsH">Start with your own shots</h2><p class="wsLead">Import your TrackMan shot exports (.csv) and the caddie works out your real distances, a target score and a plan for every hole. No files yet? The sample golfer shows how it all works.</p><div class="wsFirst"><button type="button" class="btn pri" data-act="import">Import your shots</button><button type="button" class="btn" data-act="sample">Try the sample golfer</button></div>`;return}
   const key=planSig()+'|'+nine;if(key===planKey&&box.dataset.ok)return;
   planKey=key;box.dataset.ok='';box.innerHTML='<p class="wsSub">Working out today’s target…</p>';clearTimeout(planT);
   planT=setTimeout(()=>(C().gpSoon||(f=>f()))(()=>{if(planKey!==key)return;/* a newer paint took over */let P=null;try{P=R()?.sheet?.({nine})}catch(e){console.warn('welcome plan',e)}
     if(!P){box.innerHTML='<p class="wsSub">No plan for this course yet.</p>';return}
-    const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<button type="button" class="wsHole" data-ws-hole="${n}" aria-label="Hole ${n}">${n}</button>`;
-    box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
+        box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
       `<p class="wsSub">${P.hist?`Real rounds ${Math.round(P.hist.v)} · plan ${Math.round(P.exp)}${P.hist.sim?` · TrackMan rounds here ${Math.round(P.hist.sim.v)}`:''}`:`The plan from your shots · load 18Birdies rounds to add how you really score`}</p>`+
-      `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: ${tw(Math.max(...d.map(k=>k.t-k.par)))} there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
+      (window.__ccLoop?.goalsHtml?.(P,{link:1})||'');
     box.dataset.ok='1';box._P=P}),40)}
 Q('#wsPlan').addEventListener('click',e=>{const g=e.target.closest('[data-ws-go]');if(g){close();document.querySelector(`nav [data-tab=${g.dataset.wsGo}]`)?.click();return}
   const h=e.target.closest('[data-ws-hole]');if(h){close();C().goHole?.(S().course.id,+h.dataset.wsHole)}});
@@ -179,7 +174,7 @@ Q('#wsReady').addEventListener('click',e=>{const b=e.target.closest('.wsRow');if
 /* ---------- last round + start ---------- */
 function paintLast(){const f=LSg('lastFinish',null),e=Q('#wsLast');if(!f||!f.score){e.hidden=true;return}
   const c=(S()?.courses||[]).find(x=>x.id===f.course);e.hidden=false;
-  e.innerHTML=`Last round: <b>${esc(f.score)}</b> at ${esc(c?.name||f.courseName||f.course||'')}${f.target?`, target ${esc(f.target)}`:''}${f.date?` · ${esc(f.date)}`:''}`}
+  e.innerHTML=`Last round: <b>${esc(f.score)}</b> at ${esc(c?.name||f.courseName||f.course||'')}${f.target?`, target ${esc(f.target)}`:''}${f.goals?` · ${f.goals[0]} of ${f.goals[1]} goals met`:''}${f.date?` · ${esc(f.date)}`:''}`}
 function paintGo(){const L=liveNow(),s=S(),b=Q('#wsStart');
   /* a round still open at another course with scores in it (Cypress this morning, Rocky Point now): start here; finish-round.js closes the other one */
   if(L&&L.course!==s?.course?.id&&s?.clubs?.length&&Object.keys(L.scores||{}).length){b.textContent=`Start round · finishes ${String(L.courseName||'the other round').replace(/\s*\(.*\)$/,'').replace(/\s+Golf (Course|Club)$/i,'')}`;b.dataset.mode='start';return}

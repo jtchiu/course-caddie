@@ -154,7 +154,12 @@ document.head.insertAdjacentHTML('beforeend',`<style id="htCss">
 #htCard .htBlow h4,#htCard .htLk h4{margin:0 0 6px;font-size:15px}
 #htCard details{margin-top:14px}#htCard summary{cursor:pointer;color:var(--mute);min-height:32px}
 #htCard .htScroll{overflow-x:auto}
-@media(max-width:600px){#htCard .htT td.sh{min-width:300px}}/* two or three lines, not a tall empty row beside the first columns */
+/* phones: each type is its own block with labelled numbers, so nothing scrolls sideways out of sight */
+@media(max-width:600px){#htCard .htT,#htCard .htT tbody{display:block}#htCard .htT thead{display:none}
+#htCard .htT tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 8px;padding:12px 0;border-top:1px solid var(--line)}#htCard .htT tr.grp{display:block;padding:18px 0 6px;border:0}#htCard .htT tr.grp+tr{border-top:0}
+#htCard .htT td{display:block;padding:0;border:0;text-align:left;white-space:normal}#htCard .htT .grp td{border:0;padding:0;font-size:14px}
+#htCard .htT tr:not(.grp) td:first-child,#htCard .htT td.sh{grid-column:1/-1;max-width:none;min-width:0}#htCard .htT tr:not(.grp) td:first-child{font-weight:500}
+#htCard .htT td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--mute)}#htCard .htT td.sh{margin-top:4px}}
 </style>`);
 function ensure(){let c=Q('#htCard');if(c)return c;const body=Q('#gBody');if(!body)return null;
   const after=Q('#gPlan')?.closest('#gBody>*');const html='<div class="card" id="htCard"><div class="htTop"><h3>Where strokes go, by hole type <span class="pill">Estimate</span></h3><label>Course <select id="htSel"></select></label></div><div id="htBody"></div></div>';
@@ -171,7 +176,7 @@ const shotTxt=r=>{const s=r.shot;if(!s)return'';const m=s.miss?.text||'';
 function tableHtml(T,A,one){const grp=[['par','By par'],['len','By hole length'],['dog','By dogleg direction'],['haz',`By trouble beside the ${'landing zone or green'}`]];let o='';
   for(const[k,l]of grp){const R=T.dims[k];if(!R.length){o+=`<tr class="grp"><td colspan="6">${l}: not available${k==='dog'?' (no hole lines with bends on '+(one?'this course':'these courses')+')':k==='haz'?' (no traced hazards on '+(one?'this course':'these courses')+')':''}</td></tr>`;continue}
     o+=`<tr class="grp"><td colspan="6">${l}${k==='dog'?` (against your average par 4 or 5, ${sg(T.avg45)})`:''}${k==='haz'&&A.miss.tee.side?` (your tee shots miss ${A.miss.tee.side}${A.miss.green.side?', missed greens go '+A.miss.green.side:''})`:''}</td></tr>`;
-    for(const r of R)o+=`<tr class="${r.thin?'thin':''}"><td>${esc(r.label)}</td><td class="num">${r.plays}</td><td class="num">${sg(r.avg)}</td><td class="num ${r.thin?'':r.vs>=.1?'bad':r.vs<=-.1?'ok':''}"><b>${sg(r.vs)}</b></td><td class="num">${r.blow} <span class="muted">(${Math.round(r.blowRate*100)}%)</span></td><td class="sh">${r.thin?'Too few holes to read':shotTxt(r)}</td></tr>`}
+    for(const r of R)o+=`<tr class="${r.thin?'thin':''}"><td>${esc(r.label)}</td><td class="num" data-l="Holes">${r.plays}</td><td class="num" data-l="To par">${sg(r.avg)}</td><td data-l="Vs average" class="num ${r.thin?'':r.vs>=.1?'bad':r.vs<=-.1?'ok':''}"><b>${sg(r.vs)}</b></td><td class="num" data-l="Doubles">${r.blow} <span class="muted">(${Math.round(r.blowRate*100)}%)</span></td><td class="sh">${r.thin?'Too few holes to read':shotTxt(r)}</td></tr>`}
   return`<div class="htScroll"><table class="t htT"><thead><tr><th>Hole type</th><th>Holes played</th><th>Avg to par</th><th>Against your average hole</th><th>Doubles or worse</th><th>The shot it asks for</th></tr></thead><tbody>${o}</tbody></table></div>`}
 function leakLi(r){const s=r.shot,m=s?.miss;
   return`<li><div class="pt"><b>${esc(r.label.replace(/ \(.*/,''))} cost ${f1(r.vs)} a hole</b><span class="pill num">≈ ${f1(r.per18)} strokes a round</span></div><div class="muted">${sg(r.avg)} to par over ${r.plays} holes played, against ${sg(r.dim==='dog'?V.last.avg45:V.last.avg)} on your average ${r.dim==='dog'?'par 4 or 5':'hole'}.${s?` ${shotTxt(r)}.`:' Import TrackMan sessions to see which club that hole type asks for.'}${m&&(m.side||m.depth)&&r.dim!=='dog'&&r.dim!=='haz'?` Aim for the ${m.depth==='short'?'back half':m.depth==='long'?'front half':'middle'} of the green${m.side?', '+(m.side==='right'?'left':'right')+' of the flag':''}.`:''}${r.k==='miss'?' Pick the club that keeps that side out of reach, or aim further away from it.':''}</div></li>`}
