@@ -16,7 +16,7 @@ const SKILL={
   wedge:{t:'Wedge distances',place:'sim',area:'app',of:15,test:'Wedge distances: 5 balls each to 50, 70 and 90 yards',unit:'of 15 within 5 yards',s:['Three swing lengths with one wedge, five balls each, then the wedge test.','Ten balls at random targets from 40 to 100 yards, then the wedge test.']},
   updn:{t:'Chips that finish on the green',place:'green',area:'arg',of:9,test:'Up and down 9: nine balls from 10 to 30 yards, putted out',unit:'of 9 saved',s:['Ten chips landing on a towel, then Up and down 9.','Nine different lies, lowest shot that works, then Up and down 9.']},
   course:{t:'Course shots and decisions',place:'sim',area:'mgmt',of:0,test:'nine holes of Play a course, always the same nine',unit:'shots that counted',s:['Nine holes, full routine on every ball.','Nine holes, and say your target out loud before each shot.']}};
-const BY_CAUSE={tee:['gate','course'],pen:['gate','course'],contact:['ladder','wedge'],chip:['updn','wedge'],putt:['lag','home'],decide:['course','gate']},BY_AREA={putt:['lag','home'],app:['ladder','wedge'],arg:['updn'],tee:['gate'],mgmt:['course']};
+const BY_CAUSE={tee:['gate','course'],app:['ladder','wedge'],pen:['gate','course'],contact:['ladder','wedge'],chip:['updn','wedge'],putt:['lag','home'],decide:['course','gate']},BY_AREA={putt:['lag','home'],app:['ladder','wedge'],arg:['updn'],tee:['gate'],mgmt:['course']};
 /* ranked skills the golfer can practice in the ticked places; skip = a skill just finished */
 function rank({main,save,places,skip}){const out=[],add=(ids,why)=>{for(const id of ids||[])if(!out.some(x=>x.id===id)&&places.includes(SKILL[id].place)&&id!==skip)out.push({id,why})};
   if(main)add(BY_CAUSE[main.k],{k:'cause',n:main.n,of:main.of,what:main.what});

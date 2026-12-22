@@ -53,4 +53,21 @@ d = js(f"C.liveDoc({{date:'2026-12-12',course:'t',courseName:'T',src:'photo',hol
 assert d['id'] == '2026-12-12_t' and d['target'] == 94 and d['tee'] == 'Green' and d['holes'][0]['t'] == 5.1 and d['scores'] == {'1': 6} and d['putts'] == {'1': 2} and d['done'] and d['partial'] and d['thru'] == 1, d
 d = js("C.liveDoc({date:'2026-12-12',course:'t',courseName:'T',src:'typed',holes:[{n:1,par:4,s:6,p:null}]},null,18,1)")
 assert d['holes'][0]['t'] == 5 and 'putts' not in d and 'partial' not in d
+# a short name from a score app finds the map only when the pars agree and one course fits
+L = "[{id:'a',name:'Big Farms: Heron',holes:[4,3,5,4,4,3,4,5,4].map(par=>({par}))},{id:'b',name:'Big Farms: Otter',holes:[3,3,3,3,3,3,3,3,3].map(par=>({par}))}]"
+P = '[4,3,5,4,4,3,4,5,4]'
+assert js(f"C.byPars('Heron Course',{P},{L}).id") == 'a'
+assert js(f"[C.byPars('Heron Course',[4,4,5,4,4,3,4,5,4],{L}),C.byPars('Golf Course',{P},{L}),C.byPars('Heron Course',[4,3],{L}),C.byPars('Big Heron',{P},{L}.concat({{id:'c',name:'Big Heron',holes:{P}.map(par=>({{par}}))}}))]") == [None] * 4
+# the card's arrows and counts: the first miss is suggested, a gap leaves it to the golfer
+def g(par, p, **m): return js(f"C.guess({json.dumps(dict(par=par, s=par + 2, p=p, m=m))})")
+assert g(4, 3, f='short', g='short') == 'tee' and g(3, 3, g='short', c=1) == 'app' and g(5, 2, f='hit', g='short', c=1, b=1) == 'app'
+assert g(4, 3, f='hit', g='hit') == 'putt' and g(4, 2, f='left', x=1) == 'pen' and g(4, 2, f='hit', g='hit') is None
+assert g(4, 3, g='short') is None and g(4, 3) is None and js("C.guess({par:4,s:6,p:3})") is None
+c = js("C.readCard({players:[{scores:[6,5],fairways:['short','up'],greens:['hit',null],chips:[null,2],sand:['-',0],penalties:[0,99]}]})")
+assert c['players'][0]['miss'][:3] == [dict(f='short', g='hit', x=0), dict(c=2, b=0), None], c
+d = js("C.liveDoc({date:'2026-12-12',course:'t',courseName:'T',src:'photo',holes:[{n:1,par:4,s:6,p:3,m:{f:'left'}},{n:2,par:4,s:4,p:2,m:null}]},null,18,1)")
+assert d['miss'] == {'1': dict(f='left')}
+assert js("C.cardSays({par:5,s:8,m:{f:'hit',g:'short',c:1,b:1,x:0}})") == 'Fairway hit, approach short, 1 bunker shot, 1 chip'
+t = js("C.tally([{date:'2026-12-01',doubles:[{h:1,par:4,s:6,p:3},{h:2,par:4,s:6,p:2},{h:3,par:4,s:6}],why:{1:'tee',2:'tee'}}])")
+assert (t['pk'], t['p3']) == (2, 1)
 print('double check: ok')
