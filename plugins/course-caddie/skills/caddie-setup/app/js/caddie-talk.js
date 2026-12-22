@@ -285,7 +285,7 @@ function panel(){const side=$('.side');if(!side)return;let box=$('#tkBox');const
   else h+=tipHtml(nextTip(w.cid,w.hole-1),'After '+(w.hole-1));
   $('#tkPB').innerHTML=h;
   $('#tkPGo').textContent=T.sample?'Ask':'Save';$('#tkPIn').placeholder=T.sample?`Tell your caddie about hole ${w.hole}`:`Note for hole ${w.hole}`;
-  $('#tkPH2').textContent=now.length?'':`${past.length?`You have ${past.length} note${past.length===1?'':'s'} here from earlier rounds. `:''}Saved to hole ${w.hole} of today's round. In Claude Duet, say "Caddie, I'm on ${w.hole}".`}
+  $('#tkPH2').textContent=now.length?'':`${past.length?`You have ${past.length} note${past.length===1?'':'s'} here from earlier rounds. `:''}${matchMedia('(min-width:901px)').matches?`Saved with hole ${w.hole}. Your caddie reads it when you play the hole.`:`Saved to hole ${w.hole} of today's round. In Claude Duet, say "Caddie, I'm on ${w.hole}".`}`}
 async function pSend(){const inp=$('#tkPIn'),v=inp.value.trim(),w=here();if(!v||!w||T.pBusy)return;micOff();inp.value='';inp.style.height='';
   T.pBusy=true;$('#tkPGo').disabled=true;const B=$('#tkPB');B.querySelectorAll('.tkPx,.tkTip').forEach(x=>x.remove());
   const x=document.createElement('div');x.className='tkPx';x.innerHTML=`<p class="u"></p><p class="a wait"></p>`;x.firstChild.textContent=v;B.appendChild(x);const a=x.lastChild;a.hidden=true;
