@@ -116,7 +116,7 @@ function next(L,n,c){clearTimeout(advT);const nx=c.holes.find(h=>h.n>n&&L.scores
   else if(L.holes.every(h=>L.scores[h.n]!=null)&&window.__ccFinish)advT=setTimeout(()=>{const L2=live();if(L2&&L2.holes.every(h=>L2.scores[h.n]!=null))window.__ccFinish.open(L2)},500)}/* js/finish-round.js */
 box.addEventListener('click',e=>{const t=e.target;
   if(t.closest('#p3Club:not([disabled])')){Q('#mcClubB')?.click();return}/* mobile-round's compare sheet */
-  if(t.closest('#p3Card')){R()?.open?.();return}
+  if(t.closest('#p3Card')){R()?.card?.();return}
   if(t.closest('[data-p3more]')){more=!more;render();return}
   const s=S(),n=s.hole,c=s.course;
   const ed=t.closest('[data-p3edit]');if(ed){clearTimeout(advT);force=ed.dataset.p3edit;forceN=n;render();return}

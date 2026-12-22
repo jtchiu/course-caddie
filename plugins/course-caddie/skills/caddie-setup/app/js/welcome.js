@@ -18,7 +18,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #ws[hidden]{display:none}
 #ws .wsIn{max-width:480px;margin:0 auto;padding:max(18px,env(safe-area-inset-top,0px)) 20px max(34px,calc(16px + env(safe-area-inset-bottom,0px)));display:flex;flex-direction:column;gap:12px;min-height:100%}
 #ws .wsTop{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 2px 0}
-#ws .wsTop b{font-weight:600;font-size:15px}#ws .wsTop span{color:var(--mute);font-size:14px}
+#ws .wsTop b{font-weight:600;font-size:15px;white-space:nowrap}#ws .wsTop span{color:var(--mute);font-size:14px}
 #ws .wsC{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
 #ws .wsK{font-size:13px;color:var(--mute)}
 #ws .wsCourse{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -77,7 +77,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(min-width:901px){#ws.wsEmpty .wsIn{display:flex;align-items:stretch;max-width:720px}#ws.wsEmpty #wsPlan{padding:28px}#ws.wsEmpty .wsH{font-size:28px}#ws.wsEmpty .wsGo{margin-top:4px;justify-items:start}}
 </style>`);
 document.body.insertAdjacentHTML('beforeend',`<div id="ws" role="region" aria-label="Home" hidden><div class="wsIn">
-<div class="wsTop"><b>Course Caddie</b><span id="wsDate"></span></div>
+<div class="wsTop"><b id="wsDate">Today</b></div>
 <div class="wsC"><div class="wsCourse"><div><h2 id="wsName">Loading courses…</h2><div class="wsK" id="wsWhere"></div></div><button class="btn wsChg" id="wsChg" type="button">Change</button></div><div class="wsChips" id="wsTees" role="group" aria-label="Tee box"></div><p class="wsSub" id="wsTeeNote" hidden></p><div class="wsChips" id="wsNine" role="group" aria-label="Holes"></div><div class="wsTrip" id="wsTrip" hidden></div></div>
 <div class="wsC" id="wsPlan"><p class="wsSub">Working out today's target…</p></div>
 <div class="wsC" id="wsCk"></div>
@@ -146,7 +146,7 @@ function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
     if(!P){box.innerHTML='<p class="wsSub">No plan for this course yet.</p>';return}
     const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<button type="button" class="wsHole" data-ws-hole="${n}" aria-label="Hole ${n}">${n}</button>`;
     box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
-      `<p class="wsSub">${P.hist?`Real rounds ${Math.round(P.hist.v)} · potential ${Math.round(P.exp)}${P.hist.sim?` · TrackMan rounds here ${Math.round(P.hist.sim.v)}`:''}`:`Your potential from the plan · load 18Birdies rounds to add how you really score`}</p>`+
+      `<p class="wsSub">${P.hist?`Real rounds ${Math.round(P.hist.v)} · plan ${Math.round(P.exp)}${P.hist.sim?` · TrackMan rounds here ${Math.round(P.hist.sim.v)}`:''}`:`The plan from your shots · load 18Birdies rounds to add how you really score`}</p>`+
       `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: ${tw(Math.max(...d.map(k=>k.t-k.par)))} there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
     box.dataset.ok='1';box._P=P},40)}
 Q('#wsPlan').addEventListener('click',e=>{const g=e.target.closest('[data-ws-go]');if(g){close();document.querySelector(`nav [data-tab=${g.dataset.wsGo}]`)?.click();return}
@@ -202,7 +202,7 @@ function locate(){if(here||!navigator.geolocation)return;
 let hadClubs=false;
 setInterval(()=>{if(!el.hidden&&S()?.course&&!!S().clubs?.length!==hadClubs)paint()},400);/* shots arrived (import or sample) or left: redraw Home */
 setInterval(()=>{if(el.hidden||!S()?.course||!S().clubs?.length||liveNow())return;if(planSig()+'|'+nine!==planKey){const s=S();if(C().GP)C().GP.cache={};paintPlan()}},2000);
-function open(){Q('#wsDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+function open(){Q('#wsDate').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
   for(const d of document.querySelectorAll('dialog[open]'))try{d.close()}catch(e){}
   el.hidden=false;document.documentElement.style.overflow='hidden';
   const wait=()=>{if(S()?.course){applyTeeMem();paint()}else setTimeout(wait,200)};wait();locate();
