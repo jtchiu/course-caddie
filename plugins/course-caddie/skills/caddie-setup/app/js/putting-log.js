@@ -120,5 +120,5 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
   for(const x of P.list)if(!ids.has(x.id)){remote.push(x);try{await col().doc(x.id).set(x)}catch(e){}}/* push browser-only putts up */
   P.list=remote;saveLocal();P.draft=null;tendency();entry();stats()}catch(e){console.warn('putts db unavailable',e)}})();
 tendency();entry();stats();
-window.__ccPutts={P,entry,stats,allPutts,BASE,xp,save};
+window.__ccPutts={P,entry,stats,allPutts,BASE,xp,save,remove};
 })();

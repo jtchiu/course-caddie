@@ -33,7 +33,7 @@ document.head.insertAdjacentHTML('beforeend',`<style id="hpCss">
 .hpStrip{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px}
 @media(max-width:700px){.hpStrip{grid-template-columns:repeat(10,minmax(0,1fr))}}
 .hpChip{border:1px solid var(--line);border-radius:8px;padding:6px 0 4px;text-align:center;font-size:13px;line-height:1.2;font-variant-numeric:tabular-nums}
-.hpChip small{display:block;font-size:11px;color:var(--mute)}
+.hpChip small{display:block;font-size:12px;color:var(--mute)}
 .hpChip.c{background:var(--soft);border-color:var(--acc);font-weight:600}
 .hpChip.x{outline:2px dashed var(--bad);outline-offset:1px}
 .hpChip.lv{border-style:dashed}

@@ -206,6 +206,8 @@ function applyScores(){const R=window.__ccRound;if(!R?.setScore)return;const src
   for(const[k,e]of Object.entries(by)){const L=live(e.course),cur=L.scores?.[e.hole];if(src[k]===e.id&&cur===+e.strokes)continue;
     const ours=src[k]&&cur!=null&&cur===src[k+'_v'];/* the score there came from an earlier note, not a chip tap */
     if(cur==null||ours){if(R.setScore(+e.hole,+e.strokes,ours)){src[k]=e.id;src[k+'_v']=+e.strokes;ch=true}}}
+  /* putts said out loud fill the card too, when the hole has a score and no putts yet */
+  if(R.setHole)for(const e of T.list)if(e.putts!=null&&e.date===today()){const L=live(e.course),n=+e.hole,s=L?.scores?.[n];if(s!=null&&L.putts?.[n]==null&&+e.putts<s)R.setHole(n,{putts:+e.putts})}
   if(ch)LSs('scoreSrc',src)}
 function apply(){applyScores();const done=new Set(LSg('applied',[]));let ch=false;
   for(const e of T.list){if(done.has(e.id))continue;

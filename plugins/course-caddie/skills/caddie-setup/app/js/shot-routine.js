@@ -24,7 +24,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>#srAsk{display:flex;align-i
 function ask(){const st=document.querySelector('#rpStrip');if(!st||!cur())return;let a=document.querySelector('#srAsk');if(!a){a=document.createElement('div');a.id='srAsk';a.setAttribute('role','group');st.after(a)}
   const L=window.__ccRound?.live,T=L&&DB.list.find(x=>x.id===L.id)?.ticks||{},h=L&&!L.done?holes(L).filter(n=>L.scores?.[n]!=null&&T[n]==null).slice(-1)[0]:null;a.hidden=h==null;if(h!=null)a.innerHTML=`<span>Hole ${h}: your routine before every full shot?</span><button type="button" data-srt="1" data-h="${h}">Yes</button><button type="button" data-srt="0" data-h="${h}">No</button>`}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-srt]');if(t){const L=window.__ccRound?.live;if(L){const o=DB.list.find(x=>x.id===L.id);DB.put({id:L.id,date:L.date,course:L.course,ticks:{...(o?.ticks||{}),[t.dataset.h]:+t.dataset.srt}})}ask();return}
-  if(e.target.closest('[data-sc]'))setTimeout(ask,60);const b=e.target.closest('[data-sr]');if(b)b.dataset.sr==='edit'?edit():time()});
+  const b=e.target.closest('[data-sr]');if(b)b.dataset.sr==='edit'?edit():time()});
 const st=document.querySelector('#rpStrip');if(st)new MutationObserver(ask).observe(st,{childList:true,attributes:true,attributeFilter:['hidden']});
 DB.on(()=>{card();ask()});card();addEventListener('load',card);setTimeout(card,1500);
 window.__ccRoutine={brief:()=>{const r=cur(),S=summary(DB.list);return r?{steps:r.steps,kept:S.n?`${S.yes} of ${S.n} checked holes`:null}:null},holes};

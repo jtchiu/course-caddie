@@ -66,6 +66,8 @@ A putting document (`lists/putts`) can also carry `pre` (`app`, `chip` or `sand`
 ## data/users/<id>/lists/dblcheck
 Double check (js/double-check.js), one document per round, id `<date>_<courseId>`: `date`, `course`, `courseName`, `src` (`app`, `photo`, `typed`, `18birdies`), `n` (holes played), `score`, `par`, `doubles` `[{h, par, s, p}]` (hole, par, strokes, putts when known), `why` `{hole: cause}` with cause `tee`, `app` (missed green), `pen`, `contact`, `chip`, `putt`, `decide` or `none` (can't remember), `auto` `{hole: 1}` for causes filled in from the card and not yet confirmed, `read` once the card's misses were used, `m` on a double (same shape as `miss` below), `pars` when the golfer typed them, `ts`. The main cause shows after 12 answers over 3 rounds, from the last 10 rounds.
 
+A round scored in the app is a `lists/liverounds` document with `scores` `{hole: strokes}` and, when they were tapped, `putts` `{hole: putts}`, `miss` `{hole: {f, g, b, x}}` (tee shot, green, greenside bunker, penalty; same words as a photo round below), `fp` `{hole: first putt in feet}` and, from the par-3 card, `green` `{hole: hit|short|long|left|right}`. A green in regulation is score minus putts at par minus two or better. A first-putt distance is also saved as a putting-log document.
+
 A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}` and `miss` `{hole: {f, g, c, b, x}}` (fairway and green: `hit`, `left`, `right`, `short`, `long`; chips, greenside sand shots, penalties; blanks on the card are left out). The photo is not stored. A course without a map gets the id `x-<name>`.
 
 ## Practice that follows one weakness
