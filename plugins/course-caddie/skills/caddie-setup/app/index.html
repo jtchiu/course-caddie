@@ -1192,14 +1192,19 @@ function trend(all){const svg=$('#gTrend'),W=svg.clientWidth||520,H=svg.clientHe
   o+=pts.map((p,i)=>`<g><circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4" fill="var(--mute)" fill-opacity=".55" stroke="var(--panel)" stroke-width="1"/><circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="10" fill="transparent"><title>${esc(p.d)} ${esc(p.c)}: ${p.s} strokes over ${p.n} holes, +${f1(p.v)} per 18</title></circle></g>`).join('');
   svg.innerHTML=o;
   const last=ra[ra.length-1],first=ra[Math.min(4,ra.length-1)];$('#gTrendNote').textContent=`Dots are rounds (hover for details), the line is the 5-round average: now +${f1(last)} per 18, ${last<first-0.5?'down from':last>first+0.5?'up from':'about level with'} +${f1(first)} at the start.`}
-function courses(){const C=B18.courses(G.rounds);G.C=C;
-  $('#gCourses').innerHTML=C.map((c,i)=>`<tr data-i="${i}" class="${G.ci===i?'sel':''}"><td><b>${esc(c.name)}</b>${window.__cc?.goAttr?.(c.name,1)?` <button type="button" class="lnk"${window.__cc.goAttr(c.name,1)}>Play</button>`:''}</td><td>${c.R.length}</td><td>+${f1(c.A.toPar)}</td><td>${c.best??'–'}</td><td>${Math.round(c.A.fir*100)}%</td><td>${f1(c.A.gir)}</td><td>${f1(c.A.putts)}</td><td>${f1(c.A.dbl)}</td><td>${c.trend==null?'–':(c.trend<-0.5?'better ':c.trend>0.5?'worse ':'level ')+sgn(c.trend)}</td></tr>`).join('');
+/* rounds under the course map they were played on (js/round-match.js); rounds that cannot be settled stay under the club's name */
+let mapped={};
+function byMap(){const cs=window.__cc?.S?.courses,RM=window.__ccRoundMatch;if(!RM||!cs)return G.rounds;if(mapped.r===G.rounds&&mapped.c===cs&&mapped.n===G.rounds.length)return mapped.out;
+  const out=G.rounds.map(r=>{const m=RM.match(r,cs);return m.course?{...RM.aligned(r,m),course:m.course.name,mapId:m.course.id}:r});mapped={r:G.rounds,c:cs,n:G.rounds.length,out};return out}
+const goC=(c,n)=>{const r=c.R.find(x=>x.mapId);return r&&window.__cc?.goAttr?.(r.mapId,n)||''};
+function courses(){const C=B18.courses(byMap());G.C=C;
+  $('#gCourses').innerHTML=C.map((c,i)=>`<tr data-i="${i}" class="${G.ci===i?'sel':''}"><td><b>${esc(c.name)}</b>${goC(c,1)?` <button type="button" class="lnk"${goC(c,1)}>Play</button>`:''}</td><td>${c.R.length}</td><td>+${f1(c.A.toPar)}</td><td>${c.best??'–'}</td><td>${Math.round(c.A.fir*100)}%</td><td>${f1(c.A.gir)}</td><td>${f1(c.A.putts)}</td><td>${f1(c.A.dbl)}</td><td>${c.trend==null?'–':(c.trend<-0.5?'better ':c.trend>0.5?'worse ':'level ')+sgn(c.trend)}</td></tr>`).join('');
   holes()}
 function holes(){const c=G.C?.[G.ci];if(!c){$('#gHoles').innerHTML='<p class="muted">Pick a course to see hole by hole averages and where your scores swing the most.</p>';return}
   if(!c.holes.length){$('#gHoles').innerHTML=`<p class="muted">${esc(c.name)}: play each hole 3 times to see hole by hole patterns.</p>`;return}
   const top=new Set(c.holes.slice().sort((a,b)=>b.sd-a.sd).slice(0,3).map(h=>h.n));
-  $('#gHoles').innerHTML=`<h3 style="margin-top:18px">${esc(c.name)}, hole by hole</h3><div class="holes">${c.holes.map(h=>`<div class="hc${top.has(h.n)?' hot':''}${window.__cc?.goAttr?.(c.name,h.n)?' go':''}"${window.__cc?.goAttr?.(c.name,h.n)||''}><span class="muted">Hole ${h.n}</span><b class="num">${f1(h.avg)}</b><span class="muted num">${h.min} to ${h.max} · ${h.c}×</span></div>`).join('')}</div><p class="muted">${window.__cc?.findCourse?.(c.name)?'Tap a hole to open it on Play. ':''}Average strokes per hole. Marked holes swing the most from round to round: that's where a safe club off the tee and the fat side of the green save the most. Holes with the same number may be from different nines or courses if the club has several.</p>`}
-window.__ccB18Hole=(id,n)=>{const fc=window.__cc?.findCourse;if(!fc||!G.rounds.length)return null;for(const c of B18.courses(G.rounds)){if(fc(c.name)?.id!==id)continue;const h=c.holes.find(x=>x.n===n);if(!h)return null;
+  $('#gHoles').innerHTML=`<h3 style="margin-top:18px">${esc(c.name)}, hole by hole</h3><div class="holes">${c.holes.map(h=>`<div class="hc${top.has(h.n)?' hot':''}${goC(c,h.n)?' go':''}"${goC(c,h.n)}><span class="muted">Hole ${h.n}</span><b class="num">${f1(h.avg)}</b><span class="muted num">${h.min} to ${h.max} · ${h.c}×</span></div>`).join('')}</div><p class="muted">${goC(c,1)?'Tap a hole to open it on Play. ':''}Average strokes per hole. Marked holes swing the most from round to round: that's where a safe club off the tee and the fat side of the green save the most.${goC(c,1)?'':' Holes with the same number may be from different nines or courses if the club has several.'}</p>`}
+window.__ccB18Hole=(id,n)=>{if(!G.rounds.length)return null;for(const c of B18.courses(byMap().filter(r=>r.mapId===id))){const h=c.holes.find(x=>x.n===n);if(!h)return null;
   const top=new Set(c.holes.slice().sort((a,b)=>b.sd-a.sd).slice(0,3).map(x=>x.n));return{...h,hot:top.has(n)}}return null};
 $('#gCourses').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;G.ci=G.ci===+tr.dataset.i?null:+tr.dataset.i;courses()});
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='game')render()}));
@@ -1238,6 +1243,7 @@ render();
 <script src="js/putt-warmup.js"></script>
 <script src="js/sg-combined.js"></script>
 <script src="js/short-game.js"></script>
+<script src="js/round-match.js"></script>
 <script src="js/hole-types.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/club-check.js"></script>
