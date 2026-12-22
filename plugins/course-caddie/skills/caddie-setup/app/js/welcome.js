@@ -142,13 +142,13 @@ function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
   if(!s.clubs?.length){box.dataset.ok='';planKey='';box.innerHTML=`<h2 class="wsH">Start with your own shots</h2><p class="wsLead">Import your TrackMan shot exports (.csv) and the caddie works out your real distances, a target score and a plan for every hole. No files yet? The sample golfer shows how it all works.</p><div class="wsFirst"><button type="button" class="btn pri" data-act="import">Import your shots</button><button type="button" class="btn" data-act="sample">Try the sample golfer</button></div>`;return}
   const key=planSig()+'|'+nine;if(key===planKey&&box.dataset.ok)return;
   planKey=key;box.dataset.ok='';box.innerHTML='<p class="wsSub">Working out today’s target…</p>';clearTimeout(planT);
-  planT=setTimeout(()=>{let P=null;try{P=R()?.sheet?.({nine})}catch(e){console.warn('welcome plan',e)}
+  planT=setTimeout(()=>(C().gpSoon||(f=>f()))(()=>{if(planKey!==key)return;/* a newer paint took over */let P=null;try{P=R()?.sheet?.({nine})}catch(e){console.warn('welcome plan',e)}
     if(!P){box.innerHTML='<p class="wsSub">No plan for this course yet.</p>';return}
     const d=P.keys.filter(k=>k.kind==='danger'),ch=P.keys.find(k=>k.kind==='chance'),gh=n=>`<button type="button" class="wsHole" data-ws-hole="${n}" aria-label="Hole ${n}">${n}</button>`;
     box.innerHTML=`<div class="wsK">Today's target</div><div class="wsTgt"><b>${P.target}</b><span>${sgn(P.target-P.par)} on par ${P.par}</span></div>`+
       `<p class="wsSub">${P.hist?`Real rounds ${Math.round(P.hist.v)} · plan ${Math.round(P.exp)}${P.hist.sim?` · TrackMan rounds here ${Math.round(P.hist.sim.v)}`:''}`:`The plan from your shots · load 18Birdies rounds to add how you really score`}</p>`+
       `<ul class="wsKeys">${d.length?`<li>Watch ${d.map(k=>gh(k.n)).join(' and ')}: ${tw(Math.max(...d.map(k=>k.t-k.par)))} there is fine.</li>`:''}${ch?`<li>Best chance on ${gh(ch.n)}.</li>`:''}</ul>`;
-    box.dataset.ok='1';box._P=P},40)}
+    box.dataset.ok='1';box._P=P}),40)}
 Q('#wsPlan').addEventListener('click',e=>{const g=e.target.closest('[data-ws-go]');if(g){close();document.querySelector(`nav [data-tab=${g.dataset.wsGo}]`)?.click();return}
   const h=e.target.closest('[data-ws-hole]');if(h){close();C().goHole?.(S().course.id,+h.dataset.wsHole)}});
 

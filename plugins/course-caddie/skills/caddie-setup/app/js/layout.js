@@ -263,7 +263,7 @@ Q('nav.rail')?.addEventListener('click',()=>setTimeout(()=>{foldAll();hints()},8
 document.head.insertAdjacentHTML('beforeend',`<style id="uxData">
 #dimCard #ldCard{margin:16px 0 0}
 #dimCard #ldCard>h3,#dimCard #ldCard>.ldIntro{display:none}
-#dimCard .dimSess{margin-top:18px}
+#dimCard .dimSess{margin-top:18px}.dimSess .few:has(.dimAll:not([hidden])) tbody tr:nth-child(n+9){display:none}.dimAll{margin:10px 0 4px}.dimSess td b{white-space:nowrap}
 #dimCard .dimSess h4{margin:0 0 8px;font-size:15px;font-weight:600}
 #dimCard .dimSess .card{margin-top:0;box-shadow:none}
 #dimCard .dimSess #saveNote{margin-bottom:0}
@@ -275,7 +275,7 @@ document.head.insertAdjacentHTML('beforeend',`<style id="uxData">
 #data .ldList summary::-webkit-details-marker,#data #dimHelp summary::-webkit-details-marker,#data .dimMore summary::-webkit-details-marker{display:none}
 .dnav{display:none}
 #tmxBox>summary{padding:6px 0;line-height:1.4}
-@media(min-width:901px){#data .wrap>#dimCard{grid-column:1/-1!important}#dimCard.uxOne{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}#dimCard.uxOne .dimSide>#ldCard{margin-top:0}}
+@media(min-width:901px){#data .wrap>#dimCard{grid-column:1/-1!important}#dimCard.uxOne{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}#dimCard .dimSess{margin-top:0}}
 @media(max-width:900px){
  .dnav{display:flex;margin-top:0}
  #data[data-sec=import] [data-d]:not([data-d=import]),#data[data-sec=profile] [data-d]:not([data-d=profile]),#data[data-sec=courses] [data-d]:not([data-d=courses]){display:none!important}
@@ -288,11 +288,14 @@ window.__ccDataSec=setData;
 function dataOne(){const w=Q('#data .wrap'),dim=Q('#dimCard'),ld=Q('#ldCard'),g=Q('#data .grid2');if(!w||!dim||!g)return;
   let side=dim.querySelector('.dimSide');
   if(!side){const m=document.createElement('div');m.className='dimMain';m.append(...dim.childNodes);side=document.createElement('div');side.className='dimSide';dim.append(m,side);dim.classList.add('uxOne')}
-  if(ld&&ld.parentElement!==side){ld.classList.remove('card');side.prepend(ld)}
+  if(ld&&!dim.querySelector('.dimMain').contains(ld)){ld.classList.remove('card');dim.querySelector('.dimMain').append(ld)}/* what's loaded sits under the import zone, so the two columns are about even */
   if(!Q('.dimSess')){const t=Q('#sessRows')?.closest('.card'),csv=Q('#csvIn');if(t&&csv){
     const box=document.createElement('div');box.className='dimSess';box.innerHTML='<h4>Range sessions in your bag</h4>';
     const row=csv.closest('.row'),p=row.previousElementSibling;
     box.append(Q('#importMsg'),t,Q('#saveNote'));side.append(box);
+    t.insertAdjacentHTML('beforeend','<button type="button" class="btn dimAll" hidden></button>');const tb=Q('#sessRows'),ab=t.querySelector('.dimAll');t.classList.add('few');
+    const cnt=()=>{const n=tb.rows.length;ab.hidden=n<=9;ab.textContent=t.classList.contains('few')?`Show all ${n} sessions`:'Show the latest 8'};
+    ab.onclick=()=>{t.classList.toggle('few');cnt()};new MutationObserver(cnt).observe(tb,{childList:true});cnt();
     if(p?.matches('p.muted'))p.remove();row.hidden=true;row.style.display='none'}}
   if(!Q('.dnav')){w.insertAdjacentHTML('afterbegin',`<div class="gnav dnav" role="tablist" aria-label="Data sections">${DSEC.map(([k,l])=>`<button type="button" role="tab" data-dsec="${k}" aria-selected="false">${l}</button>`).join('')}</div>`);
     Q('.dnav').addEventListener('click',e=>{const b=e.target.closest('[data-dsec]');if(b)setData(b.dataset.dsec)});

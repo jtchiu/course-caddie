@@ -164,7 +164,7 @@ strEl.addEventListener('click',e=>{const t=e.target;if(t.closest('#pgOpen'))retu
 /* ---------- Today dialog block ---------- */
 function drawToday(){const body=Q('#rpBody');if(!body||!Q('#rpDlg')?.open||body.querySelector('.pgToday'))return;const anchor=body.querySelector('.rpEff');if(!anchor)return;
   const ps=PG&&!PG.done?partners():[];
-  anchor.insertAdjacentHTML('afterend',`<div class="pgToday"><div class="t"><b>${ps.length?'Playing with '+ps.map(p=>esc(p.n)).join(', '):'Playing partners'}</b><span class="muted">${ps.length?[PG.skins.on?'skins':'',PG.nassau.on?'Nassau':''].filter(Boolean).join(' and ')||'scores only':'Score up to three others, with skins and a Nassau'}</span></div><button type="button" class="pgBtn" data-pgopen="1">${ps.length?'Edit':'Add'}</button></div>`)}
+  (anchor.closest('.rpCk')||anchor).insertAdjacentHTML('afterend',`<div class="pgToday"><div class="t"><b>${ps.length?'Playing with '+ps.map(p=>esc(p.n)).join(', '):'Playing partners'}</b><span class="muted">${ps.length?[PG.skins.on?'skins':'',PG.nassau.on?'Nassau':''].filter(Boolean).join(' and ')||'scores only':'Score up to three others, with skins and a Nassau'}</span></div><button type="button" class="pgBtn" data-pgopen="1">${ps.length?'Edit':'Add'}</button></div>`)}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-pgopen]'))return;const r=Q('#rpDlg');if(r?.open)r.close?r.close():r.removeAttribute('open');open()});
 
 /* ---------- finish screen block ---------- */

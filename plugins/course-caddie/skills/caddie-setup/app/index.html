@@ -448,6 +448,7 @@ function renderWM(){const box=$('#wmCard');if(!box)return;const W=(S.clubs||[]).
   $('#wmSub').textContent='Carry / total in yards for each wedge and swing length, from your own tagged shots (on-course carry applied where you set it). Grey cells are estimates from your full swing; the caddie only uses real shots for those once you have 3 or more. From 40 to 100 yds the Play tab compares every club and swing here.'}
 
 /* ---------- L1 playing conditions: wind, temperature, ground ---------- */
+const TAPW=()=>innerWidth>900?'Click':'Tap';
 const COND=Object.assign({mph:0,from:0,wfrom:null,temp:75,firm:'normal'},LS.get('cond',{}));let CONDGP=false;
 const FIRM={soft:.5,normal:1,firm:1.6,vfirm:2.2},FIRMTXT={soft:'soft',normal:'normal',firm:'firm',vfirm:'very firm'};
 const CDIR=['From N','From NNE','From NE','From ENE','From E','From ESE','From SE','From SSE','From S','From SSW','From SW','From WSW','From W','From WNW','From NW','From NNW'];
@@ -822,7 +823,7 @@ function render(){histLine();
   let note=H.typed?'Typed yardage: straight at a generic green, no hazards. '+({rough:'From the rough it plays about 6% shorter and a bit wider. ',sand:'From a bunker it plays about 12% shorter and wider. ',trees:'From the trees expect a punch, about 25% shorter. '}[S.typed.lie]||''):H.generic?'Scorecard yardages on a generic hole drawing: no hazards mapped yet. ':'';
   if(c.note&&!H.typed)note+=c.note+' ';
   if(c.demo)note+='Demo course with an invented layout. ';
-  note+=S.mode==='aim'?'Tap the map where you want to aim. Auto puts the aim back on the best spot.':S.gps?S.gps:'Tap the map to place your '+(S.mode==='ball'?'ball':'pin')+'.';
+  note+=S.mode==='aim'?TAPW()+' the map where you want to aim. Auto puts the aim back on the best spot.':S.gps?S.gps:TAPW()+' the map to place your '+(S.mode==='ball'?'ball':'pin')+'.';
   $('#mapNote').textContent=note;
 }
 function setHole(n){const c=S.course;S.hist=[];$('#undoBtn').hidden=true;S.typed=null;$('#tyX').hidden=true;$('#tyD').value='';S.hole=Math.min(Math.max(1,n),c.holes.length);const h=c.holes[S.hole-1];S.ball=[...(h.tees[S.tee]||Object.values(h.tees)[0])];S.pin=[...h.pin];S.sel=null;S.aimAt=null;S.cache=null;LS.set('pos',{c:c.id,t:S.tee,h:S.hole});render()}
@@ -981,7 +982,7 @@ const toks=x=>String(x||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/
 function findCourse(key){if(!key)return null;const id=S.courses.find(c=>c.id===key);if(id)return id;const kt=new Set(toks(key));let best=null,bs=0;
   for(const c of S.courses){if(c.demo)continue;const ct=toks(c.name);if(!ct.length||!ct.every(w=>kt.has(w)))continue;if(ct.length>bs){bs=ct.length;best=c}}return best}
 function goHole(key,n){const c=findCourse(key);if(!c)return false;const cs=$('#courseSel');if(S.course.id!==c.id){cs.value=c.id;cs.dispatchEvent(new Event('change',{bubbles:true}))}
-  setHole(+n||1);document.querySelector('nav [data-tab=play]').click();window.scrollTo(0,0);$('#mapNote').textContent=`${c.name}, hole ${S.hole}. Tap the map to place your ball.`;return true}
+  setHole(+n||1);document.querySelector('nav [data-tab=play]').click();window.scrollTo(0,0);$('#mapNote').textContent=`${c.name}, hole ${S.hole}. ${TAPW()} the map to place your ball.`;return true}
 const goAttr=(key,n)=>findCourse(key)?` data-go-c="${esc(key)}" data-go-h="${+n||1}" title="Open this hole on Play"`:'';
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go-c]');if(!b)return;e.preventDefault();e.stopPropagation();goHole(b.dataset.goC,b.dataset.goH)},true);
 window.__cc=Object.assign(window.__cc,{goHole,goAttr,findCourse});
@@ -1033,13 +1034,20 @@ function gpHole(n){
   }
   return{n,par:h.par,hcp:h.hcp,yds:Math.round(teeLen(h,S.tee)),pl,shots,exp};
 }
-function gpPlan(){
-  const key=[S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,window.__ccWx?.key?.()||'',JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length+':'+Math.round(c.carry*10)+':'+Math.round(c.total*10)+':'+Math.round((c.bias||0)*10)).join()].join('|');/* carries in the key: on-course carries and grass days load after boot */
-  if(GP.cache.key===key)return GP.cache.plan;
-  const keep={hole:S.hole,ball:S.ball,pin:S.pin,aimAt:S.aimAt,sel:S.sel};
-  let plan;CONDGP=true;/* a wind set against one shot is left out; a forecast or compass wind (js/weather.js) is turned for each hole */try{plan=S.course.holes.map(h=>gpHole(h.n))}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}
-  GP.cache={key,plan};return plan;
-}
+function gpKey(){return [S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,window.__ccWx?.key?.()||'',JSON.stringify(window.__ccDay||0),(S.clubs||[]).map(c=>c.id+c.shots.length+':'+Math.round(c.carry*10)+':'+Math.round(c.total*10)+':'+Math.round((c.bias||0)*10)).join()].join('|');/* carries in the key: on-course carries and grass days load after boot */}
+/* Everything a plan is worked out from, as one number: the key, the map, the scoring curve, every shot and the planner's own code. A saved plan is reused only when it matches. */
+function gpSig(key){let h=2166136261;const add=t=>{t=String(t);for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619)};
+  add(key);add(JSON.stringify([S.course.holes,S.course.features||0]));for(const l of['green','fairway','rough','sand','trees'])for(const d of[2,6,12,25,45,70,100,140,190,250])add(E(l,d).toFixed(4));
+  for(const c of[...(S.clubs||[]),...(S.wclubs||[])]){let a=0;c.sample.forEach((x,i)=>{a=(a*31+x.carry*7+x.total*11+x.side*13+x.tside*17+i)%1e9});add(c.id+a.toFixed(3))}
+  for(const f of[gpHole,gpAim,aimText0,optimize,play,lieAt,lieCell,pinCost,condF,condClub,ellipse])add(f);return(h>>>0).toString(36)}
+function gpOne(n){const keep={hole:S.hole,ball:S.ball,pin:S.pin,aimAt:S.aimAt,sel:S.sel};CONDGP=true;/* a wind set against one shot is left out; a forecast or compass wind (js/weather.js) is turned for each hole */try{return gpHole(n)}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}}
+function gpStart(key){const sig=gpSig(key);if(GP.part?.sig===sig)return GP.part;const old=S.clubs?.length&&(LS.get('gpPlans',[])||[]).find(x=>x.sig===sig);return GP.part={sig,rows:old?old.plan.slice():[]}}
+function gpEnd(key,P){GP.part=null;GP.cache={key,plan:P.rows};if(S.clubs?.length)try{LS.set('gpPlans',[{sig:P.sig,plan:P.rows},...(LS.get('gpPlans',[])||[]).filter(x=>x.sig!==P.sig)].slice(0,6))}catch(e){}return P.rows}
+function gpPlan(){const key=gpKey();if(GP.cache.key===key)return GP.cache.plan;
+  const P=gpStart(key),H=S.course.holes;while(P.rows.length<H.length)P.rows.push(gpOne(H[P.rows.length].n));return gpEnd(key,P)}
+/* the same plan, one hole at a time, so the screen keeps answering while it is worked out; starts again if the course, tee or shots change */
+function gpSoon(done){const step=()=>{const key=gpKey();if(GP.cache.key===key)return done(GP.cache.plan);const P=gpStart(key),H=S.course.holes;
+    if(P.rows.length<H.length)P.rows.push(gpOne(H[P.rows.length].n));if(P.rows.length>=H.length)return done(gpEnd(key,P));setTimeout(step,0)};setTimeout(step,0)}
 async function gpLoadNotes(cid){if(cid in GP.notes)return GP.cur=GP.notes[cid];let v=null;
   if(S.db)try{const d=await S.db.collection(`data/users/${S.uid}/lists/plans`).doc(cid).get();v=d.exists?d.data():null}catch(e){console.warn('plan notes',e)}
   if(S.db)GP.notes[cid]=v;return GP.cur=v}
@@ -1063,7 +1071,7 @@ async function gpOpen(){const d=$('#gpDlg');GP.half=S.hole>9&&S.course.holes.len
   $('#gpCard').innerHTML='<p class="gp">Working out your plan…</p>';if(!d.open)(d.showModal?d.showModal():d.setAttribute('open',''));
   await gpLoadNotes(S.course.id);setTimeout(()=>{gpRender();d.scrollTop=0},20)}
 $('#planBtn').onclick=gpOpen;$('#planBtn2').onclick=gpOpen;
-window.__cc=Object.assign(window.__cc||{},{gpPlan,gpLoadNotes,gpOpen,GP,teeLen,LS,atTee,flyTxt});/* for js/round-plan.js */
+window.__cc=Object.assign(window.__cc||{},{gpPlan,gpSoon,gpLoadNotes,gpOpen,GP,teeLen,LS,atTee,flyTxt});/* for js/round-plan.js */
 window.__cc=Object.assign(window.__cc,{optimize,condClubs,condF,COND,condUI});/* for js/research.js (desktop simulation) */
 $('#gpClose').onclick=()=>{const d=$('#gpDlg');d.close?d.close():d.removeAttribute('open');render()};
 $('#gpSeg').addEventListener('click',e=>{const b=e.target.closest('[data-half]');if(!b)return;GP.half=+b.dataset.half;gpRender();$('#gpDlg').scrollTop=0});

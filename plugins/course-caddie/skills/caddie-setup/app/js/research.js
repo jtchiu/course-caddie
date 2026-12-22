@@ -77,7 +77,7 @@ const css=`
 .rsChips button{font:inherit;font-size:13.5px;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 .rsChips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .rsCond{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;max-width:1500px;margin:0 auto 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;font-size:14px}
-.rsCond>label,.rsCond>span.l{font-weight:600}
+.rsCond>label,.rsCond span.l{font-weight:600}.rsWhat{margin:0!important}.rsWhat[open]{flex:1 1 100%;max-width:none}.rsWhatB{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:4px 0 8px;color:var(--ink)}
 .rsSG{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .rsSt{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;font:inherit;color:inherit}
 .rsSt[aria-pressed=true]{border:2px solid var(--acc);padding:13px}
@@ -282,7 +282,7 @@ function histHtml(tot,tg){if(!tot.length)return'';const lo=Math.min(...tot),hi=M
 /* Each round: the tee shot is the strategy's club with the caddie's best aim; after that, the club whose usual total is closest
    to the distance (shorter and wider from rough, sand and trees), aimed so its average miss lands on the line; inside 35 yds the
    rest is drawn from your scoring curve (chips and putts). Every full shot is one of your real TrackMan shots, drawn at random. */
-const SIM={res:null,key:'',feel:'normal',miss:'none',n:1000,mode:'real',sel:'safe',rep:null,repH:null,busy:false};
+const SIM={res:null,key:'',feel:null,miss:null,n:1000,mode:'real',sel:'safe',rep:null,repH:null,busy:false};
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const LIE={fairway:[1,1],tee:[1,1],rough:[.94,1.15],sand:[.88,1.25],trees:[.75,1.4]};
 const PREP={};
@@ -316,8 +316,10 @@ function simHole(G,h,strat,r,F,nar){const{E,play,lieAt,dist,rot}=G;let B=h.tee,l
     n++;const nl=lieAt(ep,h.H);nar&&nar.push(`${c.name}${c.swing&&c.swing!=='full'?'':''}: ${nl==='tee'?'fairway':nl==='sand'?'bunker':nl}, ${nl==='green'?Math.round(dist(ep,P)*3)+' ft':Math.round(dist(ep,P))+' yds'} left`);
     B=ep;lie=nl==='tee'?'fairway':nl}
   return n}
-function feelF(){const R=window.__ccRound,fe=(R?.FEEL||[]).find(x=>x[0]===SIM.feel),mi=(R?.MISS||[]).find(x=>x[0]===SIM.miss),a=fe?.[2]||{},b=mi?.[2]||{};
-  return{dk:(a.dk||1)*(b.dk||1),ds:(a.ds||1)*(b.ds||1),dx:(a.dx||0)+(b.dx||0)}}
+/* the clubs already carry today's check-in; picking another feel here replaces it (it used to be added on top) */
+const ckNow=()=>window.__ccRound?.checkin||{feel:'normal',miss:'none'};
+function feelF(){const R=window.__ccRound,ck=ckNow(),fe=(R?.FEEL||[]).find(x=>x[0]===(SIM.feel||ck.feel)),mi=(R?.MISS||[]).find(x=>x[0]===(SIM.miss||ck.miss)),a=fe?.[2]||{},b=mi?.[2]||{},D=window.__ccDay||{};
+  return{dk:(a.dk||1)*(b.dk||1)/(D.dk||1),ds:(a.ds||1)*(b.ds||1)/(D.ds||1),dx:(a.dx||0)+(b.dx||0)-(D.dx||0)}}
 function gapFor(G,means){/* extra strokes per hole so the blended score leans 75% on real rounds */
   const s=S(),sh=sheet();if(SIM.mode!=='real'||!sh?.hist)return null;const hs=G.H.map(h=>b18(h.n));
   if(hs.every(h=>h?.avg>0))return G.H.map((h,i)=>W_REAL*(hs[i].avg-means[i]));
@@ -345,8 +347,9 @@ const STRAT=[['plan','Caddie plan','from your shots','Every tee club and aim the
 function sim(){const s=S(),box=Q('#rsSim'),R=window.__ccRound,D=docFor(s.course.id),sh=sheet();
   if(!s.clubs?.length){box.innerHTML=`<div class="rsC" style="max-width:640px;margin:40px auto"><h3>Import your shots first</h3><p>Simulate plays thousands of rounds with your real TrackMan shots. Add them on the Data tab.</p></div>`;return}
   const mineN=Object.keys(D.tee).length,chip=(k,v,l,cur)=>`<button data-${k}="${v}" aria-pressed="${cur===v}">${esc(l)}</button>`;
-  box.innerHTML=`<div class="rsCond"><span class="l">Feel</span><div class="rsChips">${(R?.FEEL||[]).map(f=>chip('feel',f[0],f[1],SIM.feel)).join('')}</div>
-   <span class="l">Warm-up miss</span><div class="rsChips">${(R?.MISS||[]).map(f=>chip('miss',f[0],f[1],SIM.miss)).join('')}</div>
+  const ck=ckNow(),nameOf=(L,v)=>((L||[]).find(x=>x[0]===v)||['',''])[1],what=SIM.feel||SIM.miss?`What if: ${nameOf(R?.FEEL,SIM.feel||ck.feel)}, ${nameOf(R?.MISS,SIM.miss||ck.miss).toLowerCase()}`:`Today's check-in: ${R?.ckTxt?.()||'normal'}`;
+  box.innerHTML=`<div class="rsCond"><details class="how rsWhat"${SIM.whatOpen?' open':''}><summary>${esc(what)}</summary><div class="rsWhatB"><span class="l">What if you feel</span><div class="rsChips">${(R?.FEEL||[]).map(f=>chip('feel',f[0],f[1],SIM.feel||ck.feel)).join('')}</div>
+   <span class="l">What if you miss</span><div class="rsChips">${(R?.MISS||[]).map(f=>chip('miss',f[0],f[1],SIM.miss||ck.miss)).join('')}</div>${SIM.feel||SIM.miss?'<button type="button" class="btn" data-ckback>Use today\'s check-in</button>':''}</div></details>
    <span class="l">Score like</span><div class="rsChips">${chip('mode','real','My real rounds (75%)',SIM.mode)}${chip('mode','shots','My shots only',SIM.mode)}</div>
    <label for="rsN" class="rsM" style="font-weight:400">Rounds</label><select id="rsN">${[500,1000,2000].map(v=>`<option${SIM.n===v?' selected':''}>${v}</option>`).join('')}</select>
    <button class="rsBtn pri" id="rsRun" style="margin-left:auto">Run ${SIM.n.toLocaleString()} rounds</button></div>
@@ -355,7 +358,7 @@ function sim(){const s=S(),box=Q('#rsSim'),R=window.__ccRound,D=docFor(s.course.
     <p class="rsM" style="margin-top:10px">How it works: every full shot is one of your real TrackMan shots, drawn at random; the tee club and aim are the strategy's, then the club that fits the distance, shorter and wider from rough, sand and trees. Inside 35 yds the rest comes from your scoring curve. Wind is left out, as in the game plan.${SIM.mode==='real'&&sh?.hist?` Scores add the strokes your real rounds lose to course management and putting, weighted 75% like the target.`:''}</p></div>
    <div class="rsCol"><div class="rsC"><h3 id="rsDiffT">Where the strategies differ</h3><p class="rsM" id="rsDiffS"></p><div class="rsDiff" id="rsDiff" aria-hidden="true" style="grid-template-columns:repeat(${s.course.holes.length},minmax(0,1fr))"></div><div class="rsDn" style="grid-template-columns:repeat(${s.course.holes.length},minmax(0,1fr))">${s.course.holes.map(h=>`<span>${h.n}</span>`).join('')}</div><p id="rsDiffN" style="margin:8px 0 0;font-size:14px;line-height:1.45"></p></div>
     <div class="rsC"><h3>Replay one simulated round</h3><p class="rsM" id="rsRepS"></p><div class="rsRep" id="rsRep" style="grid-template-columns:repeat(${Math.max(9,s.course.holes.length)},minmax(0,1fr))"></div><div id="rsRepN" style="font-size:14px;line-height:1.5;border-top:1px solid var(--line);padding-top:8px;min-height:44px"></div><button class="rsBtn" id="rsAgain" style="margin-top:8px">Another round</button></div></div></div>`;
-  box.querySelector('.rsCond').onclick=e=>{const b=e.target.closest('button[data-feel],button[data-miss],button[data-mode]');if(!b)return;for(const k of['feel','miss','mode'])if(b.dataset[k]!=null)SIM[k]=b.dataset[k];sim()};
+  box.querySelector('.rsCond').onclick=e=>{if(e.target.closest('.rsWhat>summary')){SIM.whatOpen=!SIM.whatOpen;return}if(e.target.closest('[data-ckback]')){SIM.feel=SIM.miss=null;sim();return}const b=e.target.closest('button[data-feel],button[data-miss],button[data-mode]');if(!b)return;for(const k of['feel','miss','mode'])if(b.dataset[k]!=null)SIM[k]=b.dataset[k];sim()};
   Q('#rsN').onchange=e=>{SIM.n=+e.target.value;Q('#rsRun').textContent=`Run ${SIM.n.toLocaleString()} rounds`};
   Q('#rsRun').onclick=()=>{SIM.res=null;sim()};
   Q('#rsStrats').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;SIM.sel=b.dataset.st;SIM.rep=null;QA('#rsStrats [data-st]').forEach(x=>x.setAttribute('aria-pressed',x===b));showRes(SIM.res)};
