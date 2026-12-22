@@ -95,8 +95,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
  body.rs.rs-hole .tkBox{order:0}
  #ask .akLog{min-height:calc(100dvh - 330px);justify-content:flex-end}
  #ask .akLog .akChips{margin-bottom:auto}
- #ask .akOut .btn{border:0;background:none;padding:0 2px;min-height:32px;color:var(--acc);font-weight:600;font-size:14px;box-shadow:none}
- #ask .akOut{gap:18px;margin-top:2px}
+ #ask.akNoChat .akLog{min-height:0}
  #akMic{width:48px;height:48px}
 }
 @media(max-width:900px){.tkBox{display:none}}
@@ -126,7 +125,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tqDot{width:12px;height:12px;border-radius:50%;background:var(--bad);flex:none;animation:tqP 1.2s ease-in-out infinite}.tqDot.off{background:var(--line);animation:none}
 @keyframes tqP{50%{opacity:.35}}
 #tqTx{width:100%;min-height:84px;max-height:32dvh;resize:none;font:inherit;font-size:17px;line-height:1.4;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-sizing:border-box}
-.tqHint{font-size:14px;color:var(--mute);line-height:1.4;margin:0}.tqHint b{color:var(--ink);font-weight:600}
+.tqHint{font-size:14px;color:var(--mute);line-height:1.4;margin:0}.tqHint b{color:var(--ink);font-weight:600}.tqKey{display:inline-flex;align-items:center;gap:3px;vertical-align:-3px;white-space:nowrap}.tqKey svg{width:16px;height:16px;flex:none}
 .tqBar{height:3px;border-radius:2px;background:var(--line);overflow:hidden}.tqBar i{display:block;height:100%;width:0;background:var(--acc)}
 .tqBar.run i{width:100%;transition:width var(--d,3s) linear}
 .tqRow{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -423,7 +422,7 @@ async function send(ask){if(T.busy)return;const v=$('#tkIn').value.trim();if(!v)
 const Q={on:false,t:null,last:'',w:null,sent:false,edited:false};
 const IDLE=()=>T.dict?2200:3000;
 function qHint(){const h=$('#tqHint');if(Q.sent)return;
-  h.innerHTML=T.dict?(Q.on?'Listening. It sends when you stop talking.':'Tap the mic to talk again, or type.'):'Tap <b>🎤</b> on your keyboard and talk, like dictating a message. It sends when you stop.'}
+  h.innerHTML=T.dict?(Q.on?'Listening. It sends when you stop talking.':'Tap the mic to talk again, or type.'):`Tap the <b class="tqKey">${MIC}microphone key</b> on your keyboard and talk, like dictating a message. It sends when you stop.`}
 function qArm(){clearTimeout(Q.t);const bar=$('#tqBar');bar.classList.remove('run');void bar.offsetWidth;
   if(Q.edited||Q.sent||!$('#tqTx').value.trim())return;const d=IDLE();bar.style.setProperty('--d',d+'ms');bar.classList.add('run');Q.t=setTimeout(qSend,d)}
 function qStop(){clearTimeout(Q.t);$('#tqBar').classList.remove('run');if(Q.on&&T.dict){Q.on=false;T.dict.stop().catch(()=>{})}$('#tqDot').classList.add('off')}
