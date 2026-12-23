@@ -8,3 +8,6 @@
   `detector.json` and `landmarks.json` hold the two weight files of Google's "Pose landmarker (full)" model as base64 text
   (`storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task`, which bundles them).
   One edit in `vision_bundle.mjs`: `flush(t,e){` starts with `this.j=[];`, which drops the library's usage log to Google instead of sending it. Make it again after an update.
+- `body/golfer.json`: the person drawn in the swing view (`js/swing3d-body.js`), one skin of about 15,600 points on 34 bones, hands closed on a grip.
+  Made from MakeHuman's base body, "male_casualsuit06", "shoes06" and "short02" (MakeHuman team and contributors), all CC0 1.0: no credit is required.
+  Positions are 1/3000 decimetre, triangles 16 bit, four bones and weights per point, each as base64 text. `parts` = [name, first point, points, triangles].

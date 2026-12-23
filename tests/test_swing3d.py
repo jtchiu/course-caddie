@@ -11,7 +11,7 @@ APP = os.path.join(ROOT, 'plugins/course-caddie/skills/caddie-setup/app')
 read = lambda p: open(os.path.join(APP, p), encoding='utf8').read()
 
 JS = r'''
-const A=process.argv[1];for(const f of['swing3d-core','swing3d-face','swing3d-putt'])require(A+'/js/'+f+'.js');const C=globalThis.__cc3Swing,F=globalThis.__cc3Face,P=globalThis.__cc3Putt,o={};
+const A=process.argv[1];for(const f of['swing3d-fit','swing3d-core','swing3d-face','swing3d-putt'])require(A+'/js/'+f+'.js');const C=globalThis.__cc3Swing,F=globalThis.__cc3Face,P=globalThis.__cc3Putt,o={};
 /* a golfer who moves the head `head` metres off the ball, seen face on and down the line; s = clip speed, k = pixels a metre */
 const ease=(v,a,b)=>{const k=Math.max(0,Math.min(1,(v-a)/(b-a)));return k*k*(3-2*k)};
 function clip({head=0,s=1,k=200,drop=0}={}){const T={address:1*s,top:1.8*s,impact:2.08*s,finish:2.7*s},views={fo:[],dtl:[]};
@@ -27,8 +27,13 @@ o.times=[1,2,4].map(s=>{const T=clip({s});const q=C.times(T.views.fo,'fo');retur
 /* after the ball is gone the change lets go: both figures end alike */
 const e=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));const T=mover.times;o.end=e(C.pose(mover,T.finish).head,C.pose(g,T.finish).head);o.grip=e(C.pose(mover,T.impact).clubhead,C.pose(g,T.impact).clubhead);
 let bad=0;for(const id in C.MOVES)for(const S of[still,mover]){const N=C.change(S,id);for(const f of N.frames)for(const k in f)if(Array.isArray(f[k])&&f[k].some(x=>!isFinite(x)))bad++}o.bad=bad;
-/* the overlay: the drawn hips land on the filmed hips */
-const L=C.lens(clip({head:.12}),'fo'),h=C.pose(C.build(clip({head:.12}),{club:'7Iron'}),T.top).pc,[ox,oy]=L.at(T.top);o.lens=[ox+h[0]*L.s-500,oy-h[1]*L.s-(900-.95*200)];
+/* matching the video: every drawn joint, seen from the fitted camera, lands on the filmed joint, all through the swing */
+const vid=clip({head:.12}),VS=C.build(vid,{club:'7Iron'}),miss={};for(const v of['fo','dtl']){const L=C.lens(VS,vid,v),E=[];for(const f of VS.frames){if(f.t<T.address||f.t>T.finish)continue;const row=vid.views[v].f.find(r=>r[0]===f.t),[ox,oy]=L.at(f.t);
+  for(const[j,p]of[['shL',11],['shT',12],['elL',13],['elT',14],['hipL',23],['hipT',24],['knL',25],['knT',26],['anL',27],['anT',28],['nose',0]]){const d=f[j].map((x,i)=>x-L.mid[i]),q=L.R.map(a=>a[0]*d[0]+a[1]*d[1]+a[2]*d[2]),k=L.s*L.D/(L.D-q[2]),c=1+4*C.PTS.indexOf(p);E.push(Math.hypot(ox+q[0]*k-row[c]/10,oy-q[1]*k-row[c+1]/10))}}E.sort((a,b)=>a-b);miss[v]=[E[E.length>>1],E[Math.floor(E.length*.9)]]}
+o.miss=miss;/* nothing changed = the fitted swing itself, and a pose between two frames stays between them */
+const mv=C.change(VS,'head',0);o.same=Math.max(...VS.frames.map((f,i)=>e(f.wrL,mv.frames[i].wrL)));
+/* the club: marks on the video pull it to where it was seen */
+const mk0=clip();mk0.views.fo.club=[[mk0.views.fo.f[30][0],620,700,1]];mk0.views.dtl.club=[[mk0.views.dtl.f[30][0],700,760,1]];o.club=[VS.clubSeen,C.build(mk0,{club:'7Iron'}).clubSeen];
 const one=clip({head:.12});delete one.views.fo;const D=C.build(one,{club:'7Iron'});o.one=[C.measure(D,'sway'),C.measure(D,'hips')!=null];
 const B={address:0,top:2,impact:3,finish:5};o.sync=['address','top','impact','finish'].map(k=>C.sync(T,B,T[k])-B[k]);
 o.words=['Chest stops, arms stop','Stay tall to the ball','Keep my head still','Do not early extend','Square the face'].map(say=>C.moveOf({say}));o.given=C.moveOf({say:'Feel the wall',move:'hips'});
@@ -49,7 +54,9 @@ assert 2.5 <= o['tall']['now'] <= 4 and o['tall']['after'] <= .5
 assert o['rough'] == [None, None], 'numbers video cannot give are not shown'
 assert all(t and abs(t[0]) < .1 and abs(t[1]) < .07 for t in o['times']), ('top and impact at any clip speed', o['times'])
 assert o['end'] < .03 and o['grip'] < .1 and o['bad'] == 0
-assert max(map(abs, o['lens'])) < 8, 'the overlay sits on the golfer, in pixels'
+for v, (half, most) in o['miss'].items():
+    assert half < 6 and most < 20, ('the figure sits on the golfer, in pixels of a 200 px a metre picture', v, half, most)
+assert o['same'] < 1e-6 and o['club'] == [False, True]
 assert o['one'] == [None, True], 'one camera shows only what it can see'
 assert max(map(abs, o['sync'])) < 1e-9
 assert o['words'] == ['arms', 'tall', 'head', 'hips', None] and o['given'] == 'hips'
@@ -62,12 +69,18 @@ assert o['pt'][0] == [0, 0, 0] and abs(o['pt'][1][2] - o['fl'][1]['end']) < 1e-6
 assert o['putt'] == ['decel', 'long', 'head', None] and o['ex']
 
 page, nav, skill, coach = read('index.html'), read('js/app-nav.js'), open(os.path.join(os.path.dirname(APP), 'SKILL.md'), encoding='utf8').read(), read('js/swing-coach.js')
-order = ['js/kit.js', 'js/three-load.js', 'js/swing3d-core.js', 'js/swing3d-body.js', 'js/swing3d-track.js', 'js/swing3d.js', 'js/swing3d-putt.js', 'js/swing3d-face.js', 'js/app-nav.js']
+order = ['js/kit.js', 'js/three-load.js', 'js/swing3d-fit.js', 'js/swing3d-core.js', 'js/swing3d-body.js', 'js/swing3d-track.js', 'js/swing3d.js', 'js/swing3d-putt.js', 'js/swing3d-face.js', 'js/app-nav.js']
 at = [page.index(f'"{f}"') for f in order]
 assert at == sorted(at)
-for f in order + ['lib/pose/' + x for x in os.listdir(os.path.join(APP, 'lib/pose'))]:
+for f in order + ['lib/body/golfer.json'] + ['lib/pose/' + x for x in os.listdir(os.path.join(APP, 'lib/pose'))]:
     assert os.path.exists(os.path.join(APP, f)) and f'`{f}`' in skill, f + ' is on the list of files setup publishes'
 assert 'lib/pose' not in page, 'the body reader loads only when a swing is read'
+import base64
+g = json.loads(read('lib/body/golfer.json'))
+n, tri = g['n'], sum(p[3] for p in g['parts'])
+size = {k: len(base64.b64decode(g[k])) for k in ('pos', 'idx', 'si', 'sw')}
+assert size == {'pos': n * 6, 'idx': tri * 6, 'si': n * 4, 'sw': n * 4} and sum(p[2] for p in g['parts']) == n and 'CC0' in g['licence']
+assert max(base64.b64decode(g['si'])) < len(g['bones'])
 assert all(f"api('{x}')" in nav for x in ['__cc33', '__cc3Face', '__cc3Putt'])
 assert 'flush(t,e){this.j=[];' in read('lib/pose/vision_bundle.mjs'), 'the body reader sends nothing to its maker'
 block = coach[coach.index('const MOVE={'):coach.index('};', coach.index('const MOVE={'))]
