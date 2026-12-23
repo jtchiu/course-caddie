@@ -219,7 +219,7 @@ function holePanel(){const s=S(),n=curHole(),p=plan().find(x=>x.n===n),box=Q('#r
   if(K[n]==='danger')res.push('One of the two hardest holes on your numbers. Bogey keeps you on target.');if(K[n]==='chance')res.push('Your best scoring chance on the plan. Commit to the club.');
   const tee=s.tee,tag=K[n]==='danger'?'<span class="tag d">Danger hole</span>':K[n]==='chance'?'<span class="tag g">Best chance</span>':'';
   const N9=s.course.holes.length,nav=PX()?`<div class="rxN"><button type="button" class="btn" data-rxh="${n>1?n-1:N9}" aria-label="Previous hole">‹</button><button type="button" class="btn" data-rxh="${n<N9?n+1:1}" aria-label="Next hole">›</button><button type="button" class="btn go" data-rxmap="${n}">See it on the map</button></div>`:'';
-  box.innerHTML=nav+`<header class="rsHd"><h2>Hole ${n}</h2><p>Par ${p.par}, ${p.yds} yds from the ${esc(tee)} tees${p.pl&&Math.abs(p.pl-p.yds)>=3?`, plays like ${p.pl} with today's wind and temperature`:''}${p.hcp?`. Stroke index ${p.hcp}`:''}.</p>
+  box.innerHTML=nav+`<header class="rsHd"><h2>Hole ${n}</h2><p>Par ${p.par}, ${p.yds} yds from the ${esc(tee)} tees${p.pl&&Math.abs(p.pl-p.yds)>=3?`, plays like ${p.pl} with the hill, wind and temperature`:''}${p.hcp?`. Stroke index ${p.hcp}`:''}.</p>
    <dl class="rsKs"><div><dt>Plan</dt><dd>${p.exp?f1(p.exp):'–'}</dd></div>${th?`<div><dt>Target</dt><dd>${Math.round(th.t)}</dd></div>`:''}${h?`<div><dt>Your average</dt><dd>${f1(h.avg)}</dd></div>`:''}${tag}</dl></header>
    <section class="rsSec"><h3>The plan</h3>${steps?`<ol class="rsPlan">${steps}</ol>`:'<p class="rsM">Import your shots and the caddie plans every shot here.</p>'}</section>
    ${res.length?`<section class="rsSec"><h3>What you know about this hole</h3><ul class="rsKnow">${res.map(r=>`<li>${r}</li>`).join('')}</ul></section>`:''}`;
@@ -232,7 +232,7 @@ const TO={};
 function teeOpts(n){/* tee-shot options at this hole's tee, from the caddie's optimizer (cached per plan) */
   const s=S(),k=planKey()+'|'+n;if(TO[k])return TO[k];const h=s.course.holes[n-1];if(!h||h.par<4||!C().optimize)return TO[k]=[];
   const r=withHole(n,()=>C().optimize()).filter(x=>!x.putt).slice(0,6).map(x=>({id:x.club.id,name:x.club.name,e:x.e}));return TO[k]=r}
-function planKey(){const s=S();return[s.course.id,s.tee,(s.clubs||[]).length,(s.clubs||[]).map(c=>c.shots.length).join(','),JSON.stringify(window.__ccDay||0)].join('|')}
+function planKey(){const s=S();return[s.course.id,window.__ccGround?.sig(s.course.id)||'',s.tee,(s.clubs||[]).length,(s.clubs||[]).map(c=>c.shots.length).join(','),JSON.stringify(window.__ccDay||0)].join('|')}
 function withHole(n,fn){/* run fn with the ball on the tee of hole n, then put everything back (as gpPlan does) */
   const s=S(),keep={hole:s.hole,ball:s.ball,pin:s.pin,aimAt:s.aimAt,sel:s.sel,typed:s.typed},h=s.course.holes[n-1];
   try{s.typed=null;s.hole=n;s.cache=null;s.ball=[...(h.tees[s.tee]||Object.values(h.tees)[0])];s.pin=[...h.pin];s.aimAt=null;s.sel=null;return fn()}finally{Object.assign(s,keep);s.cache=null}}
@@ -294,8 +294,8 @@ function prep(){/* per hole: map data and tee options for each strategy */
     const drv=h.par>3&&res.find(r=>r.club.id==='Driver')||top;
     const near=res.filter(r=>r.e<=top.e+.25),safe=h.par>3?near.reduce((a,r)=>r.trouble+r.dbl<a.trouble+a.dbl-1e-9?r:a,top):top;
     const mine=res.find(r=>r.club.id===D.tee[h.n])||top;
-    return{n:h.n,par:h.par,H:HD,tee:[...s.ball],pin:[...s.pin],opt:{plan:top,driver:drv,safe,mine}}}));
-  if(H.some(h=>!h))return null;const v={H,full,part,E:cc.E,play:cc.play,lieAt:cc.lieAt,dist:cc.dist,rot:cc.rot};Object.assign(PREP,{p:pk,k:ck,v});return v}
+    return{n:h.n,par:h.par,H:HD,H2:{...HD,noFly:true},tee:[...s.ball],pin:[...s.pin],opt:{plan:top,driver:drv,safe,mine}}}));
+  if(H.some(h=>!h))return null;const v={H,full,part,E:cc.E,play:cc.play,lieAt:cc.lieAt,dist:cc.dist,rot:cc.rot,rise:cc.rise,slopeK:cc.slopeK,climb:cc.climb};Object.assign(PREP,{p:pk,k:ck,v});return v}
 function drawShot(c,r,F,lie){const sm=c.sample;const s=sm[Math.floor(r()*sm.length)],ms=c.bias||0,k=LIE[lie]||LIE.rough,dk=F.dk||1,ds=F.ds||1;
   const ca=s.carry*dk,side=(ms+(s.side-ms)*ds+(F.dx||0)*ca/100)*k[1];return{carry:ca*k[0],total:(ca+Math.max(0,s.total-s.carry))*k[0],side,tside:side+(s.tside-s.side)*k[1]}}
 function pickClub(G,d,lie){const k=(LIE[lie]||LIE.rough)[0];let best=null,bd=1e9;
@@ -305,13 +305,15 @@ function pickClub(G,d,lie){const k=(LIE[lie]||LIE.rough)[0];let best=null,bd=1e9
   if(best&&best.total*k>d+12){/* nothing short enough: a feel partial of the shortest club */const w=G.full[G.full.length-1],q=d/(w.total*k);
     return{...w,name:w.name+' partial',sample:w.sample.map(s=>({carry:s.carry*q,total:s.total*q,side:s.side*q,tside:s.tside*q})),bias:(w.bias||0)*q,total:w.total*q}}
   return best}
+/* yards the climb or drop to the pin adds; trees stop only the tee shot here, because a simulated golfer who always aims at the pin would hit the same tree again */
+const hill=(G,h,B,d)=>h.H.gz?G.climb(G.rise(B,h.pin,h.H),G.slopeK({carry:d})):0;
 const intDraw=(e,r)=>{const f=Math.floor(e);return f+(r()<e-f?1:0)};
 function simHole(G,h,strat,r,F,nar){const{E,play,lieAt,dist,rot}=G;let B=h.tee,lie='tee',n=0;const P=h.pin,o=h.opt[strat];
   for(let k=0;k<8&&n<h.par+6;k++){const d=dist(B,P);
     if(lie==='green'){const p=intDraw(E('green',d),r);n+=p;nar&&nar.push(`${p} putt${p===1?'':'s'} from ${Math.round(d*3)} ft`);return n}
     if(d<=35){const p=intDraw(E(lie,d),r);n+=p;nar&&nar.push(`${p} to get down from ${Math.round(d)} yds (${lie==='sand'?'bunker':lie})`);return n}
-    let c,f;if(k===0){c=o.club;f=o.f}else{c=pickClub(G,d,lie);const u=[(P[0]-B[0])/d,(P[1]-B[1])/d],ms=c.bias||0;f=rot(u,Math.atan2(ms,Math.max(30,c.total)))}
-    const sh=drawShot(c,r,F,k===0?'tee':lie),res=play(c,B,f,h.H,P,[sh]),ep=res.ends[0];
+    let c,f;if(k===0){c=o.club;f=o.f}else{c=pickClub(G,d+hill(G,h,B,d),lie);const u=[(P[0]-B[0])/d,(P[1]-B[1])/d],ms=c.bias||0;f=rot(u,Math.atan2(ms,Math.max(30,c.total)))}
+    const sh=drawShot(c,r,F,k===0?'tee':lie),res=play(c,B,f,k===0?h.H:h.H2,P,[sh]),ep=res.ends[0];
     if(res.pen>0){const L=dist(ep,P)+5,v=[B[0]-P[0],B[1]-P[1]],vl=Math.hypot(v[0],v[1])||1;B=[P[0]+v[0]/vl*L,P[1]+v[1]/vl*L];n+=2;lie='rough';nar&&nar.push(`${c.name}: in the water, drop ${Math.round(L)} yds out (+1)`);continue}
     n++;const nl=lieAt(ep,h.H);nar&&nar.push(`${c.name}${c.swing&&c.swing!=='full'?'':''}: ${nl==='tee'?'fairway':nl==='sand'?'bunker':nl}, ${nl==='green'?Math.round(dist(ep,P)*3)+' ft':Math.round(dist(ep,P))+' yds'} left`);
     B=ep;lie=nl==='tee'?'fairway':nl}

@@ -173,7 +173,7 @@ function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),r
   const note=isTop?(top.manual?(top.e-top.bestE>0.005?`Your own aim costs ${(top.e-top.bestE).toFixed(2)} strokes`:'Your own aim, same as the best'):''):sel.e-top.e<.01?`Scores about the same as ${esc(top.club.name)}`:`${esc(top.club.name)} is best by ${(sel.e-top.e).toFixed(2)} strokes`;
   const L=sel.leave;
   const next=L?`<div class="mcNext"><span class="k">Then</span><b>${lv(L.mid)}</b><i>${rng(L)}</i>PINSLOT</div>`:'<div class="mcNext">PINSLOT</div>';
-  const pin=`<button type="button" class="mcPin" data-wind aria-label="Pin ${esc(Q('#dPin').textContent)} yards. Wind and conditions" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b>${(()=>{const F=window.__cc?.condF?.();if(!F)return'';const pl=Math.round(D/(F.kw*F.kT));return Math.abs(pl-D)>=2?`<small class="mcPl">plays ${pl}</small>`:F.on?'':'<small class="mcPl">Set wind</small>'})()}</button>`;
+  const pin=`<button type="button" class="mcPin" data-wind aria-label="Pin ${esc(Q('#dPin').textContent)} yards. Wind and conditions" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b>${(()=>{const F=window.__cc?.condF?.();if(!F)return'';const pl=top?.putt?D:Math.round(window.__cc.playsLike(window.__cc.dist(s.ball,s.pin)).pl);return Math.abs(pl-D)>=2?`<small class="mcPl">plays ${pl}</small>`:F.on?'':'<small class="mcPl">Set wind</small>'})()}</button>`;
   const cc=sel.club,carry=Math.round(cc.fly||cc.carry||0),tot=Math.round(cc.total||0);
   const many=R.filter(r=>!r.manual).length>1;
   const club=`<button class="mcClubB" id="mcClubB" ${many?'aria-haspopup="dialog" aria-label="'+esc(sel.club.name)+'. Compare clubs"':'disabled'}>${esc(sel.club.name)}${many?`<i>${CHEV}</i>`:''}</button>`;
@@ -188,7 +188,7 @@ const qv=(a,k)=>{const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Ma
 const sdT=v=>{const r=Math.round(Math.abs(v));return r===0?'0':r+(v<0?' L':' R')};
 function fillCmp(){const s=S(),R=s?.lastRes||[],D=+Q('#dPin').textContent||0,alts=R.filter(r=>!r.manual).slice(0,6);if(!alts.length)return;
   const best=Math.min(...alts.map(r=>r.e)),cur=(R.find(r=>r.club.id===s.sel)||R[0])?.club.id;
-  Q('#mcCmpL').innerHTML=alts.map(r=>{const c=r.club,sh=(c.partial?c.sample:c.shots)||[],T=sh.map(q=>q.total),X=sh.map(q=>q.tside);
+  Q('#mcCmpL').innerHTML=alts.map(r=>{const c=r.club,sh=(c.partial&&!c.flat?c.sample:c.shots)||[],T=sh.map(q=>q.total),X=sh.map(q=>q.tside);
     const aim=Math.round(c.total>=D-15?D:c.total),sp=T.length?`${Math.round(qv(T,1/6))} to ${Math.round(qv(T,5/6))}<br>${sdT(qv(X,1/6))} to ${sdT(qv(X,5/6))}`:'';
     const d=r.e-best;return`<button data-c="${esc(c.id)}" aria-pressed="${c.id===cur}"><span><b>${esc(c.name)}</b><small>${d<.005?'best':'+'+d.toFixed(2)+' strokes'}</small></span><span class="n">${aim}</span><span class="sp">${sp}</span><span class="n">${r.leave?lv(r.leave.mid):'–'}</span></button>`}).join('')}
 const cmp=Q('#mcCmp');

@@ -130,7 +130,7 @@ Q('#courseSel').addEventListener('change',()=>{applyTeeMem();if(!el.hidden)setTi
 /* ---------- today's target ---------- */
 function liveNow(){const L=R()?.live;return L&&!L.done&&L.date===iso()?L:null}
 /* everything the plan depends on, so the target is redone when late data (on-course carries, grass days, club check, 18Birdies) arrives after boot */
-function planSig(){const s=S();return[s.course.id,s.tee,JSON.stringify(window.__ccDay||0),(s.clubs||[]).map(k=>k.id+':'+k.shots.length+':'+Math.round(k.carry*10)+':'+Math.round(k.total*10)+':'+Math.round((k.bias||0)*10)).join(','),window.__ccPlan?.A?.toPar??'',window.__ccRW?.mode||'',s.adj,s.range].join('|')}
+function planSig(){const s=S();return[s.course.id,window.__ccGround?.sig(s.course.id)||'',s.tee,JSON.stringify(window.__ccDay||0),(s.clubs||[]).map(k=>k.id+':'+k.shots.length+':'+Math.round(k.carry*10)+':'+Math.round(k.total*10)+':'+Math.round((k.bias||0)*10)).join(','),window.__ccPlan?.A?.toPar??'',window.__ccRW?.mode||'',s.adj,s.range].join('|')}
 function paintPlan(){const s=S(),box=Q('#wsPlan'),L=liveNow();
   if(!s?.course){box.innerHTML='<p class="wsSub">Loading…</p>';return}
   if(L&&L.course===s.course.id){const done=L.holes.filter(h=>L.scores[h.n]!=null),tot=done.reduce((a,h)=>a+L.scores[h.n],0),tg=done.reduce((a,h)=>a+h.t,0);
