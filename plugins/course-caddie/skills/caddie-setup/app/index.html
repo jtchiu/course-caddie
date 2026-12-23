@@ -576,7 +576,7 @@ function holeData(){
   const f={water:[],sand:[],green:[],tee:[],fairway:[],trees:[]},src=c.features||synth(h),map={water:'water',bunker:'sand',green:'green',tee:'tee',fairway:'fairway',trees:'trees'};
   for(const[k,list]of Object.entries(src))for(const it of list){if(it.h&&it.h!==h.n)continue;const p=it.p||it;f[map[k]].push({p,b:bbox(p)})}
   const t0=Object.values(h.tees).reduce((a,b)=>dist(b,h.pin)>dist(a,h.pin)?b:a);
-  return S.cache={key,h,f,generic:!c.features,line:[t0,...h.line.slice(1)]};
+  return S.cache={key,h,f,generic:!c.features,line:[t0,...h.line.slice(1)],woods:woodsFor(c,h,f)};
 }
 function synth(h){/* generic straight hole from scorecard yards */
   const L=dist(h.line[0],h.pin),g=h.pin,poly=(cx,cy,rx,ry)=>Array.from({length:20},(_,i)=>[cx+rx*Math.cos(i/20*6.283),cy+ry*Math.sin(i/20*6.283)]);
@@ -591,19 +591,24 @@ function rot(v,a){return[v[0]*Math.cos(a)-v[1]*Math.sin(a),v[0]*Math.sin(a)+v[1]
    grown tree of about 75 ft; full swings peak near 27 yds whatever the club (Trackman), so only the top of the flight clears one. Traced trees only: a guess never blocks. */
 const TREEH=25,APEX=27;
 function treeRay(B,H,deg){const k=B[0].toFixed(1)+','+B[1].toFixed(1);if(H.tr?.k!==k)H.tr={k,m:new Map()};let L=H.tr.m.get(deg);if(!L){L=[];const a=deg*Math.PI/180,x=Math.cos(a),y=Math.sin(a);
-  for(let d=40;d<=300;d+=5)if(H.f.trees.some(F=>inPoly([B[0]+x*d,B[1]+y*d],F)))L.push(d);H.tr.m.set(deg,L)}return L}
+  for(let d=40;d<=300;d+=5)if(H.woods.some(F=>inPoly([B[0]+x*d,B[1]+y*d],F)))L.push(d);H.tr.m.set(deg,L)}return L}
 function flyH(d,carry){const u=d/carry,t=u<.6?(.6-u)/.6:(u-.6)/.4;return APEX*Math.min(1,carry/150)*(1-t*t)}
 function treeHit(B,cp,H){const dx=cp[0]-B[0],dy=cp[1]-B[1],c=Math.hypot(dx,dy);for(const d of treeRay(B,H,Math.round(Math.atan2(dy,dx)*180/Math.PI))){if(d>=c)break;if(flyH(d,c)<TREEH)return[B[0]+dx*d/c,B[1]+dy*d/c]}return null}
+/* the tree outlines worth trusting for that: none on a course traced from a drawing or a picture (there dark green is also scrub and long grass),
+   and none on a hole whose own centre line runs 60 yds or more through them (a dogleg line may graze the corner) */
+function woodsFor(c,h,f){if(!c.features||c.geo==='imagery'||!f.trees.length)return[];const L=h.line;let n=0;
+  for(let i=1;i<L.length;i++){const s=dist(L[i-1],L[i]);for(let d=i===1?40:0;d<s;d+=5){const p=[L[i-1][0]+(L[i][0]-L[i-1][0])*d/s,L[i-1][1]+(L[i][1]-L[i-1][1])*d/s];if(f.trees.some(F=>inPoly(p,F))&&++n>=12)return[]}}
+  return f.trees}
 /* where a tee shot leaves the straight way to the pin through those trees, the next shot has to go round: count the way along the hole, plus a quarter stroke.
    Asked once per 6-yd square of the hole. */
 function wayIn(q,P,H){const k=P[0].toFixed(1)+','+P[1].toFixed(1);if(H.wy?.k!==k)H.wy={k,m:new Map()};const gx=Math.round(q[0]/6),gy=Math.round(q[1]/6),g=gx*100003+gy;let b=H.wy.m.get(g);
   if(b===undefined){const o=[gx*6,gy*6],D=dist(o,P),u=[(P[0]-o[0])/(D||1),(P[1]-o[1])/(D||1)];b=0;
-    if(D>40)for(let d=15;d<D-5;d+=5)if(flyH(d,D)<TREEH&&H.f.trees.some(F=>inPoly([o[0]+u[0]*d,o[1]+u[1]*d],F))){
+    if(D>40)for(let d=15;d<D-5;d+=5)if(flyH(d,D)<TREEH&&H.woods.some(F=>inPoly([o[0]+u[0]*d,o[1]+u[1]*d],F))){
       let best=1e9;for(let i=1,L=H.line;i<L.length;i++){const x=L[i-1],y=L[i],dx=y[0]-x[0],dy=y[1]-x[1],t=Math.max(0,Math.min(1,((o[0]-x[0])*dx+(o[1]-x[1])*dy)/(dx*dx+dy*dy||1))),c=[x[0]+dx*t,x[1]+dy*t];let w=dist(o,c)+dist(c,y);for(let j=i+1;j<L.length;j++)w+=dist(L[j-1],L[j]);best=Math.min(best,w)}
       b=Math.max(0,best-D)+.001;break}H.wy.m.set(g,b)}
   return b}
 function play(club,B,f,H,P,shots){
-  const r=[f[1],-f[0]];let tot=0,gr=0,tr=0,pn=0,fwy=0,db=0;const ends=[],left=[],par=H.h?.par||4,fly=par>3&&!H.generic&&H.f.trees.length>0&&atTee(B,H.h);
+  const r=[f[1],-f[0]];let tot=0,gr=0,tr=0,pn=0,fwy=0,db=0;const ends=[],left=[],par=H.h?.par||4,fly=par>3&&H.woods?.length>0&&atTee(B,H.h);
   for(const s of shots){
     const cp=[B[0]+f[0]*s.carry+r[0]*s.side,B[1]+f[1]*s.carry+r[1]*s.side];
     let ep=[B[0]+f[0]*s.total+r[0]*s.tside,B[1]+f[1]*s.total+r[1]*s.tside];
@@ -635,7 +640,7 @@ function optimize(){
   const wedges=FC.some(c=>isWedge(c.id))?FC.filter(c=>isWedge(c.id)):FC.slice(-2);/* partial swings with shortest clubs */
   const loft=wedges.reduce((a,w)=>w.total<a.total?w:a,wedges[0]);/* only the most lofted wedge is choked below about two thirds of its full shot */
   for(const w of wedges)if(D<w.total*0.92&&D>12&&(w===loft||D>=w.total*0.65)&&!CL.part.some(p=>p.base===w.id&&Math.abs(p.total-D)<=8)){const k=D/w.total;opts.push({...w,id:w.id+'p',name:w.name+' partial',fly:Math.round(w.carry*k),short:w.short+' ~'+Math.round(w.carry*k),partial:true,sample:w.sample.map(s=>{const ca=Math.max(1,w.carry*k+(s.carry-w.carry)*Math.max(k,.85));return{carry:ca,total:ca+Math.max(0,s.total-s.carry)*k,side:s.side*k,tside:s.tside*k}}),ell:scaleE(w.ell,k)});/* a feel partial keeps most of the full swing's distance spread: real half swings showed it */const L=opts[opts.length-1];if(L.partial)L.ell=ellipse(L.sample.map(s=>s.tside),L.sample.map(s=>s.total))}
-  const A=D>230?(onTee&&!H.generic&&H.f.trees.length?50:40):D>120?24:14,step=D>120?2:1,res=[];
+  const A=D>230?(onTee&&H.woods?.length?50:40):D>120?24:14,step=D>120?2:1,res=[];
   const run=(c,a,sm)=>{const f=rot(u,-a*Math.PI/180);return{...play(c,B,f,H,P,sm),a,f}},better=(o,b)=>!b||o.e<b.e-1e-9||(Math.abs(o.e-b.e)<1e-9&&Math.abs(o.a)<Math.abs(b.a));
   for(const c of opts){let best=null;const st=Math.max(1,Math.ceil(c.sample.length/45)),coarse=c.sample.filter((_,i)=>i%st==0);
     for(let a=-A;a<=A;a+=step){const o=run(c,a,coarse);if(better(o,best))best=o}
@@ -819,7 +824,7 @@ function teeHtml(res,H){if(H.h.par<4||!res.length||res[0].putt)return'';const on
   const rows=[dr,...alt].sort((a,b)=>a.e-b.e),pc=x=>Math.round(x*100)+'%',safe=alt.reduce((a,b)=>b.dbl<a.dbl?b:a);let w;
   if(dr.dbl-safe.dbl>=.05)w=`<b>Driver brings a double into play.</b> ${pc(dr.dbl)} chance of double bogey or worse, against ${pc(safe.dbl)} with ${esc(safe.club.name)}${dr.e<safe.e?`, though driver averages ${(safe.e-dr.e).toFixed(2)} strokes better. Take the safer club when a big number would hurt your round.`:`, and it scores worse on average too.`}`;
   else if(dr===rows[0])w=`<b>Driver is the play.</b> Best average${dr.dbl-safe.dbl>.01?' and only a little more double-bogey risk':' with no extra double-bogey risk'}.`;
-  else w=`<b>${esc(rows[0].club.name)} off the tee.</b> Saves ${(dr.e-rows[0].e).toFixed(2)} strokes over driver.`;
+  else{const t=full[0]===dr?rows[0]:full[0];w=`<b>${esc(t.club.name)} off the tee.</b> Saves ${(dr.e-t.e).toFixed(2)} strokes over driver.`};
   const lo=Math.min(...rows.map(r=>r.dbl));
   return`<div class="teeo"><div class="tt">Off the tee: driver or not</div><table><thead><tr><th>Club</th><th>Strokes</th><th>Fairway</th><th>Penalty</th><th>Trouble</th><th>Double+</th></tr></thead><tbody>${rows.map(r=>`<tr${r.club.id===S.sel?' class="sel"':''} data-c="${esc(r.club.id)}"><td><b>${esc(r.club.name)}</b></td><td>${r.e.toFixed(2)}</td><td>${pc(r.fw)}</td><td>${pc(r.pen)}</td><td>${pc(r.trouble)}</td><td${r.dbl-lo>=.05?' class="hot"':''}>${pc(r.dbl)}</td></tr>`).join('')}</tbody></table><div class="w">${w}</div></div>`}
 $('#rec').addEventListener('click',e=>{const tr=e.target.closest('.teeo tr[data-c]');if(tr){S.sel=tr.dataset.c;render()}});
@@ -1072,7 +1077,7 @@ function gpKey(){return [S.course.id,S.tee,S.adj,S.range,COND.temp,COND.firm,win
 function gpSig(key){let h=2166136261;const add=t=>{t=String(t);for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619)};
   add(key);add(JSON.stringify([S.course.holes,S.course.features||0]));for(const l of['green','fairway','rough','sand','trees'])for(const d of[2,6,12,25,45,70,100,140,190,250])add(E(l,d).toFixed(4));
   for(const c of[...(S.clubs||[]),...(S.wclubs||[])]){let a=0;c.sample.forEach((x,i)=>{a=(a*31+x.carry*7+x.total*11+x.side*13+x.tside*17+i)%1e9});add(c.id+a.toFixed(3))}
-  for(const f of[gpHole,gpAim,aimText0,optimize,lieK,lieClub,play,treeRay,treeHit,flyH,wayIn,lieAt,lieCell,pinCost,condF,condClub,ellipse])add(f);return(h>>>0).toString(36)}
+  for(const f of[gpHole,gpAim,aimText0,optimize,lieK,lieClub,play,treeRay,treeHit,flyH,wayIn,woodsFor,lieAt,lieCell,pinCost,condF,condClub,ellipse])add(f);return(h>>>0).toString(36)}
 function gpOne(n){const keep={hole:S.hole,ball:S.ball,pin:S.pin,aimAt:S.aimAt,sel:S.sel};CONDGP=true;/* a wind set against one shot is left out; a forecast or compass wind (js/weather.js) is turned for each hole */try{return gpHole(n)}finally{CONDGP=false;Object.assign(S,keep);S.cache=null}}
 function gpStart(key){const sig=gpSig(key);if(GP.part?.sig===sig)return GP.part;const old=S.clubs?.length&&(LS.get('gpPlans',[])||[]).find(x=>x.sig===sig);return GP.part={sig,rows:old?old.plan.slice():[]}}
 function gpEnd(key,P){GP.part=null;GP.cache={key,plan:P.rows};if(S.clubs?.length)try{LS.set('gpPlans',[{sig:P.sig,plan:P.rows},...(LS.get('gpPlans',[])||[]).filter(x=>x.sig!==P.sig)].slice(0,6))}catch(e){}return P.rows}
@@ -1105,7 +1110,7 @@ async function gpOpen(){const d=$('#gpDlg');GP.half=S.hole>9&&S.course.holes.len
   await gpLoadNotes(S.course.id);setTimeout(()=>{gpRender();d.scrollTop=0},20)}
 $('#planBtn').onclick=gpOpen;$('#planBtn2').onclick=gpOpen;
 window.__cc=Object.assign(window.__cc||{},{gpPlan,gpSoon,gpLoadNotes,gpOpen,GP,teeLen,LS,atTee,flyTxt});/* for js/round-plan.js */
-window.__cc=Object.assign(window.__cc,{optimize,condClubs,condF,COND,condUI});/* for js/research.js (desktop simulation) */
+window.__cc=Object.assign(window.__cc,{optimize,condClubs,condF,COND,condUI,aimText0});/* for js/research.js (desktop simulation) */
 $('#gpClose').onclick=()=>{const d=$('#gpDlg');d.close?d.close():d.removeAttribute('open');render()};
 $('#gpSeg').addEventListener('click',e=>{const b=e.target.closest('[data-half]');if(!b)return;GP.half=+b.dataset.half;gpRender();$('#gpDlg').scrollTop=0});
 /* ---------- boot ---------- */
@@ -1318,6 +1323,7 @@ render();
 <script src="js/home-putt.js"></script>
 <script src="js/course-game.js"></script>
 <script src="js/range-mix.js"></script>
+<script src="js/par4-plan.js"></script>
 <script src="js/shot-routine.js"></script>
 <script src="js/lesson-page.js"></script>
 <script src="js/four-weeks.js"></script>
