@@ -170,7 +170,7 @@ function sync(){busy=false;if(!mq.matches)return;const s=S(),body=Q('#mcBody'),r
   Q('#mcLog').textContent='Log this shot';
   const sel=R.find(r=>r.club.id===s.sel)||top,isTop=sel===top;
   const aim=isTop?(rec.querySelector('.aim')?.textContent||aimFor(top,D)):aimFor(sel,D);
-  const note=isTop?(top.manual?(top.e-top.bestE>0.005?`Your own aim costs ${(top.e-top.bestE).toFixed(2)} strokes`:'Your own aim, same as the best'):''):`${esc(top.club.name)} is best by ${(sel.e-top.e).toFixed(2)} strokes`;
+  const note=isTop?(top.manual?(top.e-top.bestE>0.005?`Your own aim costs ${(top.e-top.bestE).toFixed(2)} strokes`:'Your own aim, same as the best'):''):sel.e-top.e<.01?`Scores about the same as ${esc(top.club.name)}`:`${esc(top.club.name)} is best by ${(sel.e-top.e).toFixed(2)} strokes`;
   const L=sel.leave;
   const next=L?`<div class="mcNext"><span class="k">Then</span><b>${lv(L.mid)}</b><i>${rng(L)}</i>PINSLOT</div>`:'<div class="mcNext">PINSLOT</div>';
   const pin=`<button type="button" class="mcPin" data-wind aria-label="Pin ${esc(Q('#dPin').textContent)} yards. Wind and conditions" title="${f!=='–'&&b!=='–'?esc(f)+' front, '+esc(b)+' back':''}">Pin<b>${esc(Q('#dPin').textContent)}</b>${(()=>{const F=window.__cc?.condF?.();if(!F)return'';const pl=Math.round(D/(F.kw*F.kT));return Math.abs(pl-D)>=2?`<small class="mcPl">plays ${pl}</small>`:F.on?'':'<small class="mcPl">Set wind</small>'})()}</button>`;

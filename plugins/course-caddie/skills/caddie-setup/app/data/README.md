@@ -76,5 +76,6 @@ All under `data/users/<id>/lists/`; every document has `id` and `ts`.
 - `focuscheck`, id `<ISO week>`: the weekly check-in shown on the focus card: `week`, `date` (YYYY-MM-DD), `focus` (the focus document's id), `text` (2 to 4 short plain sentences), `by` (`app` or `claude`). A Claude chat can write it.
 - `homeputt` (js/home-putt.js): `date`, `line`, `short`, `pace` (0 to 10 each), `v` (total), `of` 30.
 - `coursegame` (js/course-game.js): `date`, `course`, `courseName`, `nine`, `v` of `of` shots that counted, `shots` `[{h, k, club, y, r}]` (hole; `tee`, `out`, `lay` or `app`; club; carry asked for; `ok`, `S`, `G`, `L`, `R`).
+- `rangemix` (js/range-mix.js): `date`, `course`, `courseName`, `n` balls, `sets` `[{h, par, yds, b, v}]` (hole the set comes from; `b` = three balls `{k, club, name, y, side, lo, hi, r}`: `tee`, `lay`, `app` or `wedge`, carry asked for, yards either side, carry window, result as in `coursegame` once TrackMan scored it; `v` = how many did their job, null when skipped), `v` of `of`, `src` (`tap`, `tm` or null while unscored), `tm` (id of the TrackMan session).
 - `routine` (js/shot-routine.js): `current` has `steps`; `<round id>` has `ticks` `{hole: 1|0}` for the three checked holes.
 - `lessons` (js/lesson-page.js): `date`, `coach`, `thought`, `said`, `drill`. Keep swing advice in line with the newest one.
