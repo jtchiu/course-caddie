@@ -169,8 +169,8 @@ document.addEventListener('click',e=>{if(e.target.closest('#mcMenuBtn'))sortMenu
 
 
 /* ---------- UI/UX audit (Dec 18) ----------
-   1. My bag on phones: one 7-screen page becomes four sections behind the same tab row My game uses
-      (Distances, Wedges, Grass days, Scoring curve). Wider screens keep the two-column page.
+   1. My bag on phones: one long page becomes five sections behind the same tab row My game uses
+      (Distances, Vs course, Wedges, Grass, Curve). Wider screens keep the two-column page.
    2. Method paragraphs: the first sentence stays, the rest folds behind "How this works" (window.__ccFold(el)
       for modules that draw their own). The text is still the module's: it is moved, never rewritten.
    3. Tables wider than their card: the first column stays put and the right edge fades while there is more. */
@@ -197,7 +197,7 @@ select:focus-visible,input[type=date]:focus-visible,input[type=time]:focus-visib
 .gnav button[hidden]{display:none}
 @media(max-width:900px){
  .bnav{display:flex}
- #bag[data-sec=dist] [data-b]:not([data-b=dist]),#bag[data-sec=wedges] [data-b]:not([data-b=wedges]),#bag[data-sec=grass] [data-b]:not([data-b=grass]),#bag[data-sec=curve] [data-b]:not([data-b=curve]){display:none!important}
+ #bag[data-sec=dist] [data-b]:not([data-b=dist]),#bag[data-sec=gap] [data-b]:not([data-b=gap]),#bag[data-sec=wedges] [data-b]:not([data-b=wedges]),#bag[data-sec=grass] [data-b]:not([data-b=grass]),#bag[data-sec=curve] [data-b]:not([data-b=curve]){display:none!important}
  #bag[data-sec] .wrap>.card[data-b]{margin-top:0!important}
  #bag[data-sec] .wrap>.card[data-b]~.card[data-b]{margin-top:16px!important}
  #bag .row select{max-width:100%}
@@ -208,7 +208,20 @@ select:focus-visible,input[type=date]:focus-visible,input[type=time]:focus-visib
  /* wide tables: the name column stays, the edge fades while there is more to the right */
  .scroll table.t th:first-child,.scroll table.t td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);box-shadow:1px 0 0 var(--line)}
  .scroll table.t tr.sel td:first-child{background:var(--soft)}
- #bagRows input.oc{min-height:44px}
+ #bagRows input.oc{min-height:44px;width:64px}
+ /* Dec 23: My bag was 4,700px on a phone. The numbers come first: with clubs loaded, the shot count and its method note go under the
+    cards and only on Distances; a shorter chart; one line a club (the course-shot count is in the note under the table) */
+ #bag:has(#bagRows tr) .wrap{display:flex;flex-direction:column}
+ #bag:has(#bagRows tr) .wrap>*{flex:none;min-width:0}
+ #bag:has(#bagRows tr) .wrap>h2{margin-bottom:0}
+ #bag:has(#bagRows tr) #bagSub{order:8;margin:18px 0 0}#bag:has(#bagRows tr) #bagSub+details.how{order:9}
+ #bag:has(#bagRows tr):not([data-sec=dist]) :is(#bagSub,#bagSub+details.how){display:none}
+ #bag .fig{min-height:320px}
+ #bagRows .pill{display:none}
+ #bagRows td{padding-block:2px}
+ #bag .bag .t :is(th,td){padding-inline:5px}#bag .bag .t :is(th:not(:first-child),td:first-child){white-space:normal}#bag .bag .t th{vertical-align:bottom}
+ #wmCard .t{width:100%;table-layout:fixed}#wmCard .t :is(th,td){padding-inline:3px;white-space:normal}#wmCard .t td{font-size:15px}
+ #wmPlan details.how{color:var(--ink);font-size:inherit}
  .scroll.ovf{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
 }
 </style>`);
@@ -230,13 +243,13 @@ function fold(el,o={}){if(!el||el.__fold)return;el.__fold=1;
     queueMicrotask(()=>{mo.takeRecords();busy=false})};
   const mo=new MutationObserver(run);mo.observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});run()}
 window.__ccFold=fold;
-const FOLDS=[['#bagSub'],['#gSub'],['#bag .bag .card>p.muted:not([id])'],['#grCard>p.muted'],['#grBody>p.muted',{all:1}],['#rlCard>p.muted'],['#wmSub'],['#curveSub'],['#curveNote'],
+const FOLDS=[['#bagSub'],['#gSub'],['#bag .bag .card>p.muted:not([id])'],['#grCard>p.muted'],['#grBody>p.muted',{all:1}],['#rlCard>p.muted'],['#gapCard>p.muted'],['#wmSub'],['#curveSub'],['#curveNote'],
   ['#rsSim p.rsM'],['#dimCard .dimMain>p.muted'],['#data .grid2 p.muted:not([id])'],['#gEmpty .empty-note'],['.mcCmp>p',{label:'How to read this'}]];
 function foldAll(){for(const [sel,o] of FOLDS)for(const el of QA(sel))if(!el.closest('details.how')&&el.textContent.trim().length>150)fold(el,o)}
 
 /* ---- My bag sections (phones) ---- */
-const SECS=[['dist','Distances'],['wedges','Wedges'],['grass','Grass days'],['curve','Scoring curve']];
-const BY={wmCard:'wedges',grCard:'grass',rlCard:'grass',curveCard:'curve'};
+const SECS=[['dist','Distances'],['gap','Vs course'],['wedges','Wedges'],['grass','Grass'],['curve','Curve']];
+const BY={gapCard:'gap',wmCard:'wedges',grCard:'grass',rlCard:'grass',curveCard:'curve'};
 function tagBag(){const w=Q('#bag .wrap');if(!w)return;
   for(const el of w.children){if(el.matches('h2,#bagSub,.bnav,details.how'))continue;const g=BY[el.id]||'dist';if(el.dataset.b!==g)el.dataset.b=g}
   const wm=Q('#wmCard'),tab=Q('.bnav [data-bsec=wedges]');if(tab){if(tab.hidden!==!!wm?.hidden)tab.hidden=!!wm?.hidden;if(tab.hidden&&Q('#bag').dataset.sec==='wedges')setBag('dist')}}
