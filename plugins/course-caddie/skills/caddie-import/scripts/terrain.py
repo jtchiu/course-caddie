@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""Real ground and tree heights for the 3D hole view (js/hole-3d.js) from public USGS lidar.
+"""Real ground and tree heights for the 3D hole view (js/hole-3d.js) from public lidar: USGS in the US, NRCan in Canada.
 
-  python3 -I terrain.py <courses.json> <course id> <out.json> --dem URL [URL...] --ept NAME [--pad 90] [--also id id]
+  python3 -I terrain.py <courses.json> <course id> <out.json> [--dem URL [URL...]] --ept NAME [--pad 90] [--also id id]
 
---dem  1 m bare-earth GeoTIFFs under https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/ (every tile the course touches)
+--dem  1 m bare-earth GeoTIFFs under https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/ (every tile the course touches, newest first)
+       leave it out where no 1 m tiles exist: the ground then comes from the point cloud's own ground points
 --ept  a point cloud under https://s3-us-west-2.amazonaws.com/usgs-lidar-public/ (only the top of the trees is read from it)
+--dsm  in place of --ept: surface GeoTIFFs with the tree tops in them. Canada has both, 1 m, under
+       https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/ (<tile>-mosaic-1m-dtm.tif for --dem, -dsm.tif here;
+       mosaic_tile_index.geojson in the bucket's root says which tile, in EPSG:3979)
+--bare ground only, for a survey older than the course: the app then draws the trees from the course map. --ept is not needed with --dem
+--clear drop trees standing on a mapped fairway, green or tee, for an old point cloud where some have since been cut down
 --also other courses on the same origin that share the file (the Bethpage courses)
 
 The course needs an origin (GPS) in courses.json. Needs: numpy rasterio pyproj laspy[lazrs].
-Output: {x0,y0,step,w,h,g0,ground,trees,src,flown}. x east / y north in yards, rows south to north. ground = centimetres above g0 (metres),
+Output: {x0,y0,step,w,h,g0,ground,trees (not with --bare),src,flown}. x east / y north in yards, rows south to north. ground = centimetres above g0 (metres),
 uint16; trees = height above the ground in half yards, uint8, 0 = open. Both are differenced along each row, deflated (raw) and base64ed.
 Then add the course id to TERRAIN in js/hole-3d.js.
 """
@@ -95,6 +101,26 @@ def dem(o, X, Y, urls):
     return G
 
 
+def bare(shape, bb, S, pts):
+    """Ground from the cloud's points classed as ground: the middle of each square, gaps (water, thick woods) filled from around them."""
+    x, y, z, c, _ = pts
+    ix, iy = np.round((x - bb[0]) / S).astype(int), np.round((y - bb[1]) / S).astype(int)
+    m = (ix >= 0) & (iy >= 0) & (ix < shape[1]) & (iy < shape[0]) & (c == 2)
+    A, n = np.zeros(shape), np.zeros(shape)
+    np.add.at(A, (iy[m], ix[m]), z[m])
+    np.add.at(n, (iy[m], ix[m]), 1)
+    assert (n > 0).mean() > .5, 'too few ground points here'
+    G, w = A / np.maximum(n, 1), (n > 0).astype(float)
+    full = w > 0
+    while (w == 0).any():
+        a, b = np.pad(G * w, 1), np.pad(w, 1)
+        box = lambda Q: sum(Q[1 + i:Q.shape[0] - 1 + i, 1 + j:Q.shape[1] - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1))
+        k = (w == 0) & (box(b) > 0)
+        G[k], w[k] = (box(a) / np.maximum(box(b), 1))[k], 1
+    print(f'ground from the point cloud, {full.mean():.0%} of squares measured')
+    return G
+
+
 def canopy(G, bb, S, pts):
     """Tallest thing over each square in metres. Roofs go: a lidar pulse goes partly through a tree (several returns), never through a roof."""
     x, y, z, c, n = pts
@@ -113,6 +139,28 @@ def canopy(G, bb, S, pts):
     return C
 
 
+def tops(o, gx, gy, S, ground, surface, k=4):
+    """The same from a surface model: tallest of k x k samples a square. Roofs go because they are smooth and tree tops are not."""
+    off = (np.arange(k) - (k - 1) / 2) * S / k
+    X, Y = np.meshgrid((gx[:, None] + off).ravel(), (gy[:, None] + off).ravel())
+    H = np.nan_to_num(dem(o, X, Y, surface) - dem(o, X, Y, ground))
+    curl = np.zeros(H.shape)
+    curl[1:-1, 1:-1] = np.abs(4 * H[1:-1, 1:-1] - H[:-2, 1:-1] - H[2:, 1:-1] - H[1:-1, :-2] - H[1:-1, 2:])
+    sq = lambda A: A.reshape(len(gy), k, len(gx), k)
+    C, rough = sq(H).max((1, 3)), np.median(sq(curl), (1, 3))
+    box = lambda A: sum(np.roll(np.roll(A, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9
+    C[(C < 2.5) | (C > 45) | (box(rough) < .35)] = 0
+    return C
+
+
+def inside(P, X, Y):
+    s = np.zeros(X.shape, bool)
+    for (x0, y0), (x1, y1) in zip(P, np.roll(P, 1, 0)):
+        if y0 != y1:
+            s ^= ((y0 > Y) != (y1 > Y)) & (X < (x1 - x0) * (Y - y0) / (y1 - y0) + x0)
+    return s
+
+
 def pack(A, dt):
     A = A.astype(dt)
     D = A.copy()
@@ -126,14 +174,18 @@ def main():
     p.add_argument('courses')
     p.add_argument('id')
     p.add_argument('out')
-    p.add_argument('--dem', nargs='+', required=True)
-    p.add_argument('--ept', required=True)
+    p.add_argument('--dem', nargs='*', default=[])
+    p.add_argument('--ept')
+    p.add_argument('--dsm', nargs='*', default=[])
+    p.add_argument('--bare', action='store_true')
+    p.add_argument('--clear', action='store_true')
     p.add_argument('--also', nargs='*', default=[])
     p.add_argument('--pad', type=float, default=90)
     p.add_argument('--step', type=float, default=4)
     p.add_argument('--src', default='USGS 3DEP lidar')
     p.add_argument('--flown', default='')
     a = p.parse_args()
+    assert a.ept or (a.dem and (a.dsm or a.bare)), 'give --ept, or --dem with --dsm or --bare'
     cs = [c for c in json.load(open(a.courses))['courses'] if c['id'] in [a.id] + a.also]
     o = cs[0]['origin']
     assert all(c['origin'] == o for c in cs), 'courses sharing a file need the same origin'
@@ -142,18 +194,30 @@ def main():
     x1, y1 = np.ceil(P.max(0) + a.pad)
     gx, gy = np.arange(x0, x1 + a.step, a.step), np.arange(y0, y1 + a.step, a.step)
     X, Y = np.meshgrid(gx, gy)
-    G = dem(o, X, Y, a.dem)
-    miss = np.isnan(G).mean()
-    assert miss < .02, f'{miss:.0%} of the course is outside these DEM tiles'
-    G = np.where(np.isnan(G), np.nanmin(G), G)
-    pts = cloud(a.ept, o, [x0 - 4, y0 - 4, x1 + 4, y1 + 4])
-    C = canopy(G, [x0, y0], a.step, pts)
+    pts = cloud(a.ept, o, [x0 - 4, y0 - 4, x1 + 4, y1 + 4]) if a.ept else None
+    if a.dem:
+        G = dem(o, X, Y, a.dem)
+        miss = np.isnan(G).mean()
+        assert miss < .02, f'{miss:.0%} of the course is outside these DEM tiles'
+        G = np.where(np.isnan(G), np.nanmin(G), G)
+    else:
+        G = bare(X.shape, [x0, y0], a.step, pts)
     g0 = float(np.floor(G.min()))
-    json.dump({'x0': float(x0), 'y0': float(y0), 'step': a.step, 'w': len(gx), 'h': len(gy), 'g0': g0,
-               'ground': pack(np.round((G - g0) * 100), '<u2'), 'trees': pack(np.round(C * YD * 2).clip(0, 255), 'u1'),
-               'src': a.src, 'flown': a.flown}, open(a.out, 'w'), separators=(',', ':'))
+    out = {'x0': float(x0), 'y0': float(y0), 'step': a.step, 'w': len(gx), 'h': len(gy), 'g0': g0, 'ground': pack(np.round((G - g0) * 100), '<u2'),
+           'src': a.src, 'flown': a.flown}
+    said = f'{a.id} {G.shape} ground {G.min():.1f} to {G.max():.1f} m'
+    if a.bare:
+        json.dump(out, open(a.out, 'w'), separators=(',', ':'))
+        return print(said, 'no trees')
+    C = canopy(G, [x0, y0], a.step, pts) if a.ept else tops(o, gx, gy, a.step, a.dem, a.dsm)
+    if a.clear:
+        for f in [f for c in cs for k in ('fairway', 'green', 'tee') for f in c['features'][k]]:
+            C[inside(np.array(f['p'], float), X, Y)] = 0
+    out['trees'] = pack(np.round(C * YD * 2).clip(0, 255), 'u1')
+    json.dump(out, open(a.out, 'w'), separators=(',', ':'))
     t = C[C > 0] * 3.281
-    print(a.id, G.shape, f'ground {G.min():.1f} to {G.max():.1f} m, trees on {len(t) / C.size:.0%}, median {np.median(t):.0f} ft, tallest 5% over {np.percentile(t, 95):.0f} ft, {os.path.getsize(a.out) // 1024} KB')
+    assert t.size, 'no trees found: is the course inside this point cloud?'
+    print(said + f', trees on {len(t) / C.size:.0%}, median {np.median(t):.0f} ft, tallest 5% over {np.percentile(t, 95):.0f} ft, {os.path.getsize(a.out) // 1024} KB')
 
 
 if __name__ == '__main__':

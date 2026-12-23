@@ -8,21 +8,22 @@
 const C=()=>window.__cc||{},S=()=>C().S,Q=s=>document.querySelector(s),K=window.__ccKit;if(!K||!window.__cc3)return;
 const esc=K.esc,still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* courses with measured heights: course id -> file and origin (a map with another origin has other coordinates) */
-const TERRAIN={woodside:'woodside','bethpage-black':'bethpage','bethpage-red':'bethpage','bethpage-blue':'bethpage','bethpage-green':'bethpage','bethpage-yellow':'bethpage','eisenhower-red':'eisenhower','eisenhower-blue':'eisenhower','harbor-links':'harbor-links',heartland:'heartland','oyster-bay':'oyster-bay','timber-point':'timber-point'};
+const TERRAIN={woodside:'woodside','bethpage-black':'bethpage','bethpage-red':'bethpage','bethpage-blue':'bethpage','bethpage-green':'bethpage','bethpage-yellow':'bethpage','eisenhower-red':'eisenhower','eisenhower-blue':'eisenhower','harbor-links':'harbor-links',heartland:'heartland','oyster-bay':'oyster-bay','timber-point':'timber-point',
+  douglaston:'douglaston','montauk-downs':'montauk-downs',centennial:'centennial',concordia:'concordia',ballyowen:'ballyowen','mount-airy':'mount-airy','jack-frost':'jack-frost','split-rock':'split-rock','mansion-ridge':'mansion-ridge','mountain-view':'mountain-view',riverwinds:'riverwinds','torrey-north':'torrey-north','cabot-karoo':'cabot-karoo','cypress-links':'cypress-links','rocky-point':'rocky-point',dunedin:'dunedin','glen-abbey':'glen-abbey'};
 const COL=['#ff6a1a','#2f5bff'],GUESS=21;/* GUESS: height in yards given to traced trees nobody measured */
 
 /* ---------- heights ---------- */
 const files=new Map();
 async function unpack(b64,T){const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),r=new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')));return new T(await r.arrayBuffer())}
 async function terrain(id){const f=TERRAIN[id];if(!f)return null;if(files.has(f))return files.get(f);
-  const r=await fetch(`data/terrain/${f}.json`);if(!r.ok)throw new Error('heights '+r.status);const j=await r.json(),g=await unpack(j.ground,Uint16Array),t=await unpack(j.trees,Uint8Array);
-  for(let y=0;y<j.h;y++)for(let x=1,i=y*j.w+1;x<j.w;x++,i++){g[i]+=g[i-1];t[i]+=t[i-1]}
+  const r=await fetch(`data/terrain/${f}.json`);if(!r.ok)throw new Error('heights '+r.status);const j=await r.json(),g=await unpack(j.ground,Uint16Array),t=j.trees?await unpack(j.trees,Uint8Array):null;/* no trees in the file: the survey is older than the course, only its ground still counts */
+  for(let y=0;y<j.h;y++)for(let x=1,i=y*j.w+1;x<j.w;x++,i++){g[i]+=g[i-1];if(t)t[i]+=t[i-1]}
   const o={...j,g,t};files.set(f,o);return o}
 /* ground height in yards at a map point; 0 everywhere without a survey */
 function groundOf(T){if(!T)return()=>0;const k=.01*1.09361;
   return(x,y)=>{const u=Math.max(0,Math.min(T.w-1.001,(x-T.x0)/T.step)),v=Math.max(0,Math.min(T.h-1.001,(y-T.y0)/T.step)),i=u|0,j=v|0,a=u-i,b=v-j,n=j*T.w+i,g=T.g;
     return k*((g[n]*(1-a)+g[n+1]*a)*(1-b)+(g[n+T.w]*(1-a)+g[n+T.w+1]*a)*b)}}
-function treeAt(T,x,y){if(!T)return 0;const i=Math.round((x-T.x0)/T.step),j=Math.round((y-T.y0)/T.step);return i<0||j<0||i>=T.w||j>=T.h?0:T.t[j*T.w+i]/2}
+function treeAt(T,x,y){if(!T?.t)return 0;const i=Math.round((x-T.x0)/T.step),j=Math.round((y-T.y0)/T.step);return i<0||j<0||i>=T.w||j>=T.h?0:T.t[j*T.w+i]/2}
 const inP=(p,F)=>{const b=F.b;if(p[0]<b[0]||p[0]>b[2]||p[1]<b[1]||p[1]>b[3])return false;let s=false;for(let i=0,P=F.p,j=P.length-1;i<P.length;j=i++){const a=P[i],c=P[j];if((a[1]>p[1])!==(c[1]>p[1])&&p[0]<(c[0]-a[0])*(p[1]-a[1])/(c[1]-a[1])+a[0])s=!s}return s};
 const segD=(p,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y)};
 const lineD=(p,L)=>{let m=1e9;for(let i=1;i<L.length;i++)m=Math.min(m,segD(p,L[i-1],L[i]));return m};
@@ -96,7 +97,7 @@ function why(a,b){const[x,y]=a.e<=b.e?[a,b]:[b,a],d=y.e-x.e,nx=esc(cap(low(x.clu
 /* finishes under a measured tree, when that tells another story than the traced outlines behind the trouble number */
 const under=r=>G?.T&&r.ends?.length?r.ends.filter(p=>treeAt(G.T,...p)>=4).length/r.ends.length:0;
 /* the tallest measured tree the middle shot has to fly over, and how high the ball is there */
-function overTrees(r){const T=G?.T;if(!T||!r)return'';const B=M.ball,f=r.f,c=r.club.carry,g=G.ground,gb=g(...B),e=g(B[0]+f[0]*c,B[1]+f[1]*c);let worst=null;
+function overTrees(r){const T=G?.T;if(!T?.t||!r)return'';const B=M.ball,f=r.f,c=r.club.carry,g=G.ground,gb=g(...B),e=g(B[0]+f[0]*c,B[1]+f[1]*c);let worst=null;
   for(let d=40;d<c-10;d+=4){const x=B[0]+f[0]*d,y=B[1]+f[1]*d,t=Math.min(...[-4,0,4].map(q=>treeAt(T,x+f[1]*q,y-f[0]*q)));if(t<7)continue;/* a tree has to stand right across the line: tee positions are only good to about 15 yds */const top=g(x,y)+t,z=gb+(e-gb)*d/c+C().flyH(d,c);if(!worst||z-top<worst.m)worst={m:z-top,d,t}}
   if(!worst)return'';const n=esc(cap(low(r.club.name)));
   return worst.m<0?`${n} meets a tree ${Math.round(worst.d)} yds out on its usual flight. That tree was measured at about ${feet(worst.t)} ft.`:`${n} clears the trees on its line by about ${feet(worst.m)} ft at the closest point, ${Math.round(worst.d)} yds out (tree about ${feet(worst.t)} ft).`}
@@ -111,7 +112,7 @@ function words(){const P=picks(),R=M.R.filter(r=>!r.putt);
     const un=P.filter(r=>under(r)>=r.trouble+.1);if(un.length)o+=`<p>Going by the measured trees, ${un.map(r=>`${pct(under(r))} of your ${esc(low(r.club.name))} shots`).join(' and ')} finish under a tree. The trouble number only counts the trees on the course map.</p>`}
   else o=`<p>${M.R[0]?.putt?'Your ball is on the green, so there is no full shot to show.':'Import your TrackMan sessions on the Data page to see your own shots fly here.'}</p>`;
   if(G){const up=G.ground(...M.pin)-G.ground(...M.ball),n=feet(Math.abs(up));
-    o+=G.T?`<p>The green is ${n<2?'level with':`${n} ft ${up>0?'above':'below'}`} your ball. The club numbers don't count this yet.</p><p class="muted">Ground and tree heights: ${esc(G.T.src)} (${esc(G.T.flown)}).</p>`
+    o+=G.T?`<p>The green is ${n<2?'level with':`${n} ft ${up>0?'above':'below'}`} your ball. The club numbers don't count this yet.</p><p class="muted">Ground${G.T.t?' and tree':''} heights: ${esc(G.T.src)} (${esc(G.T.flown)}).${G.T.t?'':' Tree heights are a guess.'}</p>`
     :`<p class="muted">${M.H.generic?'This hole is not mapped yet, so the shape is a plain one at the scorecard yardage.':G.lost?'The height survey did not load, so the ground is drawn flat.':`Drawn flat: there is no height survey for this course here yet.${M.H.f.trees.length?' Tree heights are a guess.':''}`}</p>`}
   Q('#h3I').innerHTML=o}
 function chips(R){const L=R.slice(0,7);for(const id of['Driver',...sel]){const r=R.find(x=>x.club.id===id);if(r&&!L.includes(r))L.push(r)}return L}
@@ -149,12 +150,12 @@ function build(T3,m,T){const g=groundOf(T),line=[m.H.h.tees[m.tee]||m.H.line[0],
     const w=new T3.Mesh(new T3.ShapeGeometry(new T3.Shape(F.p.map(p=>new T3.Vector2(p[0]-cx,p[1]-cy)))),wet);w.rotation.x=-Math.PI/2;w.position.y=z[z.length>>1]+.12;w.receiveShadow=true;scene.add(w)}
   /* trees: one for each measured crown, tallest first; without a survey, spaced through the traced woods */
   const near=line.concat([m.pin]),B=m.ball,first=picks()[0]?.f||[(m.pin[0]-B[0])/(Math.hypot(m.pin[0]-B[0],m.pin[1]-B[1])||1),(m.pin[1]-B[1])/(Math.hypot(m.pin[0]-B[0],m.pin[1]-B[1])||1)];let L=[];
-  if(T){const cell=[];for(let j=0;j<T.h;j++)for(let i=0;i<T.w;i++){const t=T.t[j*T.w+i]/2,x=T.x0+i*T.step,y=T.y0+j*T.step;if(t>=3.5&&x>x0&&x<x1&&y>y0&&y<y1)cell.push([x,y,t])}
+  if(T?.t){const cell=[];for(let j=0;j<T.h;j++)for(let i=0;i<T.w;i++){const t=T.t[j*T.w+i]/2,x=T.x0+i*T.step,y=T.y0+j*T.step;if(t>=3.5&&x>x0&&x<x1&&y>y0&&y<y1)cell.push([x,y,t])}
     cell.sort((p,q)=>q[2]-p[2]);const taken=new Set(),key=(i,j)=>i*4096+j;
     for(const[x,y,t]of cell){const i=Math.round((x-T.x0)/T.step),j=Math.round((y-T.y0)/T.step);if(taken.has(key(i,j)))continue;const r=Math.max(1,Math.round(t*.24/T.step));for(let p=-r;p<=r;p++)for(let q=-r;q<=r;q++)if(p*p+q*q<=r*r+.5)taken.add(key(i+p,j+q));L.push([x+(R()-.5)*2,y+(R()-.5)*2,t])}}
   else for(const F of f.trees)for(let x=Math.max(x0,F.b[0]);x<Math.min(x1,F.b[2]);x+=8)for(let y=Math.max(y0,F.b[1]);y<Math.min(y1,F.b[3]);y+=8){const p=[x+R()*6,y+R()*6];if(inP(p,F))L.push([...p,GUESS*(.8+R()*.35)])}
   const open=['fairway','green','sand','water','tee'];
-  L=L.filter(([x,y,t])=>{for(const q of open)for(const F of f[q])if(inP([x,y],F)&&(q!=='fairway'||!T))return false;/* leave a gap where the ball and the camera behind it stand: tee positions are only good to about 15 yds */
+  L=L.filter(([x,y,t])=>{for(const q of open)for(const F of f[q])if(inP([x,y],F)&&(q!=='fairway'||!T?.t))return false;/* leave a gap where the ball and the camera behind it stand: tee positions are only good to about 15 yds */
     const dx=x-B[0],dy=y-B[1],al=dx*first[0]+dy*first[1],off=Math.abs(-dx*first[1]+dy*first[0]);return!(al>-34&&al<14&&off<9)});
   if(L.length>1100){L=L.map(q=>[q,lineD(q,near)]).sort((p,q)=>p[1]-q[1]).slice(0,1100).map(q=>q[0])}
   const ico=(r,sy,dx,dy,dz)=>{const q=new T3.IcosahedronGeometry(1,1),p=q.attributes.position;for(let i=0;i<p.count;i++){const X=p.getX(i),Y=p.getY(i),Z=p.getZ(i),n=1+.12*Math.sin(X*7+Y*5+dx*9)*Math.cos(Z*6+dz*5);p.setXYZ(i,X*r*n+dx,Y*sy*n+dy,Z*r*n+dz);const w=.66+.34*Math.min(1,Math.max(0,(Y*sy+dy-.32)/.5));nor.push(X,Y,Z);shade.push(w,w,w)}return p.array},nor=[],shade=[];
