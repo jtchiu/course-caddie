@@ -64,7 +64,7 @@ const TOOLS=[
   ['Swing drift','How your club numbers move over time',card('practice','#sdCard'),'path face trackman']]],
  ['Clubs and distances',[
   ['Distances and dispersion','Carry, total and spread for every club',bag('dist','#bagRows'),'bag yardage'],
-  ['Range versus course','Where the range flatters you',bag('dist','#gapCard'),'gap'],
+  ['Range versus course','Where the range flatters you',bag('gap','#gapCard'),'gap'],
   ['Wedge matrix','Half, three-quarter and full wedge carries',bag('wedges','#wmCard'),'partial'],
   ['Grass-day distances','Carries measured on real grass',bag('grass','#grCard'),'mat'],
   ['Learn from a round','Turn logged shots into grass carries',bag('grass','#rlCard'),''],
