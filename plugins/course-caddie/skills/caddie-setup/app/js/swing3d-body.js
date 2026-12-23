@@ -42,7 +42,7 @@ function rig(p,J){const o={},gi=p.girth||{},g=(n,k=0)=>gi[n]?gi[n][k]:1,c0=[0,HI
     /* the shoulder moves on its own: the collarbone swings to where it was seen */
     const sh=p['sh'+q],c0=put(o.chest,J['cl'+s]),cr=sub(J['sh'+s],J['cl'+s]),cp=sub(sh,c0);o['cl'+s]=seg(J['cl'+s],base(cr,AX[1]),c0,base(cp,HT(.95)),wd*g('rib'),len(cp)/len(cr),wd*g('rib',1));const el=p['el'+q],G=J['gr'+s],GB=base(J['gy'+s],J['gx'+s]),fd=sub(add(p.grip,cd,sg*-.043),el);
     let hy2=add(fd,cd,-dot(fd,cd));/* the knuckles say how the wrist is set */if(p['pi'+q]){const kd=sub(mid(p['ha'+q],p['pi'+q]),p['wr'+q]),kp=add(kd,cd,-dot(kd,cd));if(len(kp)>.02)hy2=add(unit(hy2,[0,0,0]),unit(kp),.35)}const w0=sub(p.grip,P1);hy2=add(unit(hy2,[0,0,0]),unit(add(w0,cd,-dot(w0,cd)),[0,0,0]),.25*(1-cl(len(hy2)/.12,0,1)));const PB=(()=>{const Y=unit(hy2,back.map(v=>-v)),X=cd;return[X,Y,cross(X,Y)]})(),RG=(()=>{const X=J['gx'+s],Y=J['gy'+s];return[X,Y,cross(X,Y)]})();
-    o['ha'+s]=seg(G,RG,add(p.grip,cd,sg*-.043),PB,U,U);const wr=put(o['ha'+s],J['wr'+s]);
+    o['ha'+s]=seg(G,RG,add(p.grip,cd,sg*-.043),PB,U*g('ha'),U*g('ha'));const wr=put(o['ha'+s],J['wr'+s]);
     const ru=sub(J['el'+s],J['sh'+s]),rf=sub(J['wr'+s],J['el'+s]),rh2=unit(cross(ru,rf)),pu=sub(el,sh),pf=sub(wr,el),uu=unit(pu),uf=unit(pf),CB=base(HT(.9),sx),inC=v=>[0,1,2].map(i=>CB[0][i]*v[0]+CB[1][i]*v[1]+CB[2][i]*v[2]);
     const ref=carry(inC(rh2),inC(unit(ru)),uu),raw=cross(uu,uf),hin=unit(add(raw,ref,.18)),su=len(pu)/len(ru),sf=len(pf)/len(rf),hw=RG.map(b=>dot(b,rh2)),hh=[0,1,2].map(i=>PB[0][i]*hw[0]+PB[1][i]*hw[1]+PB[2][i]*hw[2]),hf=unit(add(hh,uf,-dot(hh,uf)),hin),hu=add(hin,uf,-dot(hin,uf));
     const rU=base(ru,rh2),rF=base(rf,rh2);o['ua1'+s]=seg(J['sh'+s],rU,sh,base(pu,mix(unit(ref),hin,.4)),U*g('ua'),su);o['ua2'+s]=seg(J['sh'+s],rU,sh,base(pu,hin),U*g('ua'),su);
@@ -53,16 +53,35 @@ function rig(p,J){const o={},gi=p.girth||{},g=(n,k=0)=>gi[n]?gi[n][k]:1,c0=[0,HI
     const st=len(pt)/len(rt),ss=len(ps)/len(rs),rT=base(rt,AX[0]),rS=base(rs,AX[0]),nT=v=>v.map(x=>-x);
     /* leg bones run downwards: turn their sideways hint with them */
     o['th1'+s]=seg(J['hi'+s],rT,hj,base(pt,mix(hx,k1,.45)),U*g('th1'),st,U*g('th1',1));o['th2'+s]=seg(J['hi'+s],rT,hj,base(pt,k1),U*g('th2'),st,U*g('th2',1));o['sh1'+s]=seg(J['kn'+s],rS,kn,base(ps,k1),U*g('sh1'),ss,U*g('sh1',1));o['sh2'+s]=seg(J['kn'+s],rS,kn,base(ps,mix(k1,fx,.6)),U*g('sh2'),ss,U*g('sh2',1));
-    const FB=(X,Z)=>{const z=unit(Z),x=unit(add(X,z,-dot(X,z)));return[x,cross(z,x),z]},fb=FB(fx,td);o['ft'+s]=seg(J['an'+s],FB(AX[0],m([.03,0,1])),an,fb,U,U);
-    const up=cl(-Math.asin(cl(td[1],-1,1))*.8-.05,0,.75),tz=add(td.map(v=>v*Math.cos(up)),fb[1],Math.sin(up));o['toe'+s]=seg(J['to'+s],FB(AX[0],m([.03,0,1])),put(o['ft'+s],J['to'+s]),FB(fx,tz),U,U)}
+    const FB=(X,Z)=>{const z=unit(Z),x=unit(add(X,z,-dot(X,z)));return[x,cross(z,x),z]},fb=FB(fx,td);o['ft'+s]=seg(J['an'+s],FB(AX[0],m([.03,0,1])),an,fb,U*g('ft'),U,U*g('ft',1));
+    const up=cl(-Math.asin(cl(td[1],-1,1))*.8-.05,0,.75),tz=add(td.map(v=>v*Math.cos(up)),fb[1],Math.sin(up));o['toe'+s]=seg(J['to'+s],FB(AX[0],m([.03,0,1])),put(o['ft'+s],J['to'+s]),FB(fx,tz),U*g('ft'),U,U*g('ft',1))}
   /* the places the outline fit moves: where the spine and the neck run now, and the top of the head */
   o.at={sp1:H(1/3),sp2:H(2/3),nk:n0,cr:put(o.head,[0,8.6,.55])};return o}
+/* ---------- points on the body's surface ----------
+   DOTS places spread evenly over the clothes, head and arms. Each one can push the skin around it in or out (metres), frame by frame, so
+   the figure takes the golfer's own outline: a sleeve that hangs, a loose shirt, a bent knee in wide trousers. near/share say which four
+   of them move a point of the skin; nor is the way out. */
+const DOTS=240;
+function surface(){if(man.surf)return man.surf;const P=man.pos,n=P.length/3,I=man.idx,key=new Map(),id=new Int32Array(n),N=[];
+  for(let i=0;i<n;i++){const k=P[i*3].toFixed(3)+','+P[i*3+1].toFixed(3)+','+P[i*3+2].toFixed(3);if(!key.has(k)){key.set(k,N.length);N.push([0,0,0])}id[i]=key.get(k)}
+  for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,x=cross([P[b]-P[a],P[b+1]-P[a+1],P[b+2]-P[a+2]],[P[c]-P[a],P[c+1]-P[a+1],P[c+2]-P[a+2]]);for(const q of[a,b,c]){const m=N[id[q/3]];m[0]+=x[0];m[1]+=x[1];m[2]+=x[2]}}
+  const nor=new Float32Array(n*3);for(let i=0;i<n;i++)nor.set(unit(N[id[i]]),i*3);
+  /* fingers and eyes stay as they are */
+  const free=new Float32Array(n);for(let i=0;i<n;i++){let w=0;for(let k=0;k<4;k++)if(/^ha/.test(man.bones[man.si[i*4+k]]))w+=man.sw[i*4+k]/255;free[i]=1-w}for(const[name,a,m]of man.parts)if(name==='eye')free.fill(0,a,a+m);
+  const can=[];for(let i=0;i<n;i++)if(free[i]>.9)can.push(i);const far=new Float32Array(n).fill(1e9),at=[];let q=can.reduce((b,i)=>P[i*3+1]>P[b*3+1]?i:b,can[0]),gap=0;
+  while(at.length<DOTS){at.push(q);let m=-1,w=q;for(const i of can){const d=(P[i*3]-P[q*3])**2+(P[i*3+1]-P[q*3+1])**2+(P[i*3+2]-P[q*3+2])**2;if(d<far[i])far[i]=d;if(far[i]>m){m=far[i];w=i}}q=w;gap=Math.sqrt(m)}
+  /* a leg is not moved by the other leg, nor the front of a limb by its back */
+  const near=new Uint8Array(n*4),share=new Float32Array(n*4),r=gap*.75,side=i=>/^(th|sh|ft|toe|ua|fa)/.test(man.bones[man.si[i*4]])?Math.sign(P[i*3]):0;
+  for(let i=0;i<n;i++){const L=[];for(let k=0;k<DOTS;k++){const a=at[k],d=Math.hypot(P[i*3]-P[a*3],P[i*3+1]-P[a*3+1],P[i*3+2]-P[a*3+2]);if(d>gap*2.2||side(i)*side(a)<0)continue;const f=nor[i*3]*nor[a*3]+nor[i*3+1]*nor[a*3+1]+nor[i*3+2]*nor[a*3+2],w=Math.exp(-d*d/(2*r*r))*cl(.15+f,0,1);if(w>1e-4)L.push([w,k])}L.sort((a,b)=>b[0]-a[0]);let s=0;const M=L.slice(0,4);for(const x of M)s+=x[0];M.forEach((x,k)=>{near[i*4+k]=x[1];share[i*4+k]=x[0]/s*free[i]})}
+  return man.surf={n:DOTS,at,nor,near,share,gap}}
+/* the resting body with its surface pushed in and out by puff (metres a dot) */
+function swell(puff,out){const s=surface(),P=man.pos,n=P.length/3;for(let i=0;i<n;i++){let d=0;for(let k=i*4;k<i*4+4;k++)if(s.share[k])d+=s.share[k]*puff[s.near[k]];d/=U;out[i*3]=P[i*3]+s.nor[i*3]*d;out[i*3+1]=P[i*3+1]+s.nor[i*3+1]*d;out[i*3+2]=P[i*3+2]+s.nor[i*3+2]*d}return out}
 /* look: 'you' (dressed) or 'goal' (one see-through colour) */
 function make(T,look,o={}){if(!man)throw Error('golfer not loaded');const goal=look==='goal',G=new T.Group(),bin=[],M=(c,r=.8,m=0)=>{const x=goal?new T.MeshStandardMaterial({color:o.color||0x35d07f,roughness:.55,transparent:true,opacity:o.opacity||.42,emissive:o.color||0x35d07f,emissiveIntensity:.28,depthWrite:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:60}):new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});bin.push(x);return x};
   const steel=M(0xc7ccd1,.3,.85),grip=goal?steel:M(0x1c1f22,.9),head=goal?steel:M(0x3a3f45,.35,.7),body=goal?steel:M(0xffffff,.82);
   /* the see-through figure first fills the depth buffer, so its own far side never shines through */
   let pre=null;if(goal){pre=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:60});bin.push(pre)}
-  const g=new T.BufferGeometry(),n=man.pos.length/3;g.setAttribute('position',new T.BufferAttribute(man.pos,3));g.setIndex(new T.BufferAttribute(man.idx,1));g.setAttribute('skinIndex',new T.BufferAttribute(man.si,4));g.setAttribute('skinWeight',new T.BufferAttribute(man.sw,4,true));
+  const g=new T.BufferGeometry(),n=man.pos.length/3,own=man.pos.slice(),PA=new T.BufferAttribute(own,3);let was=null;g.setAttribute('position',PA);g.setIndex(new T.BufferAttribute(man.idx,1));g.setAttribute('skinIndex',new T.BufferAttribute(man.si,4));g.setAttribute('skinWeight',new T.BufferAttribute(man.sw,4,true));
   if(man.nor)g.setAttribute('normal',new T.BufferAttribute(man.nor,3));else{g.computeVertexNormals();man.nor=g.attributes.normal.array}
   if(!goal){const c=new Float32Array(n*3),k=new T.Color();for(const[name,a,m]of man.parts){k.set(COL[name]);for(let i=a;i<a+m;i++){c[i*3]=k.r;c[i*3+1]=k.g;c[i*3+2]=k.b}}g.setAttribute('color',new T.BufferAttribute(c,3));body.vertexColors=true}body.side=T.DoubleSide;
   const bones=man.bones.map(()=>{const b=new T.Bone();b.matrixAutoUpdate=b.matrixWorldAutoUpdate=false;return b}),sk=new T.Skeleton(bones,bones.map(()=>new T.Matrix4())),skin=mat=>{const m=new T.SkinnedMesh(g,mat);m.frustumCulled=false;m.bind(sk,new T.Matrix4());G.add(m);return m};
@@ -71,7 +90,9 @@ function make(T,look,o={}){if(!man)throw Error('golfer not loaded');const goal=l
   const shaft=place(limb(T,.0045,.006,steel)),gp=place(limb(T,.0115,.0135,grip)),kind=/driver|wood/i.test(o.club||'')?'wood':/putter/i.test(o.club||'')?'putter':'iron';
   const chg=kind==='wood'?new T.SphereGeometry(.058,20,14):new T.BoxGeometry(.085,.045,kind==='putter'?.03:.014);if(kind==='wood')chg.scale(1,.58,.9);const ch=place(new T.Mesh(chg,head));ch.castShadow=!goal;
   const mt=new T.Matrix4(),X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3();
-  function set(p){const r=rig(p,man.joints);p.at=r.at;man.bones.forEach((k,i)=>{const{m,t}=r[k];bones[i].matrixWorld.set(m[0][0],m[0][1],m[0][2],t[0],m[1][0],m[1][1],m[1][2],t[1],m[2][0],m[2][1],m[2][2],t[2],0,0,0,1)});
+  function set(p){const r=rig(p,man.joints);p.at=r.at;if(p.puff!==was){was=p.puff;if(was)swell(was,own);else own.set(man.pos);PA.needsUpdate=true}
+    if(was&&!goal){/* where the dots are now, and which way they face */const s=surface();p.dots=s.at.map(i=>{const m=r[man.bones[man.si[i*4]]],v=[0,0,0],d=[0,0,0];for(let k=0;k<4;k++){const w=man.sw[i*4+k]/255;if(!w)continue;const q=put(r[man.bones[man.si[i*4+k]]],[own[i*3],own[i*3+1],own[i*3+2]]);for(let c=0;c<3;c++)v[c]+=q[c]*w}for(let a=0;a<3;a++)for(let b=0;b<3;b++)d[a]+=m.m[a][b]*s.nor[i*3+b];return[v,unit(d)]})}
+    man.bones.forEach((k,i)=>{const{m,t}=r[k];bones[i].matrixWorld.set(m[0][0],m[0][1],m[0][2],t[0],m[1][0],m[1][1],m[1][2],t[1],m[2][0],m[2][1],m[2][2],t[2],0,0,0,1)});
     const d=unit(sub(p.clubhead,p.butt)),e=add(p.butt,d,Math.min(.27,len(sub(p.clubhead,p.butt))*.6));aim(T,gp,e,p.butt);aim(T,shaft,p.clubhead,e);
     /* the clubhead points away from the golfer's hands' far side: at address, towards the ball */
     Y.set(-d[0],-d[1],-d[2]);const s=unit(sub(p.shL,p.shT)),fw=cross(s,unit(sub(mid(p.shL,p.shT),mid(p.hipL,p.hipT))));X.set(...fw);X.addScaledVector(Y,-X.dot(Y));if(X.lengthSq()<1e-4)X.set(0,0,1);X.normalize();Z.crossVectors(X,Y);mt.makeBasis(X,Y,Z);ch.quaternion.setFromRotationMatrix(mt);ch.position.set(...p.clubhead).addScaledVector(X,.03);
@@ -91,5 +112,5 @@ async function stage(host,{bg=true}={}){const[T]=await Promise.all([window.__cc3
   c.addEventListener('webglcontextrestored',()=>{want=true});
   s.dispose=()=>{s.dead=true;cancelAnimationFrame(raf);ro.disconnect();sc.traverse(x=>{x.geometry?.dispose();if(x.material)[].concat(x.material).forEach(m=>{m.map?.dispose();m.dispose()})});r.dispose();r.forceContextLoss?.();c.remove()};
   return s}
-window.__cc3Body={make,stage,limb,aim,load,rig,put,axes:{SHO,HIP}};
+window.__cc3Body={make,stage,limb,aim,load,rig,put,surface,swell,axes:{SHO,HIP}};
 })();
