@@ -29,6 +29,7 @@ const TOOLS=[
   ['Simulate','Thousands of rounds from your own shots, four strategies compared',{ok:()=>!!W.__ccResearch,run:()=>W.__ccResearch.open('sim')},'monte carlo strategy driver safe'],
   ['Game plan card','Clubs and aims for all the holes on one card',{ok:()=>!!C().gpOpen,run:()=>C().gpOpen()},'yardage book'],
   ['Par 4s, 340 to 400 yards','Tee club, what it leaves and the next club, hole by hole',api('__ccPar4'),'mid par 4 plan driver hybrid'],
+  ['Hole in 3D','Fly the hole and see two clubs’ shots land on it',api('__cc3Hole'),'three d flyover terrain trees driver iron'],
   ['Trips','Rounds, tees and plans for a golf trip',api('__ccTrip'),'travel tampa'],
   ['Ready to play','What to load and check before you tee off',api('__ccReady'),'checklist offline signal gps']]],
  ['Your round',[
@@ -63,6 +64,8 @@ const TOOLS=[
  ['Swing',[
   ['Work on this','Your swing thoughts and drills',card('practice','#sfCard'),'fix focus'],
   ['Swing notes','Videos, pictures and what they show',card('practice','#swCard'),'video'],
+  ['Swing in 3D','Your swing before and after the change, and on your videos',api('__cc33'),'three d model shadow head still overlay video'],
+  ['Clubface and path','Turn the face and see where the ball goes',api('__cc3Face'),'three d impact trackman open closed slice hook'],
   ['Swing drift','How your club numbers move over time',card('practice','#sdCard'),'path face trackman']]],
  ['Clubs and distances',[
   ['Distances and dispersion','Carry, total and spread for every club',bag('dist','#bagRows'),'bag yardage'],
@@ -72,6 +75,7 @@ const TOOLS=[
   ['Learn from a round','Turn logged shots into grass carries',bag('grass','#rlCard'),''],
   ['Scoring curve','Strokes to hole out from every distance',bag('curve','#curveCard'),'expected']]],
  ['Putting and greens',[
+  ['Putting stroke in 3D','A steady stroke next to the one behind your misses',api('__cc3Putt'),'three d putter head still'],
   ['Putting log','Makes and three-putts by distance',card('putting','#pCard'),''],
   ['Putting and short game numbers','Against golfers of your handicap',card('putting','#sgnCard'),'up and down chip'],
   ['Green notes','Slope, grain and speed you wrote down',card('putting','#gnCard'),'read']]],

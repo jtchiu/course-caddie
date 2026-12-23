@@ -70,6 +70,10 @@ GPS only works on a course that has an `origin` [lat, lon] and holes in its yard
 8. **Save.** `fit` also writes `WORK/docs.json`: one document. Write it with `db_write` op `set` at `data/users/<id>/<path_suffix>`. A built-in course is saved as the golfer's own copy (`u-map-<course id>`, `from` = the built-in id, name ending "(my map)"), which the app uses in place of the built-in; their own course keeps its id. The course gets `origin`, `center`, `geo: "imagery"` and a note with the imagery credit (Esri, Maxar, Earthstar Geographics).
 9. **Tell them** how far off to expect (about 10-15 yds on greens from picks at zoom 17), which holes were guessed, and to run **Check GPS** from the phone menu at the course: it shows the hole and yards the app thinks they are on. `python3 -I scripts/sat_map.py where WORK/course_geo.json LAT LON` does the same check here for any point.
 
+## Real ground and tree heights for the 3D view
+
+The 3D hole view (`js/hole-3d.js`) uses measured heights where `data/terrain/` has a file for the course, and draws the rest flat. `scripts/terrain.py` makes a file from public USGS lidar for a US course that has an `origin`; its header has the command. Find the 1 m ground tiles by listing `StagedProducts/Elevation/1m/Projects/` on `prd-tnm.s3.amazonaws.com`, and a point cloud for the tree tops on `s3-us-west-2.amazonaws.com/usgs-lidar-public`. Then add the course to `TERRAIN` in `js/hole-3d.js` and to the file list in caddie-setup. If the trees stand across a hole line or on a green, the course map is off there, not the survey.
+
 ## Forecast for a round (wind and weather)
 
 The app turns a forecast into every pick: wind speed and direction for the hour each hole is played, turned against that shot's direction on the course map (into, helping or across changes hole by hole), plus temperature, and soft ground after rain. A page can't call a weather service itself, so you fetch the forecast and write it to their data. Courses need a map lined up with GPS (`origin` in the course); on others the wind is left out and the app says so.

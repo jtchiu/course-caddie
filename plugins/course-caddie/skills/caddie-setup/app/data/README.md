@@ -57,6 +57,10 @@ One document per course and hole, id `<courseId>_<hole>` (a private map copy use
 
 One document per swing, written by the app (js/swing-notes.js, critique by js/swing-coach.js) or by the caddie-swing skill: `date`, `club`, `view` (`dtl`, `fo` or text), `say` (the golfer's own words), `summary`, `media` = list of `{id, type: video|image, name}` where the file is the artifact asset `/_blob/<id>`, `tm` (TrackMan medians for the club: `shots, face, path, f2p, attack, miss`), `thoughts` = one or two `{say, pos, why}` (short feels; js/swing-focus.js merges them across clubs), `strengths` and `findings` = lists of `{pos, t, text, better, conf, cue, box, marks}` (`cue` = a few words shown on the video at `t`; `box` = `[x0,y0,x1,y1]` to zoom to; `marks` = list of `{k: line|arrow|ring, p: [x0,y0,x1,y1], want}` drawn on that frozen frame by js/swing-overlay.js, all fractions of the whole frame, `want` = the goal; `t` = seconds into the video, `conf` = `likely` when TrackMan backs it, else `watch`), `fix`, `drills` = list of `{name, how, goal, for}`, `drill` (the first of them), `next`, `limits`, `clip` (id of the video that was read), `by`, `ts`. Swings waiting for a critique have `media` but no `fix` or `findings`.
 
+## data/users/<id>/lists/swing3d
+
+The 3D swing (js/swing3d.js). `<swing note id>` = the body in that note's video, read on the golfer's own device by js/swing3d-track.js: `v`, `hand`, `flip` (left-handed or mirrored clip, stored turned round), `club`, `clip` (the video's asset id), `times` {address, top, impact, finish} in seconds, `views` {fo, dtl} with one row of body points per frame (format at the top of js/swing3d-core.js). About 120 KB each, so the app reads one at a time. `goal-<club>` = the swing and the change that new swings with that club are held against: `club`, `note`, `move` (an id from MOVES in js/swing3d-core.js), `ts`. In a swing note, `move` on a finding or a thought names the change the 3D model shows for it.
+
 ## data/users/<id>/lists/swingdrift
 
 One swing analysis per document, unchanged from the Course Caddie MCP server (`save_swing_analysis`), read by js/swing-drift.js. Main fields: `id`, `date`, `club`, `view` (`dtl` or `fo`), `segments` = list of `{segment, phase, observed, baseline, direction, drift (0 to 3), confidence, t, tm_link}`, `priority`, `fix`, `drill`.
@@ -69,6 +73,9 @@ Double check (js/double-check.js), one document per round, id `<date>_<courseId>
 A round scored in the app is a `lists/liverounds` document with `scores` `{hole: strokes}` and, when they were tapped, `putts` `{hole: putts}`, `miss` `{hole: {f, g, b, x}}` (tee shot, green, greenside bunker, penalty; same words as a photo round below), `fp` `{hole: first putt in feet}` and, from the par-3 card, `green` `{hole: hit|short|long|left|right}`. A green in regulation is score minus putts at par minus two or better. A first-putt distance is also saved as a putting-log document.
 
 A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}` and `miss` `{hole: {f, g, c, b, x}}` (fairway and green: `hit`, `left`, `right`, `short`, `long`; chips, greenside sand shots, penalties; blanks on the card are left out). The photo is not stored. A course without a map gets the id `x-<name>`.
+
+## Heights for the 3D view
+`data/terrain/<file>.json` (js/hole-3d.js says which courses use which): ground and tree heights on a grid in the course's yard frame, from USGS lidar, made by caddie-import's `terrain.py`. No golfer data.
 
 ## Practice that follows one weakness
 All under `data/users/<id>/lists/`; every document has `id` and `ts`.
