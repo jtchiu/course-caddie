@@ -80,6 +80,7 @@ function render(){const c=ensure();if(!c)return;const b=$('#swBody'),wk=week(),d
     <p class="swmsg" role="status">${esc(W.msg[id]||'')}</p>
     <div class="swrow">${n.drill||(n.drills||[]).length?`<label class="swck"><input type="checkbox" data-swdone="${esc(id)}"${on?' checked':''}> Did ${(n.drills||[]).length>1?'these drills':'this drill'} this week</label>`:''}
       ${W.coach&&media(n).length?busy?'<button class="btn" type="button" data-swstop>Stop</button>':`<button class="btn${crit?'':' pri'}" type="button" data-swcrit${W.busy?' disabled':''}>${crit?'New critique':'Critique my swing'}</button>`:''}
+      ${window.__cc33&&clipOf(n)?`<button class="btn" type="button" data-see3d="">See it in 3D</button>`:''}
       ${W.assets?`<button class="btn" type="button" data-swmore${W.busy?' disabled':''}>Add video or picture</button>`:''}
       <button class="btn" type="button" data-swdel${busy?' disabled':''}>Delete note</button></div>
     ${n.limits?`<p class="swlim">${esc(n.limits)}</p>`:''}</div>`}).join('')
@@ -101,7 +102,7 @@ function addUi(){const h=$('#swAdd');if(!h||!W.assets)return;
     <input type="file" id="swMoreF" accept="video/*,image/*" multiple hidden aria-label="Add video or picture">`}
   $('#swGo').hidden=!W.coach;$('#swJust').textContent=W.coach?'Just add':'Add';$('#swGo').disabled=$('#swJust').disabled=!!W.busy;
   $('#swForm').hidden=!W.form;$('#swOpen').hidden=W.form;$('#swOpen').setAttribute('aria-expanded',String(W.form))}
-function openForm(){const have=(window.__cc?.S?.clubs||[]).map(c=>c.id),L=have.length?have:CLUBS;
+function openForm(){const have=(window.__cc?.S?.clubs||[]).map(c=>c.id),L=[...(have.length?have:CLUBS).filter(c=>c!=='Putter'),'Putter'];
   $('#swClub').innerHTML=L.map(c=>`<option value="${esc(c)}">${esc(club(c))}</option>`).join('');if(L.includes('7Iron'))$('#swClub').value='7Iron';
   $('#swDate').value=$('#swDate').max=today();W.form=true;addUi();$('#swFiles').focus()}
 
@@ -189,7 +190,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest?.('#swCard 
   else if('swdel'in d){const n=W.notes.find(x=>x.id===id),M=n?media(n):[];if(!n||!sure(t,M.length?'Tap again to delete note and files':'Tap again to delete'))return;
     if(M.length){if(!W.assets){tell(id,'The files can\'t be deleted from here right now. Try again with a signal.');return}
       try{for(const m of M)await W.assets.delete(m.id)}catch(err){console.warn('swing file delete',err);tell(id,'The files were not all deleted, so the note is still here. Try again.');return}}
-    W.notes=W.notes.filter(x=>x.id!==id);cache();render();
+    W.notes=W.notes.filter(x=>x.id!==id);cache();render();window.__cc33?.forget(id);
     if(W.db)try{await col().doc(id).delete()}catch(err){console.warn('swing delete',err)}}});
 document.addEventListener('submit',e=>{if(e.target.id!=='swForm')return;e.preventDefault();if(!W.busy)add([...$('#swFiles').files],W.coach&&e.submitter?.id!=='swJust')});
 document.addEventListener('change',e=>{if(e.target.id==='swMoreF')addMore(e.target.dataset.id,[...e.target.files])});
@@ -198,7 +199,7 @@ document.addEventListener('error',e=>{const t=e.target,b=t.closest?.('#swCard .s
 document.addEventListener('change',async e=>{const id=e.target.dataset?.swdone;if(!id)return;const wk=week(),L=new Set(W.done[wk]||[]);
   e.target.checked?L.add(id):L.delete(id);W.done[wk]=[...L];cache();
   if(W.db)try{await W.db.collection(`data/users/${W.uid}/lists/swingdone`).doc(wk).set({week:wk,ids:W.done[wk]})}catch(err){console.warn('swing done save',err)}});
-render();
+render();window.addEventListener('cc:swing3d',render);
 (async()=>{try{if(!window.claude?.use)return;const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;const uid=await user.id();if(!uid)return;
   W.db=db;W.uid=uid;const ss=await db.collection(`data/users/${uid}/lists/swing`).get();
   W.notes=ss.docs.map(d=>({...(d.data()||{}),id:d.id}));

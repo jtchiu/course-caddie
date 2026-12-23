@@ -40,8 +40,8 @@ function render(){const at=$('#gBody');if(!at||!S())return;let c=$('#sfCard');co
     <p class="muted sfn">${F.thoughts.length>1?'Take one of these to the course, not both.':'One thought is enough on the course.'} Keep the drills for the range.</p>`:''}
     ${F.drills.length?`<h4>Drills</h4>${F.drills.map(d=>`<div class="sfd"><b>${esc(d.name)}.</b> ${esc(d.how)}${goalList(d).map(g=>`<div class="muted">Goal${esc(g)}</div>`).join('')}</div>`).join('')}`:''}
     ${face.length?`<p class="sfn num">Face within 2° of the target now: ${esc(list(face))}.</p>`:''}
-    ${video?`<button class="btn" type="button" id="sfSee" data-id="${esc(video.id)}" style="margin-top:12px">Show me on my video</button>`:''}`}
+    ${video?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${window.__cc33?`<button class="btn pri" type="button" data-see3d="" data-note3="${esc(video.id)}">See it in 3D</button>`:''}<button class="btn" type="button" id="sfSee" data-id="${esc(video.id)}">Show me on my video</button></div>`:''}`}
 document.addEventListener('click',e=>{const b=e.target.closest('#sfSee');if(b)S()?.show(b.dataset.id)});
-for(const ev of['cc:swing','cc:plan'])window.addEventListener(ev,render);
+for(const ev of['cc:swing','cc:plan','cc:swing3d'])window.addEventListener(ev,render);
 render();setTimeout(render,4000);/* the TrackMan sessions load after the notes */
 })();

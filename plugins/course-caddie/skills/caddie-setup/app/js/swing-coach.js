@@ -93,6 +93,8 @@ function moments(T,gap){const slack=Math.max(.12,gap*.6),a=T.top+(T.impact-T.top
   return[[T.address,T.takeaway,(T.takeaway+T.top)/2,T.top-(T.top-T.takeaway)*.15,T.top,T.finish],d.slice(0,6),d.slice(6)]}
 
 /* ---------- step 2: the critique ---------- */
+/* the changes js/swing3d-core.js can show */
+const MOVE={head:'keep the head still',tall:'do not drop the head coming down',arms:'arms stop with the chest, shorter top',hips:'hips do not move towards the ball',sway:'turn without sliding the hips back',turn:'bigger shoulder turn',posture:'keep the forward bend',lead:'long lead arm',shift:'hips forward by impact'};
 const VN={fo:'face on',dtl:'down the line'};
 function prompt({club,note,d,what,last}){return`You are an experienced golf coach. Critique this golfer's swing with a ${club||'club they did not name'}, using the pictures and their own TrackMan numbers. Speak to the golfer as "you", in short plain sentences. Be honest and specific: say what is good, what to improve, and which drills to do.
 
@@ -115,20 +117,20 @@ RULES
 Reply with only this JSON:
 {"summary":"two sentences: the main thing this swing and the numbers say together",
 "strengths":[{"pos":"impact","t":3.4,"text":"what is good and worth keeping"}],
-"findings":[{"pos":"top","t":2.9,"view":"fo","cue":"what to do, at most 6 words","text":"what you see, and what it does to the ball","better":"what to do instead, in one sentence","conf":"likely"}],
-"thoughts":[{"say":"a feel to think of while swinging, at most 6 words","pos":"top","why":"what it changes, in one short sentence"}],
+"findings":[{"pos":"top","t":2.9,"view":"fo","cue":"what to do, at most 6 words","text":"what you see, and what it does to the ball","better":"what to do instead, in one sentence","move":"arms","conf":"likely"}],
+"thoughts":[{"say":"a feel to think of while swinging, at most 6 words","pos":"top","move":"arms","why":"what it changes, in one short sentence"}],
 "fix":"the one thing to work on first, and why it comes first",
 "drills":[{"name":"short name","how":"steps, balls and speed","goal":"a target they can count","for":"which finding it fixes"}],
 "next":"what to film next time to check this",
 "limits":"what these pictures could not show"}
-"pos" is one of address, takeaway, top, downswing, impact, finish. "view" is the camera angle that shows it best: fo or dtl. "cue" is shown on the video at "t". 1 to 2 thoughts, most useful first: things to feel or do, not results. 1 to 2 strengths, 2 to 4 findings, 2 to 3 drills.`}
+"pos" is one of address, takeaway, top, downswing, impact, finish. "view" is the camera angle that shows it best: fo or dtl. "cue" is shown on the video at "t". "move" picks what the 3D model changes, or null when none fits: ${Object.entries(MOVE).map(([k,v])=>`${k} = ${v}`).join(', ')}. 1 to 2 thoughts, most useful first: things to feel or do, not results. 1 to 2 strengths, 2 to 4 findings, 2 to 3 drills.`}
 const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 function readCritique(j,dur){if(!j||typeof j!=='object')return null;
-  const it=(x,more)=>{const text=str(x&&x.text,500);if(!text)return null;const o={text};if(POS.includes(x.pos))o.pos=x.pos;if(dur&&typeof x.t==='number'&&x.t>=0&&x.t<=dur)o.t=Math.round(x.t*100)/100;return Object.assign(o,more(x))};
+  const it=(x,more)=>{const text=str(x&&x.text,500);if(!text)return null;const o={text};if(POS.includes(x.pos))o.pos=x.pos;if(MOVE[x.move])o.move=x.move;if(dur&&typeof x.t==='number'&&x.t>=0&&x.t<=dur)o.t=Math.round(x.t*100)/100;return Object.assign(o,more(x))};
   const L=(a,n,f)=>(Array.isArray(a)?a:[]).map(f).filter(Boolean).slice(0,n);
   const out={summary:str(j.summary,600),strengths:L(j.strengths,2,x=>it(x,()=>({}))),
     findings:L(j.findings,4,x=>it(x,y=>{const o={conf:y.conf==='likely'?'likely':'watch'},b=str(y.better,400),c=str(y.cue,60);if(b)o.better=b;if(c)o.cue=c;if(y.view==='fo'||y.view==='dtl')o.view=y.view;return o})),
-    thoughts:L(j.thoughts,2,x=>{const say=str(x&&x.say,60);if(!say)return null;const o={say,why:str(x.why,240)};if(POS.includes(x.pos))o.pos=x.pos;return o}),
+    thoughts:L(j.thoughts,2,x=>{const say=str(x&&x.say,60);if(!say)return null;const o={say,why:str(x.why,240)};if(POS.includes(x.pos))o.pos=x.pos;if(MOVE[x.move])o.move=x.move;return o}),
     fix:str(j.fix,500),drills:L(j.drills,3,x=>{const how=str(x&&x.how,700);return how?{name:str(x.name,80)||'Drill',how,goal:str(x.goal,240),for:str(x.for,200)}:null}),next:str(j.next,300),limits:str(j.limits,400)};
   return out.summary&&(out.findings.length||out.fix)?out:null}
 
