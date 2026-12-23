@@ -70,6 +70,9 @@ A round scored in the app is a `lists/liverounds` document with `scores` `{hole:
 
 A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}` and `miss` `{hole: {f, g, c, b, x}}` (fairway and green: `hit`, `left`, `right`, `short`, `long`; chips, greenside sand shots, penalties; blanks on the card are left out). The photo is not stored. A course without a map gets the id `x-<name>`.
 
+## Heights for the 3D view
+`data/terrain/<file>.json` (js/hole-3d.js says which courses use which): ground and tree heights on a grid in the course's yard frame, from USGS lidar, made by caddie-import's `terrain.py`. No golfer data.
+
 ## Practice that follows one weakness
 All under `data/users/<id>/lists/`; every document has `id` and `ts`.
 - `focus` (js/four-weeks.js), id `<start>_<skill>`: `skill` (`home`, `lag`, `gate`, `ladder`, `wedge`, `updn`, `course`), `start`, `end` (28 days on), `why`, `status` (`on`, `done`, `stopped`), `scores` `[{d, v, of, src}]` (day, made, out of, id of the session it came from), `result` `{k: up|same|down|few, a, b}` once finished. The verdict pools the first seven days against the last week and later.

@@ -1110,7 +1110,7 @@ async function gpOpen(){const d=$('#gpDlg');GP.half=S.hole>9&&S.course.holes.len
   await gpLoadNotes(S.course.id);setTimeout(()=>{gpRender();d.scrollTop=0},20)}
 $('#planBtn').onclick=gpOpen;$('#planBtn2').onclick=gpOpen;
 window.__cc=Object.assign(window.__cc||{},{gpPlan,gpSoon,gpLoadNotes,gpOpen,GP,teeLen,LS,atTee,flyTxt});/* for js/round-plan.js */
-window.__cc=Object.assign(window.__cc,{optimize,condClubs,condF,COND,condUI,aimText0});/* for js/research.js (desktop simulation) */
+window.__cc=Object.assign(window.__cc,{optimize,condClubs,condF,COND,condUI,aimText0,flyH,ellPts});/* for js/research.js (desktop simulation) */
 $('#gpClose').onclick=()=>{const d=$('#gpDlg');d.close?d.close():d.removeAttribute('open');render()};
 $('#gpSeg').addEventListener('click',e=>{const b=e.target.closest('[data-half]');if(!b)return;GP.half=+b.dataset.half;gpRender();$('#gpDlg').scrollTop=0});
 /* ---------- boot ---------- */
@@ -1324,6 +1324,8 @@ render();
 <script src="js/course-game.js"></script>
 <script src="js/range-mix.js"></script>
 <script src="js/par4-plan.js"></script>
+<script src="js/three-load.js"></script>
+<script src="js/hole-3d.js"></script>
 <script src="js/shot-routine.js"></script>
 <script src="js/lesson-page.js"></script>
 <script src="js/four-weeks.js"></script>

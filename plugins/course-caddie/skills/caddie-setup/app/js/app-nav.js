@@ -29,6 +29,7 @@ const TOOLS=[
   ['Simulate','Thousands of rounds from your own shots, four strategies compared',{ok:()=>!!W.__ccResearch,run:()=>W.__ccResearch.open('sim')},'monte carlo strategy driver safe'],
   ['Game plan card','Clubs and aims for all the holes on one card',{ok:()=>!!C().gpOpen,run:()=>C().gpOpen()},'yardage book'],
   ['Par 4s, 340 to 400 yards','Tee club, what it leaves and the next club, hole by hole',api('__ccPar4'),'mid par 4 plan driver hybrid'],
+  ['Hole in 3D','Fly the hole and see two clubs’ shots land on it',api('__cc3Hole'),'three d flyover terrain trees driver iron'],
   ['Trips','Rounds, tees and plans for a golf trip',api('__ccTrip'),'travel tampa'],
   ['Ready to play','What to load and check before you tee off',api('__ccReady'),'checklist offline signal gps']]],
  ['Your round',[
