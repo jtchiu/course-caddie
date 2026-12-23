@@ -77,14 +77,27 @@ const C=__cc3Swing,B=__cc3Body,H=__cc3Shape;CLIP
  for(const v in tr.views){const M=masks[v]={box:[.2,.45,.8,.95],mw:180,mh:150,f:[]},L=C.lens(S,tr,v);for(const f of S.frames){H.skin(man,B.rig({...f,girth:G},man.joints),V);M.f.push({t:f.t,m:H.draw(man.idx,V,H.cam(L,tr.views[v],M,f.t).at,180,150).map(x=>x?255:0)})}}
  const plain=await H.refine({track:tr,masks,club:'7Iron',rounds:0}),q=await H.refine({track:tr,masks,club:'7Iron',rounds:7});const T={...tr,solved:JSON.parse(JSON.stringify(H.pack(q)))},N=C.build(T,{club:'7Iron'}),u=H.unpack(T.solved);
  const far=Math.max(...Object.keys(q.J).filter(j=>u.J[j]).flatMap(j=>q.J[j].map((p,i)=>Math.hypot(...p.map((x,k)=>x-u.J[j][i][k]))))),e=H.edge(Uint8Array.from({length:81},(_,i)=>i%9>2&&i%9<6&&i>26&&i<54?255:0),9,9);
- console.log(JSON.stringify({before:plain.fill,after:q.fill,th:q.girth.th2,far,edge:[e[40],e[37]],sp:!!N.frames[3].sp1&&N.fill===q.fill,ok:N.frames.every(f=>f.sp1.every(isFinite)&&f.clubhead.every(isFinite))}))})()'''.replace('CLIP', JS[JS.index('const ease='):JS.index('const still=')])
+ console.log(JSON.stringify({before:plain.fill,after:q.fill,th:q.girth.th2,far,edge:[e[40],e[37]],sp:!!N.frames[3].sp1&&N.fill===q.fill,dots:(q.puff||[[]])[0].length,puff:JSON.stringify(u.puff)===JSON.stringify(q.puff),raw:q.raw,ok:N.frames.every(f=>f.sp1.every(isFinite)&&f.clubhead.every(isFinite))}))})()'''.replace('CLIP', JS[JS.index('const ease='):JS.index('const still=')])
 r = subprocess.run(['node', '-e', OUT, APP], capture_output=True, text=True)
 assert r.returncode == 0, r.stderr
 w = json.loads(r.stdout)
 print(r.stdout.strip())
-assert w['after'] > w['before'] + .05 and w['after'] > .88, 'the outline pulls the figure onto the golfer'
-assert 1.1 < w['th'][0] < 1.5 and w['far'] < .002 and w['sp'] and w['ok']
+assert w['after'] > w['before'] + .02 and w['after'] > .95, 'the outline pulls the figure onto the golfer'
+assert 1.1 < w['th'][0] < 1.5 and w['far'] < .002 and w['dots'] == 240 and w['puff'] and w['sp'] and w['ok']
 assert abs(w['edge'][0] + 1.5) < .01 and abs(w['edge'][1] - 1.5) < .51, 'distance to the edge, minus inside'
+
+HEAD = r'''
+/* the face is guessed on the wrong side after the ball is gone: the head must still turn once, smoothly, and end up looking at the target */
+const A=process.argv[1];for(const f of['fit','core'])require(A+'/js/swing3d-'+f+'.js');const C=__cc3Swing,FT=__cc3Fit;CLIP
+const tr=clip(),P=tr.times;for(const v in tr.views)for(const r of tr.views[v].f)if(r[0]>P.impact+.1){const c=p=>1+4*C.PTS.indexOf(p),m=(r[c(7)]+r[c(8)])/2,s=r[0]>P.impact+.3?-1:1;r[c(0)]=m+s*200}
+const q=FT.fit(tr,{club:.89}),dir=i=>{const m=q.J.eaL[i].map((x,k)=>(x+q.J.eaT[i][k])/2),d=q.J.nose[i].map((x,k)=>x-m[k]),l=Math.hypot(...d);return d.map(x=>x/l)};let most=0;for(let i=1;i<q.t.length;i++)most=Math.max(most,Math.acos(Math.min(1,dir(i).reduce((s,x,k)=>s+x*dir(i-1)[k],0)))*57.3);
+const near=t=>q.t.reduce((b,x,i)=>Math.abs(x-t)<Math.abs(q.t[b]-t)?i:b,0);console.log(JSON.stringify({most,start:dir(near(P.address)),end:dir(near(P.finish))}))'''.replace('CLIP', JS[JS.index('const ease='):JS.index('const still=')])
+r = subprocess.run(['node', '-e', HEAD, APP], capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+h = json.loads(r.stdout)
+print(r.stdout.strip())
+assert h['most'] < 25, 'the head never flips from one frame to the next'
+assert h['start'][1] < -.5 and h['end'][0] > .9, 'down at the ball, then at the target'
 
 page, nav, skill, coach = read('index.html'), read('js/app-nav.js'), open(os.path.join(os.path.dirname(APP), 'SKILL.md'), encoding='utf8').read(), read('js/swing-coach.js')
 order = ['js/kit.js', 'js/three-load.js', 'js/swing3d-fit.js', 'js/swing3d-core.js', 'js/swing3d-body.js', 'js/swing3d-shape.js', 'js/swing3d-track.js', 'js/swing3d.js', 'js/swing3d-putt.js', 'js/swing3d-face.js', 'js/app-nav.js']

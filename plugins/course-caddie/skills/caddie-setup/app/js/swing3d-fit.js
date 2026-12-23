@@ -28,6 +28,29 @@ function project(c,i,p){const R=c.R||(c.R=rows(c)),d=[p[0]-PIV[0],p[1]-PIV[1],p[
 function solve3(m,b){const[a,d,e,f,g,h]=m,A=f*h-g*g,B=e*g-d*h,C=d*g-e*f,D=a*A+d*B+e*C;return[(A*b[0]+B*b[1]+C*b[2])/D,(B*b[0]+(a*h-e*e)*b[1]+(d*e-a*g)*b[2])/D,(C*b[0]+(d*e-a*g)*b[1]+(a*f-d*d)*b[2])/D]}
 function gauss(v,sig){const n=v.length,r=Math.ceil(sig*3),o=new Array(n);for(let i=0;i<n;i++){let a=0,b=0;for(let j=Math.max(0,i-r);j<=Math.min(n-1,i+r);j++){const g=Math.exp(-((j-i)**2)/(2*sig*sig));a+=g*v[j];b+=g}o[i]=a/b}return o}
 
+/* ---------- which way the head points ----------
+   After the ball is gone the face is dark, or turned away from the camera behind the golfer, and the pose model still guesses a nose there.
+   Loose points then turn the head inside out. So the head is one solid piece that turns smoothly: a camera only gets a say on the face
+   while the face can be seen from it, and through the finish the golfer comes up to look at the target. X to the lead ear, Y up, Z out of the nose. */
+const SKULL={eaL:[.075,0,0],eaT:[-.075,0,0],nose:[0,-.022,.11],eyL:[.0315,.022,.09],eyT:[-.0315,.022,.09],moL:[.025,-.055,.085],moT:[-.025,-.055,.085]};
+/* the turn nearest to a 3 by 3 matrix */
+function turnTo(m){let a=m.map(r=>r.slice());for(let k=0;k<30;k++){const[p,q,r]=a,c=[[q[1]*r[2]-q[2]*r[1],q[2]*r[0]-q[0]*r[2],q[0]*r[1]-q[1]*r[0]],[r[1]*p[2]-r[2]*p[1],r[2]*p[0]-r[0]*p[2],r[0]*p[1]-r[1]*p[0]],[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]]],d=p[0]*c[0][0]+p[1]*c[0][1]+p[2]*c[0][2];if(!(d>1e-9))return null;const g=k<6?Math.cbrt(1/d):1;let e=0;a=a.map((w,i)=>w.map((x,j)=>{const y=.5*(g*x+c[i][j]/d/g);e+=Math.abs(y-x);return y}));if(e<1e-7)break}return a}
+function heads(track,q,putt){const X=q.J,T=q.t,n=T.length,P=track.times,KS=Object.keys(SKULL).filter(j=>X[j]),views=Object.keys(q.cams);if(!X.eaL||!X.nose||!P)return q;
+  const obs={};for(const v of views){const V=track.views[v];if(!V)continue;obs[v]={};for(const j of KS){const m=j in MORE,L=m?V.more:V.f;if(!L||L.length<5)continue;const c=m?1+3*MP.indexOf(MORE[j]):1+4*PTS.indexOf(NAME[j]),w=m?2:3;let b=1;obs[v][j]=T.map(t=>{while(b<L.length-1&&L[b][0]<t)b++;const k=cl((t-L[b-1][0])/((L[b][0]-L[b-1][0])||1),0,1),g=d=>L[b-1][c+d]*(1-k)+L[b][c+d]*k;return[g(0)/10,g(1)/10,(g(w)/100)**3]})}}
+  const C=T.map((_,i)=>[0,1,2].map(k=>(X.eaL[i][k]+X.eaT[i][k])/2)),ps=T.map(t=>putt?0:ease(t,P.impact+(P.finish-P.impact)*.05,P.impact+(P.finish-P.impact)*.85)),END=[[0,-.05,.99875],[0,.99875,.05],[-1,0,0]];
+  /* rows of a turn = world x, y, z; columns = the head's own directions. At the end the face looks at the target, a touch down */
+  const mul=(R,p)=>R.map(r=>r[0]*p[0]+r[1]*p[1]+r[2]*p[2]),start=[[1,0,0],[0,.42,-.9075],[0,.9075,.42]];/* looking down at the ball */
+  const way=T.map((_,i)=>turnTo(start.map((r,a)=>r.map((x,b)=>x*(1-ps[i])+END[a][b]*ps[i])))||END);let R=way.map(r=>r);
+  for(let it=0;it<50;it++){const M=T.map(()=>[[0,0,0],[0,0,0],[0,0,0]]),put=(m,A,w)=>{for(let a=0;a<3;a++)for(let b=0;b<3;b++)m[a][b]+=w*A[a][b]};
+    for(let i=0;i<n;i++){for(const v in obs){const c=q.cams[v],B=c.R||(c.R=rows(c)),k=project(c,i,C[i])[2],face=B[2][0]*R[i][0][2]+B[2][1]*R[i][1][2]+B[2][2]*R[i][2][2],see=ease(face,-.25,.25);let W=0,u=0,z=0,s=[0,0,0];const L=[];
+        for(const j of KS){const o=obs[v][j]&&obs[v][j][i];if(!o)continue;const ear=j[0]==='e'&&j[1]==='a',w=o[2]*(ear?.35+.65*see:see)*(j==='nose'?1.5:1);if(w<.01)continue;L.push([j,o[0],o[1],w]);W+=w;u+=w*o[0];z+=w*o[1];for(let a=0;a<3;a++)s[a]+=w*SKULL[j][a]}
+        if(L.length<2)continue;for(const[j,x,y,w]of L){const t=SKULL[j].map((a,b)=>a-s[b]/W),r=mul(R[i],t),dep=B[2][0]*r[0]+B[2][1]*r[1]+B[2][2]*r[2],a=(x-u/W)/k,b=-(y-z/W)/k,e=Math.hypot(a-(B[0][0]*r[0]+B[0][1]*r[1]+B[0][2]*r[2]),b-(B[1][0]*r[0]+B[1][1]*r[1]+B[1][2]*r[2])),g=w/(.015*.015)/(1+(e/.03)**2)*(1-.5*ps[i]);
+          for(let h=0;h<3;h++){const p=B[0][h]*a+B[1][h]*b+B[2][h]*dep;for(let d=0;d<3;d++)M[i][h][d]+=g*p*t[d]}}}
+      put(M[i],way[i],300*Math.min(1,ps[i]*5));if(i)put(M[i],R[i-1],250);if(i<n-1)put(M[i],R[i+1],250)}
+    R=M.map((m,i)=>turnTo(m)||R[i])}
+  for(let k=0;k<2;k++){const G=[0,1,2].map(a=>[0,1,2].map(b=>gauss(R.map(r=>r[a][b]),1.6)));R=R.map((r,i)=>turnTo(G.map(a=>a.map(b=>b[i])))||r)}
+  for(const j of KS)X[j]=R.map((r,i)=>mul(r,SKULL[j]).map((x,k)=>x+C[i][k]));q.solid=1;return q}
+
 function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.views[v]?.f?.length>4);if(!views.length||!P)return null;
   const more=views.some(v=>track.views[v].more?.length>4),NM=more?{...NAME,...MORE}:NAME,J=[...Object.keys(NM),'club'],BONES=more?[...BONES0,...BONES1]:BONES0;
   const main=track.views[views[0]],T=main.f.map(f=>f[0]),n=T.length,two=views.length>1,near=t=>T.reduce((b,x,i)=>Math.abs(x-t)<Math.abs(T[b]-t)?i:b,0),iA=near(P.address),iT=near(P.top),iI=near(P.impact),iF=near(P.finish),slow=(P.impact-P.top)/.27;
@@ -126,8 +149,8 @@ function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.
   const res={t:T,J:X,cams,two,club:Lc,bones:Object.fromEntries(BONES.map((b,k)=>[b[0]+b[1],L[k]])),clubSeen,err};
   /* more passes with the golfer's outline: rows[i][joint] = [[{n, d, w, on:[[joint, share]], at}, share], ...] */
   res.look=o=>{out=o;aim(false);measure();return res};
-  res.more=(o,passes=10)=>{out=o;for(const j of INNER)X[j]=X[j]||o.rest[j].map(p=>[...p]);for(let s=0;s<passes;s++)sweep(1.2,4);for(const v of views)cams[v].R=rows(cams[v]);score();return res};
-  return res}
-const api={fit,project,rows,NAME,MORE,MP,INNER,BONES:BONES0};
+  res.more=(o,passes=10)=>{out=o;for(const j of INNER)X[j]=X[j]||o.rest[j].map(p=>[...p]);for(let s=0;s<passes;s++)sweep(1.2,4);for(const v of views)cams[v].R=rows(cams[v]);heads(track,res,o.putt);score();return res};
+  return heads(track,res,o.putt)}
+const api={fit,heads,project,rows,NAME,MORE,MP,INNER,BONES:BONES0};
 (typeof window!=='undefined'?window:globalThis).__cc3Fit=api;
 })();
