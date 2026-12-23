@@ -51,6 +51,30 @@ function heads(track,q,putt){const X=q.J,T=q.t,n=T.length,P=track.times,KS=Objec
   for(let k=0;k<2;k++){const G=[0,1,2].map(a=>[0,1,2].map(b=>gauss(R.map(r=>r[a][b]),1.6)));R=R.map((r,i)=>turnTo(G.map(a=>a.map(b=>b[i])))||r)}
   for(const j of KS)X[j]=R.map((r,i)=>mul(r,SKULL[j]).map((x,k)=>x+C[i][k]));q.solid=1;return q}
 
+/* ---------- smooth motion ----------
+   A body speeds up and slows down gradually; what jumps from frame to frame is the reading. line() draws the smoothest path near a row of
+   numbers: k = how stiff, per frame, w = how sure each number is (it bends towards an even change of speed, so real speed stays) */
+function line(v,k,w){const n=v.length;if(n<6)return v.slice();const D=[-1,3,-3,1],B=3,A=Array.from({length:n},()=>new Float64Array(B+1)),b=new Float64Array(n);for(let i=0;i<n;i++){const q=w?w[i]:1;A[i][0]=q;b[i]=q*v[i]}
+  for(let i=0;i+3<n;i++){const s=Math.min(k[i],k[i+1],k[i+2],k[i+3]);for(let a=0;a<4;a++)for(let c=a;c<4;c++)A[i+a][c-a]+=s*D[a]*D[c]}
+  for(let i=0;i<n;i++){for(let j=1;j<=B&&i+j<n;j++){const f=A[i][j]/A[i][0];for(let c=j;c<=B;c++)A[i+j][c-j]-=f*A[i][c];b[i+j]-=f*b[i]}}
+  const x=new Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let j=1;j<=B&&i+j<n;j++)s-=A[i][j]*x[i+j];x[i]=s/A[i][0]}return x}
+/* stiff while the body moves slowly, looser through the downswing and the strike */
+const stiff=(T,P,slow,fast)=>{const d=P.impact-P.top;return T.map(t=>{const a=ease(t,P.top-d*.1,P.top+d*.35)*(1-ease(t,P.impact+d*.35,P.impact+d*1.1));return Math.exp(Math.log(slow)*(1-a)+Math.log(fast)*a)})};
+const LOOSE=/^(el|wr|ha|pi|tm)/;
+function steady(track,q){if(!q)return q;const X=q.J,T=q.t,P=track.times,n=T.length;if(!P||n<8)return q;const body=stiff(T,P,60,3),hand=stiff(T,P,40,.25),off={},hold=X.grip.map(p=>p.slice());
+  /* fingers ride on the hands: smooth where they are on the hand, not where they are in the room */
+  for(const j in X)if(/^(ha|pi|tm|wr)/.test(j))off[j]=X[j].map((p,i)=>p.map((x,c)=>x-hold[i][c]));
+  const run=(L,k)=>[0,1,2].map(c=>line(L.map(p=>p[c]),k)),back=a=>T.map((_,i)=>a.map(l=>l[i]));
+  X.grip=back(run(X.grip,hand));for(const j in X){if(j==='grip'||j==='club'||off[j])continue;X[j]=back(run(X[j],LOOSE.test(j)?hand:body))}
+  const o=stiff(T,P,60,4);for(const j in off){const a=back(run(off[j],o));X[j]=a.map((p,i)=>p.map((x,c)=>x+X.grip[i][c]))}
+  /* the club turns about the hands: its angle on the plane it swings in, and how far it leaves that plane */
+  if(X.club&&q.clubSeen){const D=X.club.map((p,i)=>{const d=p.map((x,c)=>x-hold[i][c]),l=Math.hypot(...d)||1;return d.map(x=>x/l)}),N=[0,0,0];for(let i=1;i<n;i++)if(T[i]>P.top&&T[i]<P.impact+(P.impact-P.top)*.6){const a=D[i-1],b=D[i];N[0]+=a[1]*b[2]-a[2]*b[1];N[1]+=a[2]*b[0]-a[0]*b[2];N[2]+=a[0]*b[1]-a[1]*b[0]}const l=Math.hypot(...N);
+    if(l>.5){const z=N.map(x=>x/l),h=Math.hypot(z[0],z[2])>.2?[z[2],0,-z[0]]:[1,0,0],hl=Math.hypot(...h),x=h.map(a=>a/hl),y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];let was=0;
+      const A=D.map((d,i)=>{let a=Math.atan2(dot(d,y),dot(d,x));if(i)while(a-was>Math.PI)a-=2*Math.PI;if(i)while(a-was<-Math.PI)a+=2*Math.PI;return was=a}),U=D.map(d=>Math.asin(cl(dot(d,z),-1,1))),seen=T.map(t=>{let w=.04;for(const v in q.cams)for(const r of track.views[v]?.club||[])if(Math.abs(r[0]-t)<.021)w+=r[3]?1:.5;return w});
+      const k=stiff(T,P,30,6);let a=A,w=seen.slice();for(let r=0;r<4;r++){a=line(A,k,w);w=seen.map((s,i)=>s/(1+((a[i]-A[i])/.35)**2))}const u=line(U,stiff(T,P,60,6),seen);
+      X.club=T.map((_,i)=>{const c=Math.cos(u[i]);return[0,1,2].map(m=>X.grip[i][m]+q.club*(x[m]*Math.cos(a[i])*c+y[m]*Math.sin(a[i])*c+z[m]*Math.sin(u[i])))})}}
+  q.steady=1;return heads(track,q,q.putt)}
+
 function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.views[v]?.f?.length>4);if(!views.length||!P)return null;
   const more=views.some(v=>track.views[v].more?.length>4),NM=more?{...NAME,...MORE}:NAME,J=[...Object.keys(NM),'club'],BONES=more?[...BONES0,...BONES1]:BONES0;
   const main=track.views[views[0]],T=main.f.map(f=>f[0]),n=T.length,two=views.length>1,near=t=>T.reduce((b,x,i)=>Math.abs(x-t)<Math.abs(T[b]-t)?i:b,0),iA=near(P.address),iT=near(P.top),iI=near(P.impact),iF=near(P.finish),slow=(P.impact-P.top)/.27;
@@ -151,6 +175,6 @@ function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.
   res.look=o=>{out=o;aim(false);measure();return res};
   res.more=(o,passes=10)=>{out=o;for(const j of INNER)X[j]=X[j]||o.rest[j].map(p=>[...p]);for(let s=0;s<passes;s++)sweep(1.2,4);for(const v of views)cams[v].R=rows(cams[v]);heads(track,res,o.putt);score();return res};
   return heads(track,res,o.putt)}
-const api={fit,heads,project,rows,NAME,MORE,MP,INNER,BONES:BONES0};
+const api={fit,heads,steady,line,project,rows,NAME,MORE,MP,INNER,BONES:BONES0};
 (typeof window!=='undefined'?window:globalThis).__cc3Fit=api;
 })();

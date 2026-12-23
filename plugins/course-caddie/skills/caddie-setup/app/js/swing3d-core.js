@@ -96,7 +96,7 @@ function arms(S){let last=0;for(const f of S.ctl){let a=armAngle(f,S);while(a-la
 
 const seen=new WeakMap();
 function build(track,o={}){const was=seen.get(track);if(was&&was.k===o.club)return was.S;const S=make(track,o);if(S)seen.set(track,{k:o.club,S});return S}
-function make(track,o){const FT=globalThis.__cc3Fit,T0=track.times;if(!T0||!(track.views.fo||track.views.dtl))return null;let q=null;try{q=track.solved&&globalThis.__cc3Shape?globalThis.__cc3Shape.unpack(track.solved):FT&&FT.fit(track,{club:clubOf(o.club)[3]})}catch(e){console.warn('swing3d fit',e)}return q?fitted(track,o,q):rough(track,o)}
+function make(track,o){const FT=globalThis.__cc3Fit,T0=track.times;if(!T0||!(track.views.fo||track.views.dtl))return null;let q=null;try{q=track.solved&&globalThis.__cc3Shape?globalThis.__cc3Shape.unpack(track.solved):FT&&FT.steady(track,FT.fit(track,{club:clubOf(o.club)[3]}))}catch(e){console.warn('swing3d fit',e)}return q?fitted(track,o,q):rough(track,o)}
 /* a swing from the fitted joints */
 function fitted(track,o,q){/* swings read before the head was one solid piece */if(!q.solid)globalThis.__cc3Fit.heads(track,q,/putter/i.test(o.club||''));const P=track.times,X=q.J,F=q.t.map((t,i)=>{const g=k=>X[k][i],ds=sub(g('shL'),g('shT')),dp=sub(g('hiL'),g('hiT')),ear=mix(g('eaL'),g('eaT'),.5),head=add(ear,[0,.035,0]),hand=g('grip'),d=(a,b)=>len(sub(g(a),g(b))),off=(L,o)=>Object.fromEntries(L.filter(k=>X[k]).map(k=>[k,sub(g(k),o)]));
     const f={t,puff:q.puff&&q.puff[i],pc:mix(g('hiL'),g('hiT'),.5),sc:mix(g('shL'),g('shT'),.5),pd:unit(dp,[1,0,0]),sd:unit(ds,[1,0,0]),head,face:unit(sub(g('nose'),ear),[0,-.5,.8]),hand,hand0:hand,elL:g('elL'),elT:g('elT'),knL:g('knL'),knT:g('knT'),anL:g('anL'),anT:g('anT'),toL:g('toL'),toT:g('toT'),heL:g('heL'),heT:g('heT'),
@@ -200,7 +200,7 @@ function fold(o){const a=unit(sub(o.elL,o.shL)),b=unit(sub(o.wrL,o.elL));return 
 const ok=(S,id)=>{const n=MOVES[id]&&MOVES[id].needs;return n!=null&&[...n].every(k=>S.has[k])};
 /* {now, after} in inches or degrees; null when this camera cannot show it */
 function measure(S,id,A){const M=MOVES[id];if(!M||M.rough||!ok(S,id))return null;const v=x=>Math.round(x*(M.u==='in'?2:1))/(M.u==='in'?2:1);return{now:v(M.m(S)),after:A?v(M.m(A)):null,u:M.u,fine:M.want!=null?M.m(S)>=M.want-(M.u==='in'?1:8):M.m(S)<=M.ok}}
-function change(S,id,k=1){const M=MOVES[id];if(!M)return S;const N={...S};delete N._stop;delete N._stopQ;delete N._turn;const src={...S};
+function change(S,id,k=1){const M=MOVES[id];if(!M)return S;const N={...S};delete N.limbs;delete N._stop;delete N._stopQ;delete N._turn;const src={...S};
   N.ctl=S.ctl.map(f=>{const g={...f};M.go(src,g,k);return g});arms(N);N.addr=S.addr;/* the club keeps the hinge it had */N.ctl.forEach((g,i)=>{const f=S.ctl[i];g.hinge=f.hinge;g.on=Math.max(f.on,Math.exp(-(((g.arm+g.hinge)/22)**2)))});
   N.frames=N.ctl.map(f=>solve(f,N));return N}
 /* which change a swing thought or finding is about: its own `move`, else its words */
@@ -212,9 +212,9 @@ const rank=S=>Object.keys(MOVES).filter(id=>id!=='tall'&&!MOVES[id].rough&&ok(S,
 /* ---------- playing ---------- */
 const KEYS=['hipL','hipT','shL','shT','pc','sc','head','face','grip','wrL','wrT','elL','elT','anL','anT','toL','toT','knL','knT','butt','clubhead','eaL','eaT','nose','heL','heT','sp1','sp2','nk','eyL','eyT','moL','moT','haL','haT','piL','piT','tmL','tmT'];
 /* between two frames every joint follows a curve through its neighbours, so slow motion is smooth */
-function pose(S,t){const F=S.frames,n=F.length;let i=1;if(t<=F[0].t)return F[0];if(t>=F[n-1].t)return F[n-1];while(F[i].t<t)i++;const a=F[i-1],b=F[i],z=F[i-2]||a,y=F[i+1]||b,h=(b.t-a.t)||1,k=(t-a.t)/h,k2=k*k,k3=k2*k,A=2*k3-3*k2+1,B=k3-2*k2+k,C=-2*k3+3*k2,D=k3-k2,u=h/((b.t-z.t)||1),w=h/((y.t-a.t)||1),o={t};
+function pose(S,t){if(!S.limbs&&S.two!=null)globalThis.__cc3Body?.limbs?.(S);const F=S.frames,n=F.length;let i=1;if(t<=F[0].t)return F[0];if(t>=F[n-1].t)return F[n-1];while(F[i].t<t)i++;const a=F[i-1],b=F[i],z=F[i-2]||a,y=F[i+1]||b,h=(b.t-a.t)||1,k=(t-a.t)/h,k2=k*k,k3=k2*k,A=2*k3-3*k2+1,B=k3-2*k2+k,C=-2*k3+3*k2,D=k3-k2,u=h/((b.t-z.t)||1),w=h/((y.t-a.t)||1),o={t};
   for(const q of KEYS)if(a[q]&&b[q])o[q]=[0,1,2].map(c=>A*a[q][c]+B*(b[q][c]-z[q][c])*u+C*b[q][c]+D*(y[q][c]-a[q][c])*w);
-  o.clubhead=add(o.grip,unit(sub(o.clubhead,o.grip)),S.club);o.dir=unit(sub(o.clubhead,o.grip));if(S.girth)o.girth=S.girth;if(a.puff&&b.puff)o.puff=a.puff.map((x,i)=>x+(b.puff[i]-x)*k);return o}
+  o.clubhead=add(o.grip,unit(sub(o.clubhead,o.grip)),S.club);o.dir=unit(sub(o.clubhead,o.grip));if(S.girth)o.girth=S.girth;if(a.hint&&b.hint){o.hint={};for(const j in a.hint)o.hint[j]=unit(mix(a.hint[j],b.hint[j],k));o.twist=a.twist.map((x,i)=>x+(b.twist[i]-x)*k)}if(a.puff&&b.puff)o.puff=a.puff.map((x,i)=>x+(b.puff[i]-x)*k);return o}
 /* the moment in swing B that matches time t of swing A, position for position */
 function sync(A,B,t){const K=['address','top','impact','finish'],a=K.map(k=>A[k]),b=K.map(k=>B[k]);if(t<=a[0])return b[0]-Math.min(.3,a[0]-t);for(let i=1;i<4;i++)if(t<=a[i])return b[i-1]+(b[i]-b[i-1])*(t-a[i-1])/((a[i]-a[i-1])||1);return b[3]+(t-a[3])}
 /* the camera of a view, as js/swing3d-fit.js found it: where it stands, its three directions (right, up, towards the camera), how

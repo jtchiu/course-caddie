@@ -99,8 +99,38 @@ print(r.stdout.strip())
 assert h['most'] < 25, 'the head never flips from one frame to the next'
 assert h['start'][1] < -.5 and h['end'][0] > .9, 'down at the ball, then at the target'
 
+SMOOTH = r"""
+/* smoothing: noise goes, a real change of speed stays; and no limb or club jumps from one frame to the next */
+globalThis.window=globalThis;const A=process.argv[1];for(const f of['fit','core','body'])require(A+'/js/swing3d-'+f+'.js');const fs=require('fs'),C=__cc3Swing,FT=__cc3Fit,B=__cc3Body;global.document={baseURI:'http://x/'};global.fetch=async u=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(A+'/'+u))});CLIP
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647-.5,n=80,real=Array.from({length:n},(_,i)=>Math.tanh((i-40)/6)),noisy=real.map(v=>v+rnd()*.06),k=real.map(()=>4),out=FT.line(noisy,k),rough=a=>a.slice(2).reduce((s,v,i)=>s+Math.abs(v-2*a[i+1]+a[i]),0);
+(async()=>{const man=await B.load(),tr=clip({drop:.06}),S=C.build(tr,{club:'7Iron'});B.limbs(S);const R=S.frames.map(f=>B.rig(f,man.joints)),un=m=>[0,1,2].map(c=>{const v=m.map(r=>r[c]),l=Math.hypot(...v);return v.map(x=>x/l)});let most=0,who='';for(const b of man.bones){if(!/^(ua|fa|ha|th|sh|ft)/.test(b))continue;for(let i=1;i<R.length;i++){const p=un(R[i-1][b].m),q=un(R[i][b].m);let t=0;for(let c=0;c<3;c++)for(let j=0;j<3;j++)t+=p[c][j]*q[c][j];const a=Math.acos(Math.max(-1,Math.min(1,(t-1)/2)))*57.3;if(a>most){most=a;who=b}}}
+ console.log(JSON.stringify({err:Math.max(...out.map((v,i)=>Math.abs(v-real[i]))),noise:rough(noisy)/rough(out),most,who}))})()""".replace('CLIP', JS[JS.index('const ease='):JS.index('const still=')])
+r = subprocess.run(['node', '-e', SMOOTH, APP], capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+s = json.loads(r.stdout)
+print(r.stdout.strip())
+assert s['err'] < .04 and s['noise'] > 3
+assert s['most'] < 75, 'no arm, hand or leg spins round in one frame'
+
+COACH = r"""
+/* the coaching steps: from the note, in swing order, each at the moment the change is biggest, and nothing the video cannot show */
+const A=process.argv[1];for(const f of['fit','core','coach'])require(A+'/js/swing3d-'+f+'.js');const C=__cc3Swing,K=__cc3Coach;CLIP
+const S=C.build(clip({head:.12,drop:.08}),{club:'7Iron'}),P=S.times,note={id:'a',date:'2026-01-02',club:'Driver',findings:[{pos:'impact',t:2.1,cue:'Square face, same path',text:'Open.',better:'Start line.',conf:'likely'},{pos:'downswing',t:1.9,cue:'Stay tall to the ball',text:'Head drops.',better:'Same height.',conf:'watch'}],
+  thoughts:[{pos:'downswing',say:'Stay tall to the ball',why:'Level.'}],drills:[{name:'Start-line drill',for:'Open face',how:'Hit 10.',goal:'6 of 10'}],strengths:[{pos:'finish',text:'Balanced.'}],next:'Film closer.'};
+const other={id:'b',date:'2026-01-01',club:'7Iron',drills:[{name:'Level-head drill',for:'Head dropping',how:'Film it.',goal:'7 of 10'}]},L=K.plan(S,note,[note,other]),bare=K.plan(S,{id:'c',club:'7Iron'},[]);
+console.log(JSON.stringify({P,L:L.map(({after,...x})=>x),bare:bare.map(x=>[x.kind,x.move])}))""".replace('CLIP', JS[JS.index('const ease='):JS.index('const still=')])
+r = subprocess.run(['node', '-e', COACH, APP], capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+k = json.loads(r.stdout)
+tall, face, keep = k['L']
+assert [x['id'] for x in k['L'][:2]] == ['tall', 'face'] and keep['kind'] == 'keep' and keep['good'] == ['Balanced.']
+assert tall['move'] == 'tall' and tall['mark'] == 'head' and k['P']['top'] < tall['t'] <= k['P']['impact'] + .001 and tall['from'] <= tall['t'] <= tall['to']
+assert tall['why'] == 'Level.' and tall['better'] == 'Same height.' and tall['drill']['club'] == '7Iron' and tall['drill']['goal'] == '', 'a borrowed drill says whose it is and leaves its goal behind'
+assert face['move'] is None and face['mark'] is None and face['main'] and face['drill']['goal'] == '6 of 10', 'no green figure for the clubface'
+assert k['bare'] and k['bare'][0][1] and k['bare'][-1][0] == 'keep', 'a video without notes is still coached'
+
 page, nav, skill, coach = read('index.html'), read('js/app-nav.js'), open(os.path.join(os.path.dirname(APP), 'SKILL.md'), encoding='utf8').read(), read('js/swing-coach.js')
-order = ['js/kit.js', 'js/three-load.js', 'js/swing3d-fit.js', 'js/swing3d-core.js', 'js/swing3d-body.js', 'js/swing3d-shape.js', 'js/swing3d-track.js', 'js/swing3d.js', 'js/swing3d-putt.js', 'js/swing3d-face.js', 'js/app-nav.js']
+order = ['js/kit.js', 'js/three-load.js', 'js/swing3d-fit.js', 'js/swing3d-core.js', 'js/swing3d-body.js', 'js/swing3d-shape.js', 'js/swing3d-track.js', 'js/swing3d-coach.js', 'js/swing3d.js', 'js/swing3d-putt.js', 'js/swing3d-face.js', 'js/app-nav.js']
 at = [page.index(f'"{f}"') for f in order]
 assert at == sorted(at)
 for f in order + ['lib/body/golfer.json'] + ['lib/pose/' + x for x in os.listdir(os.path.join(APP, 'lib/pose'))]:
