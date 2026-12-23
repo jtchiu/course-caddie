@@ -17,42 +17,46 @@ const base=(y,x)=>{const Y=unit(y);let X=add(x,Y,-dot(x,Y));X=unit(X,[1,0,0]);re
 /* a direction carried along by the smallest turn that takes a to b */
 const carry=(v,a,b)=>{const c=cross(a,b),d=dot(a,b);if(d<-.9999)return v;const k=1/(1+d),x=cross(c,v),y=cross(c,x);return[v[0]+x[0]+y[0]*k,v[1]+x[1]+y[1]*k,v[2]+x[2]+y[2]*k]};
 /* where a point of the resting body goes */
-const seg=(ro,rb,po,pb,sx,sy,sz)=>{const s=[sx,sy,sz??sx],m=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)m[i][j]+=pb[k][i]*s[k]*rb[k][j];return{m,t:[0,1,2].map(i=>po[i]-m[i][0]*ro[0]-m[i][1]*ro[1]-m[i][2]*ro[2])}};
+const seg=(ro,rb,po,pb,sx,sy,sz)=>{const s=[sx,sy,sz??sx],m=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)m[i][j]+=pb[k][i]*s[k]*rb[k][j];return{m,ro,rb,pb,t:[0,1,2].map(i=>po[i]-m[i][0]*ro[0]-m[i][1]*ro[1]-m[i][2]*ro[2])}};
 const put=(q,p)=>[0,1,2].map(i=>q.m[i][0]*p[0]+q.m[i][1]*p[1]+q.m[i][2]*p[2]+q.t[i]);
 const SHO=[1.74,5.5,.15],HIP=[1.06,.2,.12],AX=[[1,0,0],[0,1,0],[0,0,1]],U=.1;
 /* pose (joints, metres) -> one transform per bone */
-function rig(p,J){const o={},c0=[0,HIP[1],HIP[2]],c1=[0,SHO[1],SHO[2]],rl=len(sub(c1,c0)),ry=unit(sub(c1,c0)),RB=base(ry,AX[0]);
+function rig(p,J){const o={},gi=p.girth||{},g=(n,k=0)=>gi[n]?gi[n][k]:1,c0=[0,HIP[1],HIP[2]],c1=[0,SHO[1],SHO[2]],rl=len(sub(c1,c0)),ry=unit(sub(c1,c0)),RB=base(ry,AX[0]);
   /* the trunk: a gentle curve from the hips to the shoulders, turned bit by bit from the hip line to the shoulder line */
   const P0=mid(p.hipL,p.hipT),P1=mid(p.shL,p.shT),d=sub(P1,P0),L=len(d)||.5,y=unit(d),hx=unit(sub(p.hipL,p.hipT),[1,0,0]),sx=unit(sub(p.shL,p.shT),[1,0,0]);
-  const fromHead=!(p.eaL&&p.eaT&&p.nose),f=unit(p.face,[0,-.5,.8]),ex=fromHead?unit(cross(Math.abs(f[1])>.9?[0,0,1]:[0,1,0],f),[1,0,0]):unit(sub(p.eaL,p.eaT),[1,0,0]),ear=fromHead?add(p.head,[0,-.035,0]):mid(p.eaL,p.eaT),nose=fromHead?f:unit(sub(p.nose,ear),f);
+  const fromHead=!(p.eaL&&p.eaT&&p.nose),f=unit(p.face,[0,-.5,.8]),ex=fromHead?unit(cross(Math.abs(f[1])>.9?[0,0,1]:[0,1,0],f),[1,0,0]):unit(p.eyL?add(add(sub(p.eaL,p.eaT),sub(p.eyL,p.eyT)),sub(p.moL,p.moT)):sub(p.eaL,p.eaT),[1,0,0]),ear=fromHead?add(p.head,[0,-.035,0]):mid(p.eaL,p.eaT),nose=fromHead?f:unit(p.eyL?sub(add(add(add(p.nose,mid(p.eyL,p.eyT)),mid(p.moL,p.moT)),ear,-3),[0,0,0]):sub(p.nose,ear),f);
   const back=unit(cross(y,sx)),t0=unit(add(y,back,.16)),t1=unit(add(y,back,-.2));/* hollow low, rounded high */
-  const H=k=>{const a=k*k,b=a*k;return[0,1,2].map(i=>(2*b-3*a+1)*P0[i]+(b-2*a+k)*t0[i]*L+(3*a-2*b)*P1[i]+(b-a)*t1[i]*L)},HT=k=>unit([0,1,2].map(i=>(6*k*k-6*k)*(P0[i]-P1[i])+(3*k*k-4*k+1)*t0[i]*L+(3*k*k-2*k)*t1[i]*L));
-  const ls=L/rl,wd=U*.97,bone=(n,k)=>{const w=cl(k/.8,0,1),e=w*w*(3-2*w);o[n]=seg(mix(c0,c1,k),RB,H(k),base(HT(k),mix(hx,sx,e)),wd,ls,wd)};
+  const H0=k=>{const a=k*k,b=a*k;return[0,1,2].map(i=>(2*b-3*a+1)*P0[i]+(b-2*a+k)*t0[i]*L+(3*a-2*b)*P1[i]+(b-a)*t1[i]*L)};
+  /* the spine passes through the hips, two places on the back and the shoulders */
+  const Q1=p.sp1||H0(1/3),Q2=p.sp2||H0(2/3),H=k=>{const a=k-1/3,b=k-2/3,c=k-1;return[0,1,2].map(i=>-4.5*a*b*c*P0[i]+13.5*k*b*c*Q1[i]-13.5*k*a*c*Q2[i]+4.5*k*a*b*P1[i])},HT=k=>unit(sub(H(k+.02),H(k-.02)));
+  const ls=L/rl,wd=U*.97,bone=(n,k)=>{const w=cl(k/.8,0,1),e=w*w*(3-2*w),q=k<.18?'hip':k<.45?'waist':'rib';o[n]=seg(mix(c0,c1,k),RB,H(k),base(HT(k),mix(hx,sx,e)),wd*g(q),ls,wd*g(q,1))};
   bone('pelvis',0);for(const n of['sp5','sp4','sp3','sp2'])bone(n,(J[n][1]-c0[1])/(c1[1]-c0[1]));
-  o.chest=seg(c1,RB,P1,base(HT(.9),sx),cl(len(sub(p.shL,p.shT))/(SHO[0]*2),.09,.106),ls,wd);
+  o.chest=seg(c1,RB,P1,base(HT(.9),sx),gi.rib?wd*g('rib'):cl(len(sub(p.shL,p.shT))/(SHO[0]*2),.09,.106),ls,wd*g('rib',1));
   /* head and neck */
-  const rn=sub(J.nose,J.ear),HB=(x,n)=>{const X=unit(x),Z=unit(add(n,X,-dot(n,X)));return[X,cross(Z,X),Z]},hb=HB(ex,nose);o.head=seg(J.ear,HB(AX[0],rn),ear,hb,U,U);
-  const n0=put(o.chest,J.nk1),n1=put(o.head,J.head),cb=base(HT(.95),sx),rh=HB(AX[0],rn),hy=[0,1,2].map(i=>hb[0][i]*rh[0][1]+hb[1][i]*rh[1][1]+hb[2][i]*rh[2][1]),nl=cl(len(sub(n1,n0))/len(sub(J.head,J.nk1)),.06,.16);
-  [['nk1',.12],['nk2',.45],['nk3',.8]].forEach(([n,k])=>{const g=(J[n][1]-J.nk1[1])/(J.head[1]-J.nk1[1]);o[n]=seg(J[n],AX,mix(n0,n1,g),base(mix(mix(cb[1],unit(sub(n1,n0)),.6),hy,k*k),mix(cb[0],ex,k)),U,nl)});
+  const rn=sub(J.nose,J.ear),HB=(x,n)=>{const X=unit(x),Z=unit(add(n,X,-dot(n,X)));return[X,cross(Z,X),Z]},hb=HB(ex,nose);o.head=seg(J.ear,HB(AX[0],rn),ear,hb,U*g('head'),U*g('head'),U*g('head',1));
+  const n0=p.nk||put(o.chest,J.nk1),n1=put(o.head,J.head),cb=base(HT(.95),sx),rh=HB(AX[0],rn),hy=[0,1,2].map(i=>hb[0][i]*rh[0][1]+hb[1][i]*rh[1][1]+hb[2][i]*rh[2][1]),nl=cl(len(sub(n1,n0))/len(sub(J.head,J.nk1)),.06,.16);
+  [['nk1',.12],['nk2',.45],['nk3',.8]].forEach(([n,k])=>{const at=(J[n][1]-J.nk1[1])/(J.head[1]-J.nk1[1]);o[n]=seg(J[n],AX,mix(n0,n1,at),base(mix(mix(cb[1],unit(sub(n1,n0)),.6),hy,k*k),mix(cb[0],ex,k)),U*g('neck'),nl,U*g('neck',1))});
   const cd=p.dir||unit(sub(p.clubhead,p.grip));
   for(const[s,q,sg]of[['L','L',1],['R','T',-1]]){const m=v=>[v[0]*sg,v[1],v[2]];
     /* the arm: the elbow bends about one line; the upper arm and the forearm twist bit by bit between the chest, that line and the hand */
-    o['cl'+s]=o.chest;const sh=put(o.chest,J['sh'+s]),el=p['el'+q],G=J['gr'+s],GB=base(J['gy'+s],J['gx'+s]),fd=sub(add(p.grip,cd,sg*-.043),el);
-    let hy2=add(fd,cd,-dot(fd,cd));const w0=sub(p.grip,P1);hy2=add(unit(hy2,[0,0,0]),unit(add(w0,cd,-dot(w0,cd)),[0,0,0]),.25*(1-cl(len(hy2)/.12,0,1)));const PB=(()=>{const Y=unit(hy2,back.map(v=>-v)),X=cd;return[X,Y,cross(X,Y)]})(),RG=(()=>{const X=J['gx'+s],Y=J['gy'+s];return[X,Y,cross(X,Y)]})();
+    /* the shoulder moves on its own: the collarbone swings to where it was seen */
+    const sh=p['sh'+q],c0=put(o.chest,J['cl'+s]),cr=sub(J['sh'+s],J['cl'+s]),cp=sub(sh,c0);o['cl'+s]=seg(J['cl'+s],base(cr,AX[1]),c0,base(cp,HT(.95)),wd*g('rib'),len(cp)/len(cr),wd*g('rib',1));const el=p['el'+q],G=J['gr'+s],GB=base(J['gy'+s],J['gx'+s]),fd=sub(add(p.grip,cd,sg*-.043),el);
+    let hy2=add(fd,cd,-dot(fd,cd));/* the knuckles say how the wrist is set */if(p['pi'+q]){const kd=sub(mid(p['ha'+q],p['pi'+q]),p['wr'+q]),kp=add(kd,cd,-dot(kd,cd));if(len(kp)>.02)hy2=add(unit(hy2,[0,0,0]),unit(kp),.35)}const w0=sub(p.grip,P1);hy2=add(unit(hy2,[0,0,0]),unit(add(w0,cd,-dot(w0,cd)),[0,0,0]),.25*(1-cl(len(hy2)/.12,0,1)));const PB=(()=>{const Y=unit(hy2,back.map(v=>-v)),X=cd;return[X,Y,cross(X,Y)]})(),RG=(()=>{const X=J['gx'+s],Y=J['gy'+s];return[X,Y,cross(X,Y)]})();
     o['ha'+s]=seg(G,RG,add(p.grip,cd,sg*-.043),PB,U,U);const wr=put(o['ha'+s],J['wr'+s]);
     const ru=sub(J['el'+s],J['sh'+s]),rf=sub(J['wr'+s],J['el'+s]),rh2=unit(cross(ru,rf)),pu=sub(el,sh),pf=sub(wr,el),uu=unit(pu),uf=unit(pf),CB=base(HT(.9),sx),inC=v=>[0,1,2].map(i=>CB[0][i]*v[0]+CB[1][i]*v[1]+CB[2][i]*v[2]);
     const ref=carry(inC(rh2),inC(unit(ru)),uu),raw=cross(uu,uf),hin=unit(add(raw,ref,.18)),su=len(pu)/len(ru),sf=len(pf)/len(rf),hw=RG.map(b=>dot(b,rh2)),hh=[0,1,2].map(i=>PB[0][i]*hw[0]+PB[1][i]*hw[1]+PB[2][i]*hw[2]),hf=unit(add(hh,uf,-dot(hh,uf)),hin),hu=add(hin,uf,-dot(hin,uf));
-    const rU=base(ru,rh2),rF=base(rf,rh2);o['ua1'+s]=seg(J['sh'+s],rU,sh,base(pu,mix(unit(ref),hin,.4)),U,su);o['ua2'+s]=seg(J['sh'+s],rU,sh,base(pu,hin),U,su);
+    const rU=base(ru,rh2),rF=base(rf,rh2);o['ua1'+s]=seg(J['sh'+s],rU,sh,base(pu,mix(unit(ref),hin,.4)),U*g('ua'),su);o['ua2'+s]=seg(J['sh'+s],rU,sh,base(pu,hin),U*g('ua'),su);
     const c=cl(dot(unit(hu),hf),-1,1),a=Math.acos(c)*Math.sign(dot(cross(unit(hu),hf),uf)||1),tw=k=>{const x=unit(hu),z=cross(uf,x);return add([x[0]*Math.cos(a*k),x[1]*Math.cos(a*k),x[2]*Math.cos(a*k)],z,Math.sin(a*k))};
-    o['fa1'+s]=seg(J['el'+s],rF,el,base(pf,tw(.2)),U,sf);o['fa2'+s]=seg(J['el'+s],rF,el,base(pf,tw(.7)),U,sf);
+    o['fa1'+s]=seg(J['el'+s],rF,el,base(pf,tw(.2)),U*g('fa'),sf);o['fa2'+s]=seg(J['el'+s],rF,el,base(pf,tw(.7)),U*g('fa'),sf);
     /* the leg: the same about the knee, down to a foot that rolls onto its toes */
-    const hj=put(o.pelvis,J['hi'+s]),kn=p['kn'+q],an=p['an'+q],he=p['he'+q]||add(an,unit([p['to'+q][0]-an[0],0,p['to'+q][2]-an[2]]),-.06),to=p['to'+q],td=unit(sub(to,he),[0,0,1]),rt=sub(J['kn'+s],J['hi'+s]),rs=sub(J['an'+s],J['kn'+s]),pt=sub(kn,hj),ps=sub(an,kn),k0=unit(cross([0,1,0],td),hx),k1=unit(add(cross(unit(pt),unit(ps)),mix(k0,hx,.4),.3),hx),fx=unit(add(k0,k1,.6*Math.abs(td[1])));
+    const hj=p['hip'+q],kn=p['kn'+q],an=p['an'+q],he=p['he'+q]||add(an,unit([p['to'+q][0]-an[0],0,p['to'+q][2]-an[2]]),-.06),to=p['to'+q],td=unit(sub(to,he),[0,0,1]),rt=sub(J['kn'+s],J['hi'+s]),rs=sub(J['an'+s],J['kn'+s]),pt=sub(kn,hj),ps=sub(an,kn),k0=unit(cross([0,1,0],td),hx),k1=unit(add(cross(unit(pt),unit(ps)),mix(k0,hx,.4),.3),hx),fx=unit(add(k0,k1,.6*Math.abs(td[1])));
     const st=len(pt)/len(rt),ss=len(ps)/len(rs),rT=base(rt,AX[0]),rS=base(rs,AX[0]),nT=v=>v.map(x=>-x);
     /* leg bones run downwards: turn their sideways hint with them */
-    o['th1'+s]=seg(J['hi'+s],rT,hj,base(pt,mix(hx,k1,.45)),U,st);o['th2'+s]=seg(J['hi'+s],rT,hj,base(pt,k1),U,st);o['sh1'+s]=seg(J['kn'+s],rS,kn,base(ps,k1),U,ss);o['sh2'+s]=seg(J['kn'+s],rS,kn,base(ps,mix(k1,fx,.6)),U,ss);
+    o['th1'+s]=seg(J['hi'+s],rT,hj,base(pt,mix(hx,k1,.45)),U*g('th1'),st,U*g('th1',1));o['th2'+s]=seg(J['hi'+s],rT,hj,base(pt,k1),U*g('th2'),st,U*g('th2',1));o['sh1'+s]=seg(J['kn'+s],rS,kn,base(ps,k1),U*g('sh1'),ss,U*g('sh1',1));o['sh2'+s]=seg(J['kn'+s],rS,kn,base(ps,mix(k1,fx,.6)),U*g('sh2'),ss,U*g('sh2',1));
     const FB=(X,Z)=>{const z=unit(Z),x=unit(add(X,z,-dot(X,z)));return[x,cross(z,x),z]},fb=FB(fx,td);o['ft'+s]=seg(J['an'+s],FB(AX[0],m([.03,0,1])),an,fb,U,U);
     const up=cl(-Math.asin(cl(td[1],-1,1))*.8-.05,0,.75),tz=add(td.map(v=>v*Math.cos(up)),fb[1],Math.sin(up));o['toe'+s]=seg(J['to'+s],FB(AX[0],m([.03,0,1])),put(o['ft'+s],J['to'+s]),FB(fx,tz),U,U)}
-  return o}
+  /* the places the outline fit moves: where the spine and the neck run now, and the top of the head */
+  o.at={sp1:H(1/3),sp2:H(2/3),nk:n0,cr:put(o.head,[0,8.6,.55])};return o}
 /* look: 'you' (dressed) or 'goal' (one see-through colour) */
 function make(T,look,o={}){if(!man)throw Error('golfer not loaded');const goal=look==='goal',G=new T.Group(),bin=[],M=(c,r=.8,m=0)=>{const x=goal?new T.MeshStandardMaterial({color:o.color||0x35d07f,roughness:.55,transparent:true,opacity:o.opacity||.42,emissive:o.color||0x35d07f,emissiveIntensity:.28,depthWrite:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:60}):new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});bin.push(x);return x};
   const steel=M(0xc7ccd1,.3,.85),grip=goal?steel:M(0x1c1f22,.9),head=goal?steel:M(0x3a3f45,.35,.7),body=goal?steel:M(0xffffff,.82);
@@ -67,7 +71,7 @@ function make(T,look,o={}){if(!man)throw Error('golfer not loaded');const goal=l
   const shaft=place(limb(T,.0045,.006,steel)),gp=place(limb(T,.0115,.0135,grip)),kind=/driver|wood/i.test(o.club||'')?'wood':/putter/i.test(o.club||'')?'putter':'iron';
   const chg=kind==='wood'?new T.SphereGeometry(.058,20,14):new T.BoxGeometry(.085,.045,kind==='putter'?.03:.014);if(kind==='wood')chg.scale(1,.58,.9);const ch=place(new T.Mesh(chg,head));ch.castShadow=!goal;
   const mt=new T.Matrix4(),X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3();
-  function set(p){const r=rig(p,man.joints);man.bones.forEach((k,i)=>{const{m,t}=r[k];bones[i].matrixWorld.set(m[0][0],m[0][1],m[0][2],t[0],m[1][0],m[1][1],m[1][2],t[1],m[2][0],m[2][1],m[2][2],t[2],0,0,0,1)});
+  function set(p){const r=rig(p,man.joints);p.at=r.at;man.bones.forEach((k,i)=>{const{m,t}=r[k];bones[i].matrixWorld.set(m[0][0],m[0][1],m[0][2],t[0],m[1][0],m[1][1],m[1][2],t[1],m[2][0],m[2][1],m[2][2],t[2],0,0,0,1)});
     const d=unit(sub(p.clubhead,p.butt)),e=add(p.butt,d,Math.min(.27,len(sub(p.clubhead,p.butt))*.6));aim(T,gp,e,p.butt);aim(T,shaft,p.clubhead,e);
     /* the clubhead points away from the golfer's hands' far side: at address, towards the ball */
     Y.set(-d[0],-d[1],-d[2]);const s=unit(sub(p.shL,p.shT)),fw=cross(s,unit(sub(mid(p.shL,p.shT),mid(p.hipL,p.hipT))));X.set(...fw);X.addScaledVector(Y,-X.dot(Y));if(X.lengthSq()<1e-4)X.set(0,0,1);X.normalize();Z.crossVectors(X,Y);mt.makeBasis(X,Y,Z);ch.quaternion.setFromRotationMatrix(mt);ch.position.set(...p.clubhead).addScaledVector(X,.03);
@@ -81,11 +85,11 @@ async function stage(host,{bg=true}={}){const[T]=await Promise.all([window.__cc3
   const sc=new T.Scene();sc.add(new T.HemisphereLight(0xf2f7ff,0x54705a,1.9));const sun=new T.DirectionalLight(0xfff1dc,2.6);sun.position.set(2.2,4.2,3);sun.castShadow=bg;sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=5;Object.assign(sun.shadow.camera,{left:-2,right:2,top:2.6,bottom:-1.6,near:.5,far:9});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;sc.add(sun);const rim=new T.DirectionalLight(0xcfe4ff,1.1);rim.position.set(-3,2.5,-3);sc.add(rim);
   const s={T,scene:sc,renderer:r,canvas:c,sun,cam:null,dead:false,onFrame:null};let want=true,raf=0,W=0,H=0;
   s.need=()=>{want=true};const size=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h||(w===W&&h===H))return;W=w;H=h;r.setSize(w,h,false);s.onSize?.(w,h);want=true};const ro=new ResizeObserver(size);ro.observe(host);
-  let was=performance.now();const loop=now=>{if(s.dead)return;raf=requestAnimationFrame(loop);const dt=Math.min(.1,Math.max(0,(now-was)/1000));was=now;if(s.onFrame?.(dt))want=true;if(want&&s.cam&&W){want=false;r.render(sc,s.cam)}};
+  let was=performance.now();const loop=now=>{if(s.dead)return;raf=requestAnimationFrame(loop);const dt=Math.min(.1,Math.max(0,(now-was)/1000));was=now;if(s.onFrame?.(dt))want=true;if(want&&s.cam&&W){want=false;r.render(sc,s.cam);s.onDraw?.()}};
   s.start=()=>{size();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)};
-  s.draw=()=>{size();if(s.cam)r.render(sc,s.cam)};
+  s.draw=()=>{size();if(s.cam){r.render(sc,s.cam);s.onDraw?.()}};
   c.addEventListener('webglcontextrestored',()=>{want=true});
   s.dispose=()=>{s.dead=true;cancelAnimationFrame(raf);ro.disconnect();sc.traverse(x=>{x.geometry?.dispose();if(x.material)[].concat(x.material).forEach(m=>{m.map?.dispose();m.dispose()})});r.dispose();r.forceContextLoss?.();c.remove()};
   return s}
-window.__cc3Body={make,stage,limb,aim,load,rig};
+window.__cc3Body={make,stage,limb,aim,load,rig,put,axes:{SHO,HIP}};
 })();

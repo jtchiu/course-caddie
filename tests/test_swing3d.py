@@ -68,8 +68,26 @@ assert o['fl'][2]['dir'] > 0 > o['fl'][2]['curve'], 'a path to the right with a 
 assert o['pt'][0] == [0, 0, 0] and abs(o['pt'][1][2] - o['fl'][1]['end']) < 1e-6 and abs(o['pt'][2] - 25) < .1
 assert o['putt'] == ['decel', 'long', 'head', None] and o['ex']
 
+OUT = r'''
+/* the outline: a thicker golfer whose lower back is rounder than the joints alone say; the figure must grow and bend to fill the picture */
+const A=process.argv[1],fs=require('fs');global.window=globalThis;for(const f of['fit','core','body','shape'])require(A+'/js/swing3d-'+f+'.js');global.fetch=async u=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(A+'/'+u))});
+const C=__cc3Swing,B=__cc3Body,H=__cc3Shape;CLIP
+(async()=>{const man=await B.load(),tr=clip();for(const v in tr.views)tr.views[v].f=tr.views[v].f.filter(r=>r[0]>1.4&&r[0]<2.4);tr.times={address:1.45,top:1.8,impact:2.08,finish:2.35};
+ const S=C.build(tr,{club:'7Iron'}),V=new Float32Array(man.pos.length),masks={},G={};for(const g of['hip','waist','rib','ua','fa','th1','th2','sh1','sh2'])G[g]=[1.3,1.3];
+ for(const v in tr.views){const M=masks[v]={box:[.2,.45,.8,.95],mw:180,mh:150,f:[]},L=C.lens(S,tr,v);for(const f of S.frames){H.skin(man,B.rig({...f,girth:G},man.joints),V);M.f.push({t:f.t,m:H.draw(man.idx,V,H.cam(L,tr.views[v],M,f.t).at,180,150).map(x=>x?255:0)})}}
+ const plain=await H.refine({track:tr,masks,club:'7Iron',rounds:0}),q=await H.refine({track:tr,masks,club:'7Iron',rounds:7});const T={...tr,solved:JSON.parse(JSON.stringify(H.pack(q)))},N=C.build(T,{club:'7Iron'}),u=H.unpack(T.solved);
+ const far=Math.max(...Object.keys(q.J).filter(j=>u.J[j]).flatMap(j=>q.J[j].map((p,i)=>Math.hypot(...p.map((x,k)=>x-u.J[j][i][k]))))),e=H.edge(Uint8Array.from({length:81},(_,i)=>i%9>2&&i%9<6&&i>26&&i<54?255:0),9,9);
+ console.log(JSON.stringify({before:plain.fill,after:q.fill,th:q.girth.th2,far,edge:[e[40],e[37]],sp:!!N.frames[3].sp1&&N.fill===q.fill,ok:N.frames.every(f=>f.sp1.every(isFinite)&&f.clubhead.every(isFinite))}))})()'''.replace('CLIP', JS[JS.index('const ease='):JS.index('const still=')])
+r = subprocess.run(['node', '-e', OUT, APP], capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+w = json.loads(r.stdout)
+print(r.stdout.strip())
+assert w['after'] > w['before'] + .05 and w['after'] > .88, 'the outline pulls the figure onto the golfer'
+assert 1.1 < w['th'][0] < 1.5 and w['far'] < .002 and w['sp'] and w['ok']
+assert abs(w['edge'][0] + 1.5) < .01 and abs(w['edge'][1] - 1.5) < .51, 'distance to the edge, minus inside'
+
 page, nav, skill, coach = read('index.html'), read('js/app-nav.js'), open(os.path.join(os.path.dirname(APP), 'SKILL.md'), encoding='utf8').read(), read('js/swing-coach.js')
-order = ['js/kit.js', 'js/three-load.js', 'js/swing3d-fit.js', 'js/swing3d-core.js', 'js/swing3d-body.js', 'js/swing3d-track.js', 'js/swing3d.js', 'js/swing3d-putt.js', 'js/swing3d-face.js', 'js/app-nav.js']
+order = ['js/kit.js', 'js/three-load.js', 'js/swing3d-fit.js', 'js/swing3d-core.js', 'js/swing3d-body.js', 'js/swing3d-shape.js', 'js/swing3d-track.js', 'js/swing3d.js', 'js/swing3d-putt.js', 'js/swing3d-face.js', 'js/app-nav.js']
 at = [page.index(f'"{f}"') for f in order]
 assert at == sorted(at)
 for f in order + ['lib/body/golfer.json'] + ['lib/pose/' + x for x in os.listdir(os.path.join(APP, 'lib/pose'))]:

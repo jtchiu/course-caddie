@@ -8,27 +8,35 @@
 const PTS=[0,7,8,11,12,13,14,15,16,19,20,23,24,25,26,27,28,29,30,31,32];
 /* joint -> pose model point; L = lead side, T = trail side */
 const NAME={nose:0,eaL:7,eaT:8,shL:11,shT:12,elL:13,elT:14,wrL:15,wrT:16,haL:19,haT:20,hiL:23,hiT:24,knL:25,knT:26,anL:27,anT:28,heL:29,heT:30,toL:31,toT:32};
-const J=[...Object.keys(NAME),'club'];
+/* eight more, kept apart in a track (views[v].more = [[t, x,y,vis, ...]], tenths of a pixel), so older tracks still read: eyes, mouth, little fingers, thumbs */
+const MORE={eyL:2,eyT:5,moL:9,moT:10,piL:17,piT:18,tmL:21,tmT:22},MP=Object.values(MORE),LIKE={ey:'nose',mo:'nose',pi:'ha',tm:'ha'};
+/* found from the golfer's outline only (js/swing3d-shape.js): two places on the spine and the root of the neck */
+const INNER=['sp1','sp2','nk'];
 /* [joint, joint, usual length for someone 5'10", how strictly it is kept] */
-const BONES=[['shL','shT',.36,.5],['hiL','hiT',.2,.7],['shL','elL',.3,1],['shT','elT',.3,1],['elL','wrL',.275,1],['elT','wrT',.275,1],['hiL','knL',.43,1],['hiT','knT',.43,1],['knL','anL',.42,1],['knT','anT',.42,1],
+const BONES0=[['shL','shT',.36,.5],['hiL','hiT',.2,.7],['shL','elL',.3,1],['shT','elT',.3,1],['elL','wrL',.275,1],['elT','wrT',.275,1],['hiL','knL',.43,1],['hiT','knT',.43,1],['knL','anL',.42,1],['knT','anT',.42,1],
   ['anL','heL',.085,1],['anT','heT',.085,1],['anL','toL',.175,1],['anT','toT',.175,1],['heL','toL',.215,1],['heT','toT',.215,1],['shL','hiL',.5,.15],['shT','hiT',.5,.15],['eaL','eaT',.15,.8],['nose','eaL',.135,.8],['nose','eaT',.135,.8],['wrL','haL',.1,1],['wrT','haT',.1,1]];
+const BONES1=[['eyL','eyT',.063,.8],['eyL','nose',.05,.8],['eyT','nose',.05,.8],['moL','moT',.05,.8],['moL','nose',.05,.8],['moT','nose',.05,.8],['eyL','eaL',.105,.8],['eyT','eaT',.105,.8],['moL','eaL',.115,.8],['moT','eaT',.115,.8],['eyL','moL',.065,.8],['eyT','moT',.065,.8],
+  ['piL','haL',.06,1],['piT','haT',.06,1],['piL','wrL',.095,1],['piT','wrT',.095,1],['tmL','wrL',.075,.8],['tmT','wrT',.075,.8],['tmL','haL',.05,.6],['tmT','haT',.05,.6]];
 /* how far a joint may change its speed from one frame to the next, metres, slow and fast part of the swing */
-const JERK={sh:[.006,.03],hi:[.006,.02],el:[.01,.09],wr:[.012,.15],ha:[.012,.17],kn:[.008,.025],an:[.004,.02],he:[.004,.025],to:[.004,.025],ea:[.006,.02],no:[.007,.025],cl:[.05,.5]};
+const JERK={sh:[.006,.03],hi:[.006,.02],el:[.01,.09],wr:[.012,.15],ha:[.012,.17],kn:[.008,.025],an:[.004,.035],he:[.004,.045],to:[.004,.035],ea:[.006,.02],no:[.007,.025],cl:[.05,.5],ey:[.006,.022],mo:[.006,.022],pi:[.012,.17],tm:[.012,.17],sp:[.004,.012],nk:[.005,.015]};
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v)),med=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:0},ease=(v,a,b)=>{const k=cl((v-a)/((b-a)||1e-9),0,1);return k*k*(3-2*k)};
 const PIV=[0,.9,.1];/* the cameras are aimed about here */
 function rows(c){const a=c.yaw,b=c.pitch,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);/* sideways, up and towards the camera, seen from it; pitch + = it looks down */
   const f=c.side==='x'?[sa,0,ca]:[-ca,0,sa],x=c.side==='x'?[ca,0,-sa]:[sa,0,ca];return[x,[-f[0]*sb,cb,-f[2]*sb],[f[0]*cb,sb,f[2]*cb]]}
-function project(c,i,p){const R=c.R||(c.R=rows(c)),d=[p[0]-PIV[0],p[1]-PIV[1],p[2]-PIV[2]],q=R.map(r=>r[0]*d[0]+r[1]*d[1]+r[2]*d[2]),k=c.s*c.D/(c.D-q[2]);return[c.ox[i]+q[0]*k,c.oy[i]-q[1]*k,k]}
+function project(c,i,p){const R=c.R||(c.R=rows(c)),d=[p[0]-PIV[0],p[1]-PIV[1],p[2]-PIV[2]],q=R.map(r=>r[0]*d[0]+r[1]*d[1]+r[2]*d[2]),k=c.s*(c.z?c.z[i]:1)*c.D/(c.D-q[2]);return[c.ox[i]+q[0]*k,c.oy[i]-q[1]*k,k]}
 /* a straight-through solve of a 3 by 3 symmetric system */
 function solve3(m,b){const[a,d,e,f,g,h]=m,A=f*h-g*g,B=e*g-d*h,C=d*g-e*f,D=a*A+d*B+e*C;return[(A*b[0]+B*b[1]+C*b[2])/D,(B*b[0]+(a*h-e*e)*b[1]+(d*e-a*g)*b[2])/D,(C*b[0]+(d*e-a*g)*b[1]+(a*f-d*d)*b[2])/D]}
 function gauss(v,sig){const n=v.length,r=Math.ceil(sig*3),o=new Array(n);for(let i=0;i<n;i++){let a=0,b=0;for(let j=Math.max(0,i-r);j<=Math.min(n-1,i+r);j++){const g=Math.exp(-((j-i)**2)/(2*sig*sig));a+=g*v[j];b+=g}o[i]=a/b}return o}
 
 function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.views[v]?.f?.length>4);if(!views.length||!P)return null;
+  const more=views.some(v=>track.views[v].more?.length>4),NM=more?{...NAME,...MORE}:NAME,J=[...Object.keys(NM),'club'],BONES=more?[...BONES0,...BONES1]:BONES0;
   const main=track.views[views[0]],T=main.f.map(f=>f[0]),n=T.length,two=views.length>1,near=t=>T.reduce((b,x,i)=>Math.abs(x-t)<Math.abs(T[b]-t)?i:b,0),iA=near(P.address),iT=near(P.top),iI=near(P.impact),iF=near(P.finish),slow=(P.impact-P.top)/.27;
   const step=(T[n-1]-T[0])/(n-1);/* seconds a frame */
   /* every view on the same clock: {joint: {u, v, w, z}} */
   const O={};for(const v of views){const F=track.views[v].f,pick=T.map(t=>{let b=1;while(b<F.length-1&&F[b][0]<t)b++;const k=cl((t-F[b-1][0])/((F[b][0]-F[b-1][0])||1),0,1);return[b-1,b,k]}),q=O[v]={};
+    if(more){const G=track.views[v].more||[],at=t=>{let b=1;while(b<G.length-1&&G[b][0]<t)b++;return[b-1,b,cl((t-G[b-1][0])/((G[b][0]-G[b-1][0])||1),0,1)]},pk=G.length>4?T.map(at):null;for(const j in MORE){const c=1+3*MP.indexOf(MORE[j]),g=(d,s)=>T.map((_,i)=>pk?(G[pk[i][0]][c+d]*(1-pk[i][2])+G[pk[i][1]][c+d]*pk[i][2])/s:0);q[j]={u:g(0,10),v:g(1,10),w:g(2,100)}}}
     for(const j in NAME){const c=1+4*PTS.indexOf(NAME[j]),g=(d,s)=>pick.map(([a,b,k])=>(F[a][c+d]*(1-k)+F[b][c+d]*k)/s);q[j]={u:g(0,10),v:g(1,10),z:g(2,10),w:g(3,100)}}
+    if(more)for(const j in MORE)q[j].z=q[LIKE[j.slice(0,2)]+(/^(pi|tm)/.test(j)?j[2]:'')].z;
     /* the club, where it was seen: [t, x, y of the head or of a point far down the shaft, 1 = the head itself] */
     q.club={u:Array(n).fill(0),v:Array(n).fill(0),w:Array(n).fill(0),z:Array(n).fill(0),end:Array(n).fill(0)};for(const r of track.views[v].club||[]){const i=near(r[0]);if(Math.abs(T[i]-r[0])<step*.6){q.club.u[i]=r[1];q.club.v[i]=r[2];q.club.w[i]=1;q.club.end[i]=r[3]?1:0}}}
   /* ---------- the cameras, first guess ---------- */
@@ -40,7 +48,7 @@ function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.
     for(let i=0;i<n;i++){c.ox[i]=fx[i]+mx;c.oy[i]=fy[i]+my-(PIV[1]-.09)*s}if(v==='dtl')for(let i=0;i<n;i++)c.ox[i]+=PIV[2]*s}
   /* ---------- the joints, first guess ---------- */
   const X={},fo=cams.fo,dt=cams.dtl;
-  for(const j in NAME){X[j]=T.map((_,i)=>{let x=0,y=0,z=0,w=0;if(fo){const q=O.fo[j];x=PIV[0]+(q.u[i]-fo.ox[i])/fo.s;y=PIV[1]-(q.v[i]-fo.oy[i])/fo.s;w=1;z=PIV[2]-q.z[i]/fo.s}if(dt){const q=O.dtl[j];z=PIV[2]+(q.u[i]-dt.ox[i])/dt.s;const y2=PIV[1]-(q.v[i]-dt.oy[i])/dt.s;y=(y*w+y2)/(w+1);if(!fo)x=q.z[i]/dt.s}return[x,y,z]})}
+  for(const j in NM){X[j]=T.map((_,i)=>{let x=0,y=0,z=0,w=0;if(fo){const q=O.fo[j];x=PIV[0]+(q.u[i]-fo.ox[i])/fo.s;y=PIV[1]-(q.v[i]-fo.oy[i])/fo.s;w=1;z=PIV[2]-q.z[i]/fo.s}if(dt){const q=O.dtl[j];z=PIV[2]+(q.u[i]-dt.ox[i])/dt.s;const y2=PIV[1]-(q.v[i]-dt.oy[i])/dt.s;y=(y*w+y2)/(w+1);if(!fo)x=q.z[i]/dt.s}return[x,y,z]})}
   const L=BONES.map(b=>b[2]),Lc0=o.club||1,arc=i=>ease(T[i],P.top-.1*slow,P.top+.08*slow)*(1-ease(T[i],P.impact+.18*slow,P.finish));
   let Lc=Lc0;/* grip to clubhead, in this golfer's own scale: read from the frames where the head shows */
   X.club=T.map((_,i)=>[X.wrL[i][0],X.wrL[i][1]-Lc*.8,X.wrL[i][2]+Lc*.6]);
@@ -50,12 +58,16 @@ function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.
   const FEET=[['anL',.09],['anT',.09],['heL',.045],['heT',.045],['toL',.035],['toT',.035]],floor=Object.fromEntries(FEET);
   /* one pass over every joint and frame: the spot that suits the pictures, its bones, its neighbours in time and the ground */
   const clubSeen=views.some(v=>track.views[v].club?.length);
-  function sweep(kB,kS){for(const j of J){if(j==='club'&&!clubSeen)continue;const Q=X[j],jk=JERK[j.slice(0,2)],arm=/^(el|wr|ha|cl)/.test(j);
+  let out=null;
+  function sweep(kB,kS){for(const j of out?[...J,...INNER]:J){if(j==='club'&&!clubSeen)continue;const Q=X[j],jk=JERK[j.slice(0,2)],arm=/^(el|wr|ha|cl|pi|tm)/.test(j);
     for(let i=0;i<n;i++){let a=1e-3,b=0,c=0,d=1e-3,e=0,f=1e-3;const p=Q[i];let r0=p[0]*1e-3,r1=p[1]*1e-3,r2=p[2]*1e-3;
       const add=(w,g,t)=>{a+=w*g[0]*g[0];b+=w*g[0]*g[1];c+=w*g[0]*g[2];d+=w*g[1]*g[1];e+=w*g[1]*g[2];f+=w*g[2]*g[2];r0+=w*g[0]*t;r1+=w*g[1]*t;r2+=w*g[2]*t},iso=(w,t)=>{a+=w;d+=w;f+=w;r0+=w*t[0];r1+=w*t[1];r2+=w*t[2]};
-      for(const v of views){const m=cams[v],q=O[v][j],w=W(v,j,i)/(sigP*sigP);if(w<1e-6)continue;const R=m.R,k=project(m,i,p)[2],U=(q.u[i]-m.ox[i])/k,V=-(q.v[i]-m.oy[i])/k,o0=R[0][0]*PIV[0]+R[0][1]*PIV[1]+R[0][2]*PIV[2],o1=R[1][0]*PIV[0]+R[1][1]*PIV[1]+R[1][2]*PIV[2];
+      for(const v of views){const m=cams[v],q=O[v][j];if(!q)continue;const w=W(v,j,i)/(sigP*sigP);if(w<1e-6)continue;const R=m.R,k=project(m,i,p)[2],U=(q.u[i]-m.ox[i])/k,V=-(q.v[i]-m.oy[i])/k,o0=R[0][0]*PIV[0]+R[0][1]*PIV[1]+R[0][2]*PIV[2],o1=R[1][0]*PIV[0]+R[1][1]*PIV[1]+R[1][2]*PIV[2];
         if(j==='club'&&!q.end[i]){/* only the line of the shaft is known: stay on it */const g=project(m,i,X.grip[i]),gx=(g[0]-m.ox[i])/k,gy=-(g[1]-m.oy[i])/k,l=Math.hypot(U-gx,V-gy)||1,nx=-(V-gy)/l,ny=(U-gx)/l;add(w,[R[0][0]*nx+R[1][0]*ny,R[0][1]*nx+R[1][1]*ny,R[0][2]*nx+R[1][2]*ny],gx*nx+gy*ny+o0*nx+o1*ny);continue}
         add(w,R[0],U+o0);add(w,R[1],V+o1);if(!two){/* one camera: the model's own depth, loosely */const R2=R[2],h=(X.hiL[i][0]+X.hiT[i][0])/2*R2[0]+(X.hiL[i][1]+X.hiT[i][1])/2*R2[1]+(X.hiL[i][2]+X.hiT[i][2])/2*R2[2];add(w*.03,R2,h-(q.z[i]-(O[v].hiL.z[i]+O[v].hiT.z[i])/2)/m.s)}}
+      /* the outline: this joint, with the others where they are, puts the edge of the body on the edge in the picture */
+      const ow=out&&out.rows[i][j];if(ow)for(const[r,k]of ow){let t=r.d;for(const[h,w]of r.on)if(h!==j){const a=X[h][i],b=r.at[h];t-=w*(r.n[0]*(a[0]-b[0])+r.n[1]*(a[1]-b[1])+r.n[2]*(a[2]-b[2]))}const b=r.at[j];add(r.w*k*k,r.n,t/k+r.n[0]*b[0]+r.n[1]*b[1]+r.n[2]*b[2])}
+      const rest=out&&out.rest[j];if(rest)iso(1/(.03*.03),rest[i]);
       /* bones */
       for(const[k,ix]of kids[j]||[]){const u=X[k][i],dx=p[0]-u[0],dy=p[1]-u[1],dz=p[2]-u[2],l=Math.hypot(dx,dy,dz)||1e-6,g=L[ix]/l;iso(kB*BONES[ix][3]/(.01*.01),[u[0]+dx*g,u[1]+dy*g,u[2]+dz*g])}
       if(j==='club'){const u=X.grip[i],dx=p[0]-u[0],dy=p[1]-u[1],dz=p[2]-u[2],l=Math.hypot(dx,dy,dz)||1e-6,g=Lc/l;iso(4*kB/(.01*.01),[u[0]+dx*g,u[1]+dy*g,u[2]+dz*g])}
@@ -72,19 +84,24 @@ function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.
   /* the hands' middle, where the club is held */
   function grip(){X.grip=T.map((_,i)=>[0,1,2].map(k=>(X.haL[i][k]+X.haT[i][k])*.35+(X.wrL[i][k]+X.wrT[i][k])*.15))}
   /* the cameras again, now that the joints are known */
-  function aim(first){for(const v of views){const m=cams[v],S=[];for(const j in NAME)for(let i=0;i<n;i+=2){const w=W(v,j,i);if(w>.05)S.push([j,i,w])}
-      const keys=two&&!first?['s','pitch','D',...(v==='dtl'?['yaw']:[])]:['s'],H={s:m.s*.002,pitch:.002,yaw:.002,D:.05},pri={pitch:[.03,.06],yaw:[0,.12],D:[4,.8]};
-      const res=()=>{m.R=null;const r=[];for(const[j,i,w]of S){const q=project(m,i,X[j][i]);r.push((q[0]-O[v][j].u[i])*Math.sqrt(w)/m.s/sigP,(q[1]-O[v][j].v[i])*Math.sqrt(w)/m.s/sigP)}return r};
+  function aim(first){for(const v of views){const m=cams[v],S=[];for(const j in NM)for(let i=0;i<n;i+=2){const w=W(v,j,i);if(w>.05)S.push([j,i,w])}
+      const keys=two&&!first?['s','pitch','D',...(v==='dtl'?['yaw']:[])]:['s'],H={s:m.s*.002,pitch:.002,yaw:.002,D:.05},pri=out?{pitch:[.03,.12],yaw:[0,.15],D:[4,1.5]}:{pitch:[.03,.06],yaw:[0,.12],D:[4,.8]},ed=out?out.cam[v]:[],b0={ox:m.ox.slice(),oy:m.oy.slice()};if(out){keys.push('ox0','oy0');H.ox0=H.oy0=1;m.ox0=m.oy0=0}
+      const res=()=>{m.R=null;const r=[];if(out)for(let i=0;i<n;i++){m.ox[i]=b0.ox[i]+m.ox0;m.oy[i]=b0.oy[i]+m.oy0}for(const e of ed){const q=project(m,e.i,e.p);r.push(((q[0]-e.x)*e.nx+(q[1]-e.y)*e.ny)*Math.sqrt(e.w)/m.s)}for(const[j,i,w]of S){const q=project(m,i,X[j][i]);r.push((q[0]-O[v][j].u[i])*Math.sqrt(w)/m.s/sigP,(q[1]-O[v][j].v[i])*Math.sqrt(w)/m.s/sigP)}return r};
       const r0=res(),K=keys.length,JT=keys.map(k=>{const was=m[k];m[k]=was+H[k];const r=res();m[k]=was;return r.map((x,i)=>(x-r0[i])/H[k])});m.R=null;
       const M=keys.map((k,a)=>keys.map((_,b)=>{let s=0;for(let i=0;i<r0.length;i++)s+=JT[a][i]*JT[b][i];return s})),g=keys.map((k,a)=>{let s=0;for(let i=0;i<r0.length;i++)s+=JT[a][i]*r0[i];return-s});
       keys.forEach((k,a)=>{if(pri[k]){const w=60/(pri[k][1]**2);M[a][a]+=w;g[a]-=w*(m[k]-pri[k][0])}if(k==='s')M[a][a]*=two?1.5:1.5});
       for(let a=0;a<K;a++){const p=M[a][a]||1e-9;for(let b=a+1;b<K;b++){const f=M[b][a]/p;for(let c=a;c<K;c++)M[b][c]-=f*M[a][c];g[b]-=f*g[a]}}for(let a=K-1;a>=0;a--){for(let c=a+1;c<K;c++)g[a]-=M[a][c]*g[c];g[a]/=M[a][a]||1e-9}
-      keys.forEach((k,a)=>{m[k]+=cl(g[a],-H[k]*40,H[k]*40)});m.D=cl(m.D,2.2,9);m.pitch=cl(m.pitch,-.15,.3);m.yaw=cl(m.yaw,-.35,.35);m.R=rows(m);
+      keys.forEach((k,a)=>{m[k]+=cl(g[a],-H[k]*40,H[k]*40)});m.D=cl(m.D,2.2,9);m.pitch=cl(m.pitch,-.15,.3);m.yaw=cl(m.yaw,-.35,.35);m.R=rows(m);if(out){for(let i=0;i<n;i++){m.ox[i]=b0.ox[i]+m.ox0;m.oy[i]=b0.oy[i]+m.oy0}delete m.ox0;delete m.oy0;
+        /* and how the clip shook: frame by frame, mostly from the feet, which stay on the ground */
+        m.z=m.z||T.map(()=>1);const N=T.map(()=>[.02,0,0,.02,0,.2,0,0,0]),put=(i,nx,ny,d,w,l)=>{const a=N[i];a[0]+=w*nx*nx;a[1]+=w*nx*ny;a[2]+=w*nx*l;a[3]+=w*ny*ny;a[4]+=w*ny*l;a[5]+=w*l*l;a[6]+=w*nx*d;a[7]+=w*ny*d;a[8]+=w*l*d};let W0=0;for(const e of ed)W0+=e.w;W0=W0/(n||1)||1;
+        for(const e of ed){const q=project(m,e.i,e.p);put(e.i,e.nx,e.ny,(e.x-q[0])*e.nx+(e.y-q[1])*e.ny,e.w/W0*(e.foot?4:1),((q[0]-m.ox[e.i])*e.nx+(q[1]-m.oy[e.i])*e.ny)/100)}
+        const sm=N[0].map((_,k)=>gauss(N.map(a=>a[k]),1.6)),zz=[];for(let i=0;i<n;i++){const x=sm.map(x=>x[i]),r=solve3(x.slice(0,6),x.slice(6));m.ox[i]+=cl(r[0],-12,12);m.oy[i]+=cl(r[1],-12,12);zz.push(cl(m.z[i]+cl(r[2],-6,6)*.01,.9,1.1))}m.z=gauss(zz,2);continue}
       /* and how the clip moved, from the whole body but slowly */
       const dx=[],dy=[];for(let i=0;i<n;i++){let a=0,b=0,c=0;for(const j of['anL','heL','toL','anT','heT','toT','hiL','hiT','shL','shT']){const w=W(v,j,i)*(j==='anL'?3:1),q=project(m,i,X[j][i]);a+=w*(O[v][j].u[i]-q[0]);b+=w*(O[v][j].v[i]-q[1]);c+=w}dx.push(a/(c||1));dy.push(b/(c||1))}
       const gx=gauss(dx,2),gy=gauss(dy,2);for(let i=0;i<n;i++){m.ox[i]+=gx[i]*.6;m.oy[i]+=gy[i]*.6}}
+    if(out)return;
     /* keep the world where it belongs: the ankles at address stand about the middle */
-    const c=med(A.map(i=>(X.anL[i][0]+X.anT[i][0])/2)),z=med(A.map(i=>(X.anL[i][2]+X.anT[i][2])/2));for(const j of[...J,'grip'])for(const p of X[j]){p[0]-=c;p[2]-=z}
+    const c=med(A.map(i=>(X.anL[i][0]+X.anT[i][0])/2)),z=med(A.map(i=>(X.anL[i][2]+X.anT[i][2])/2));for(const j of[...J,'grip',...(out?INNER:[])])for(const p of X[j]){p[0]-=c;p[2]-=z}
     for(const v of views){const m=cams[v];for(let i=0;i<n;i++){m.ox[i]+=(m.R[0][0]*c+m.R[0][2]*z)*m.s;m.oy[i]-=(m.R[1][0]*c+m.R[1][2]*z)*m.s}}}
   /* bone lengths: what this golfer's own frames say, near the usual, the same on both sides */
   function measure(){const pair={};BONES.forEach(([a,b],k)=>{const key=a.replace(/[LT]$/,'')+b.replace(/[LT]$/,'');(pair[key]=pair[key]||[]).push(k)});
@@ -105,8 +122,12 @@ function fit(track,o={}){const P=track.times,views=['fo','dtl'].filter(v=>track.
   for(let k=0;k<4;k++){for(let s=0;s<14;s++)sweep(1.2,1);doubt(.06)}
   for(const v of views){cams[v].R=rows(cams[v])}
   /* how far off the drawn joints are, in pixels and in inches, over the swing */
-  const err={};for(const v of views){const E=[];for(const j in NAME)for(let i=iA;i<=iF;i++)if(O[v][j].w[i]>.5){const p=project(cams[v],i,X[j][i]);E.push(Math.hypot(p[0]-O[v][j].u[i],p[1]-O[v][j].v[i]))}const m=med(E);err[v]={px:m,inch:m/cams[v].s*39.37,p90:[...E].sort((a,b)=>a-b)[Math.floor(E.length*.9)]||0}}
-  return{t:T,J:X,cams,two,club:Lc,bones:Object.fromEntries(BONES.map((b,k)=>[b[0]+b[1],L[k]])),clubSeen,err}}
-const api={fit,project,rows,NAME,BONES};
+  const err={},score=()=>{for(const v of views){const E=[];for(const j in NAME)for(let i=iA;i<=iF;i++)if(O[v][j].w[i]>.5){const p=project(cams[v],i,X[j][i]);E.push(Math.hypot(p[0]-O[v][j].u[i],p[1]-O[v][j].v[i]))}const m=med(E);err[v]={px:m,inch:m/cams[v].s*39.37,p90:[...E].sort((a,b)=>a-b)[Math.floor(E.length*.9)]||0}}};score();
+  const res={t:T,J:X,cams,two,club:Lc,bones:Object.fromEntries(BONES.map((b,k)=>[b[0]+b[1],L[k]])),clubSeen,err};
+  /* more passes with the golfer's outline: rows[i][joint] = [[{n, d, w, on:[[joint, share]], at}, share], ...] */
+  res.look=o=>{out=o;aim(false);measure();return res};
+  res.more=(o,passes=10)=>{out=o;for(const j of INNER)X[j]=X[j]||o.rest[j].map(p=>[...p]);for(let s=0;s<passes;s++)sweep(1.2,4);for(const v of views)cams[v].R=rows(cams[v]);score();return res};
+  return res}
+const api={fit,project,rows,NAME,MORE,MP,INNER,BONES:BONES0};
 (typeof window!=='undefined'?window:globalThis).__cc3Fit=api;
 })();

@@ -74,13 +74,16 @@ function solve(f,S){if(f.x)return solveX(f,S);const B=S.bones,o={t:f.t,c:f,head:
   o.anL=f.anL;o.anT=f.anT;o.toL=f.toL;o.toT=f.toT;for(const k of['L','T']){const a=o['an'+k],m=o['hip'+k],q=reach(m,a,B.leg*2-.001);if(q!==a){const up=sub(a,q);o['an'+k]=q;o['to'+k]=add(o['to'+k],up,-1)}o['kn'+k]=bend(m,o['an'+k],B.leg,B.leg,f['kn'+k])}
   o.butt=add(h,dir,-.1);o.clubhead=add(h,dir,S.club);o.dir=dir;return o}
 /* the same for a frame that js/swing3d-fit.js found: every bone keeps the length it has there, so an unchanged frame gives back exactly the fitted joints */
+const trunk=f=>{const y=unit(sub(f.sc,f.pc)),z=unit(cross(unit(add(f.sd,f.pd),f.sd),y),[0,0,1]);return[cross(y,z),y,z]},into=(B,v)=>B.map(b=>dot(b,v)),onto=(B,v)=>add(add(mul(B[0],v[0]),B[1],v[1]),B[2],v[2]);
 function solveX(f,S){const x=f.x,o={t:f.t,c:f,head:f.head,face:f.face,hipL:add(f.pc,f.pd,x.hw),hipT:add(f.pc,f.pd,-x.hw),shL:add(f.sc,f.sd,x.sw),shT:add(f.sc,f.sd,-x.sw),pc:f.pc,sc:f.sc};
-  for(const k of['eaL','eaT','nose'])o[k]=add(f.head,x[k]);
+  for(const k in x.hd)o[k]=add(f.head,x.hd[k]);if(S.girth)o.girth=S.girth;
+  /* the spine and the neck ride along with the hips and the shoulders */
+  if(x.sp1){const B=trunk(f);o.sp1=add(mix(f.pc,f.sc,1/3),onto(B,x.sp1));o.sp2=add(mix(f.pc,f.sc,2/3),onto(B,x.sp2));o.nk=add(f.sc,onto(B,x.nk))}
   const a=x.dir?((f.arm-f.arm0)||0)*R:0,ax=unit(cross(S.up,[1,0,0])),rot=v=>a?turn(v,ax,a):v,dir=x.dir?rot(x.dir):clubDir(f,f.hand,S);let h=f.hand;const w={L:rot(x.wL),T:rot(x.wT)};
   for(let i=0;i<4;i++)for(const k of['L','T']){const q=add(h,w[k]),m=reach(o['sh'+k],q,(x['ua'+k]+x['fa'+k])*.9995);if(m!==q)h=add(h,sub(m,q))}
   o.grip=h;for(const k of['L','T']){o['wr'+k]=add(h,w[k]);o['el'+k]=bend(o['sh'+k],o['wr'+k],x['ua'+k],x['fa'+k],add(f['el'+k],sub(h,f.hand0),.5))}
   for(const k of['L','T']){const m=o['hip'+k],A=f['an'+k],q=reach(m,A,(x['th'+k]+x['sn'+k])*.9995),up=sub(q,A);o['an'+k]=q;o['to'+k]=add(f['to'+k],up);o['he'+k]=add(f['he'+k],up);o['kn'+k]=bend(m,q,x['th'+k],x['sn'+k],f['kn'+k])}
-  o.butt=add(h,dir,-.12);o.clubhead=add(h,dir,S.club);o.dir=dir;return o}
+  for(const k in x.fn)o[k]=add(h,rot(x.fn[k]));o.butt=add(h,dir,-.12);o.clubhead=add(h,dir,S.club);o.dir=dir;return o}
 /* the arms' angle round the swing plane: 0 = hanging to the ball, + = back, - = through */
 function armAngle(f,S){const d=sub(f.hand,f.sc),u=-d[0],v=-dot(d,S.up);return Math.atan2(u,v)/R}
 /* The camera cannot follow the shaft, so the club is drawn from a normal wrist hinge on the plane of the swing; it is exact at address and impact */
@@ -93,12 +96,13 @@ function arms(S){let last=0;for(const f of S.ctl){let a=armAngle(f,S);while(a-la
 
 const seen=new WeakMap();
 function build(track,o={}){const was=seen.get(track);if(was&&was.k===o.club)return was.S;const S=make(track,o);if(S)seen.set(track,{k:o.club,S});return S}
-function make(track,o){const FT=globalThis.__cc3Fit,T0=track.times;if(!T0||!(track.views.fo||track.views.dtl))return null;let q=null;try{q=FT&&FT.fit(track,{club:clubOf(o.club)[3]})}catch(e){console.warn('swing3d fit',e)}return q?fitted(track,o,q):rough(track,o)}
+function make(track,o){const FT=globalThis.__cc3Fit,T0=track.times;if(!T0||!(track.views.fo||track.views.dtl))return null;let q=null;try{q=track.solved&&globalThis.__cc3Shape?globalThis.__cc3Shape.unpack(track.solved):FT&&FT.fit(track,{club:clubOf(o.club)[3]})}catch(e){console.warn('swing3d fit',e)}return q?fitted(track,o,q):rough(track,o)}
 /* a swing from the fitted joints */
-function fitted(track,o,q){const P=track.times,X=q.J,F=q.t.map((t,i)=>{const g=k=>X[k][i],ds=sub(g('shL'),g('shT')),dp=sub(g('hiL'),g('hiT')),ear=mix(g('eaL'),g('eaT'),.5),head=add(ear,[0,.035,0]),hand=g('grip'),d=(a,b)=>len(sub(g(a),g(b)));
-    return{t,pc:mix(g('hiL'),g('hiT'),.5),sc:mix(g('shL'),g('shT'),.5),pd:unit(dp,[1,0,0]),sd:unit(ds,[1,0,0]),head,face:unit(sub(g('nose'),ear),[0,-.5,.8]),hand,hand0:hand,elL:g('elL'),elT:g('elT'),knL:g('knL'),knT:g('knT'),anL:g('anL'),anT:g('anT'),toL:g('toL'),toT:g('toT'),heL:g('heL'),heT:g('heT'),
-      x:{hw:len(dp)/2,sw:len(ds)/2,eaL:sub(g('eaL'),head),eaT:sub(g('eaT'),head),nose:sub(g('nose'),head),wL:sub(g('wrL'),hand),wT:sub(g('wrT'),hand),uaL:d('shL','elL'),uaT:d('shT','elT'),faL:d('elL','wrL'),faT:d('elT','wrT'),thL:d('hiL','knL'),thT:d('hiT','knT'),snL:d('knL','anL'),snT:d('knT','anT'),dir:q.clubSeen?unit(sub(g('club'),hand)):null}}});
-  const near=F.reduce((b,f)=>Math.abs(f.t-P.address)<Math.abs(b.t-P.address)?f:b,F[0]),S={club:q.clubSeen?q.club:clubOf(o.club)[1],ctl:F,times:{...P},two:q.two,view:track.views.fo?'fo':'dtl',has:{x:!!track.views.fo,z:!!track.views.dtl},slow:cl((P.impact-P.top)/.28,1,6),putt:/putter/i.test(o.club||''),cams:q.cams,err:q.err,clubSeen:q.clubSeen,addr:near};
+function fitted(track,o,q){const P=track.times,X=q.J,F=q.t.map((t,i)=>{const g=k=>X[k][i],ds=sub(g('shL'),g('shT')),dp=sub(g('hiL'),g('hiT')),ear=mix(g('eaL'),g('eaT'),.5),head=add(ear,[0,.035,0]),hand=g('grip'),d=(a,b)=>len(sub(g(a),g(b))),off=(L,o)=>Object.fromEntries(L.filter(k=>X[k]).map(k=>[k,sub(g(k),o)]));
+    const f={t,pc:mix(g('hiL'),g('hiT'),.5),sc:mix(g('shL'),g('shT'),.5),pd:unit(dp,[1,0,0]),sd:unit(ds,[1,0,0]),head,face:unit(sub(g('nose'),ear),[0,-.5,.8]),hand,hand0:hand,elL:g('elL'),elT:g('elT'),knL:g('knL'),knT:g('knT'),anL:g('anL'),anT:g('anT'),toL:g('toL'),toT:g('toT'),heL:g('heL'),heT:g('heT'),
+      x:{hw:len(dp)/2,sw:len(ds)/2,hd:off(['eaL','eaT','nose','eyL','eyT','moL','moT'],head),fn:off(['haL','haT','piL','piT','tmL','tmT'],hand),wL:sub(g('wrL'),hand),wT:sub(g('wrT'),hand),uaL:d('shL','elL'),uaT:d('shT','elT'),faL:d('elL','wrL'),faT:d('elT','wrT'),thL:d('hiL','knL'),thT:d('hiT','knT'),snL:d('knL','anL'),snT:d('knT','anT'),dir:q.clubSeen?unit(sub(g('club'),hand)):null}};
+    if(X.sp1){const B=trunk(f);f.x.sp1=into(B,sub(g('sp1'),mix(f.pc,f.sc,1/3)));f.x.sp2=into(B,sub(g('sp2'),mix(f.pc,f.sc,2/3)));f.x.nk=into(B,sub(g('nk'),f.sc))}return f});
+  const near=F.reduce((b,f)=>Math.abs(f.t-P.address)<Math.abs(b.t-P.address)?f:b,F[0]),S={club:q.clubSeen?q.club:clubOf(o.club)[1],ctl:F,times:{...P},two:q.two,view:track.views.fo?'fo':'dtl',has:{x:!!track.views.fo,z:!!track.views.dtl},slow:cl((P.impact-P.top)/.28,1,6),putt:/putter/i.test(o.club||''),cams:q.cams,err:q.err,clubSeen:q.clubSeen,girth:q.girth,fill:q.fill,addr:near};
   S.bones={leg:.42,arm:(near.x.uaL+near.x.faL)/2};
   if(q.clubSeen){const h=add(near.hand,near.x.dir,S.club);S.ball=[h[0]+.03,.0214,h[2]+.02]}else{const h=near.hand,L=S.club,bx=(S.putt?.05:clubOf(o.club)[2])+(near.anL[0]+near.anT[0])/2;S.ball=[bx,.0214,h[2]+Math.sqrt(Math.max(.05,L*L-(h[1]-.02)**2-(bx-h[0])**2))]}
   S.up=unit(sub([S.ball[0],near.sc[1],near.sc[2]],S.ball));arms(S);for(const f of F)f.arm0=f.arm;hinges(S);S.frames=F.map(f=>solve(f,S));return S}
@@ -206,17 +210,17 @@ function moveOf(x){if(!x)return null;if(MOVES[x.move])return x.move;const s=[x.s
 const rank=S=>Object.keys(MOVES).filter(id=>id!=='tall'&&!MOVES[id].rough&&ok(S,id)).map(id=>{const m=measure(S,id),M=MOVES[id];return{id,...m,over:M.want!=null?(M.want-m.now)/(M.u==='in'?2:25):(m.now-M.ok)/(M.u==='in'?2:20)}}).filter(x=>!x.fine).sort((a,b)=>b.over-a.over);
 
 /* ---------- playing ---------- */
-const KEYS=['hipL','hipT','shL','shT','pc','sc','head','face','grip','wrL','wrT','elL','elT','anL','anT','toL','toT','knL','knT','butt','clubhead','eaL','eaT','nose','heL','heT'];
+const KEYS=['hipL','hipT','shL','shT','pc','sc','head','face','grip','wrL','wrT','elL','elT','anL','anT','toL','toT','knL','knT','butt','clubhead','eaL','eaT','nose','heL','heT','sp1','sp2','nk','eyL','eyT','moL','moT','haL','haT','piL','piT','tmL','tmT'];
 /* between two frames every joint follows a curve through its neighbours, so slow motion is smooth */
 function pose(S,t){const F=S.frames,n=F.length;let i=1;if(t<=F[0].t)return F[0];if(t>=F[n-1].t)return F[n-1];while(F[i].t<t)i++;const a=F[i-1],b=F[i],z=F[i-2]||a,y=F[i+1]||b,h=(b.t-a.t)||1,k=(t-a.t)/h,k2=k*k,k3=k2*k,A=2*k3-3*k2+1,B=k3-2*k2+k,C=-2*k3+3*k2,D=k3-k2,u=h/((b.t-z.t)||1),w=h/((y.t-a.t)||1),o={t};
   for(const q of KEYS)if(a[q]&&b[q])o[q]=[0,1,2].map(c=>A*a[q][c]+B*(b[q][c]-z[q][c])*u+C*b[q][c]+D*(y[q][c]-a[q][c])*w);
-  o.clubhead=add(o.grip,unit(sub(o.clubhead,o.grip)),S.club);o.dir=unit(sub(o.clubhead,o.grip));return o}
+  o.clubhead=add(o.grip,unit(sub(o.clubhead,o.grip)),S.club);o.dir=unit(sub(o.clubhead,o.grip));if(S.girth)o.girth=S.girth;return o}
 /* the moment in swing B that matches time t of swing A, position for position */
 function sync(A,B,t){const K=['address','top','impact','finish'],a=K.map(k=>A[k]),b=K.map(k=>B[k]);if(t<=a[0])return b[0]-Math.min(.3,a[0]-t);for(let i=1;i<4;i++)if(t<=a[i])return b[i-1]+(b[i]-b[i-1])*(t-a[i-1])/((a[i]-a[i-1])||1);return b[3]+(t-a[3])}
 /* the camera of a view, as js/swing3d-fit.js found it: where it stands, its three directions (right, up, towards the camera), how
    many pixels a metre is at the golfer, and where the golfer's middle sits on the picture at time t */
-function lens(S,track,view){const c=S.cams&&S.cams[view],V=track.views[view];if(!c||!V)return null;const T=S.ctl.map(f=>f.t),R=c.R,m=[0,.9,.1];return{s:c.s,D:c.D,R,mid:m,eye:add(m,R[2],c.D),w:V.w,h:V.h,flip:!!track.flip,at:t=>[atT(T,c.ox,t),atT(T,c.oy,t)]}}
+function lens(S,track,view){const c=S.cams&&S.cams[view],V=track.views[view];if(!c||!V)return null;const T=S.ctl.map(f=>f.t),R=c.R,m=[0,.9,.1];return{s:c.s,D:c.D,R,mid:m,eye:add(m,R[2],c.D),w:V.w,h:V.h,flip:!!track.flip,zoom:t=>c.z?atT(T,c.z,t):1,at:t=>[atT(T,c.ox,t),atT(T,c.oy,t)]}}
 const phase=(P,t)=>t<P.address+.03?'Address':t<P.top-(P.top-P.address)*.12?'Backswing':t<=P.top+(P.impact-P.top)*.12?'Top':t<P.impact-(P.impact-P.top)*.1?'Downswing':t<=P.impact+(P.impact-P.top)*.12?'Impact':'Follow-through';
-const api={PTS,pack,MOVES,build,change,measure,moveOf,rank,pose,sync,lens,times,puttTimes,example,phase,ok,clubOf,solve,IN};
+const api={PTS,pack,MOVES,build,fitted,change,measure,moveOf,rank,pose,sync,lens,times,puttTimes,example,phase,ok,clubOf,solve,IN};
 (typeof window!=='undefined'?window:globalThis).__cc3Swing=api;
 })();

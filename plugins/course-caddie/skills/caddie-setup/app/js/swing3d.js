@@ -16,6 +16,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #s3 .sGl,#s3 .sVid{position:absolute;inset:0;overflow:hidden}#s3 .sVid{display:none;background:#0b0f0d}
 #s3 .sv[data-v=side] .sVid{display:block;right:50%}#s3 .sv[data-v=side] .sGl{left:50%}
 #s3 .sv[data-v=over] .sVid{display:block}#s3 .sv[data-v=over] .sGl{pointer-events:none}
+#s3 .sPts{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #s3 .sv video{position:absolute;max-width:none;max-height:none}
 #s3 .sTop{position:absolute;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;justify-content:space-between;pointer-events:none;z-index:2}
 #s3 .sTop>*{pointer-events:auto}
@@ -37,6 +38,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #s3 .sBar{flex:1;min-width:0;position:relative}#s3 .sBar input{width:100%;min-height:32px;margin:0;display:block}
 #s3 .sPh{position:relative;height:30px;font-size:13px}#s3 .sPh button{position:absolute;top:0;transform:translateX(-50%);border:0;background:none;color:var(--mute);font:inherit;padding:5px 4px 8px;cursor:pointer;white-space:nowrap}#s3 .sPh button[aria-pressed=true]{color:var(--ink);font-weight:600}
 #s3 .sPh button:first-child{transform:none;left:0!important}#s3 .sPh button:last-child{transform:none;left:auto!important;right:0}
+#s3 .sTg::before{content:'';display:inline-block;width:10px;height:10px;border-radius:99px;border:2px solid currentColor;margin-right:8px;vertical-align:-1px}#s3 .sTg[aria-pressed=true]::before{background:currentColor}
 #s3 .sSpd{flex:none;min-width:52px}
 #s3 h3{margin:14px 0 0;font-size:22px;font-weight:600;line-height:1.2;letter-spacing:-.01em}
 #s3 .sN{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0}#s3 .sN>div{display:grid}#s3 .sN b{font-size:30px;font-weight:500;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}#s3 .sN .g b{color:var(--acc)}#s3 .sN span{font-size:14px;color:var(--mute)}
@@ -63,8 +65,8 @@ const club=c=>SW()?.club(c)||c||'Swing',day=d=>{try{return new Date(d+'T12:00').
 const src=m=>'/_blob/'+m.id;
 
 /* ---------- the window ---------- */
-document.body.insertAdjacentHTML('beforeend',`<dialog id="s3" aria-labelledby="s3T"><div class="sv"><div class="sVid"></div><div class="sGl"></div><div class="sTop"><div class="sT"><h2 id="s3T"></h2></div><button type="button" class="sX" data-s="close" aria-label="Close">${ICON.x}</button></div><div class="sKey" hidden></div><div class="sMsg" role="status" hidden></div><div class="sCam" hidden></div></div><div class="sP"></div></dialog>`);
-const el=$('#s3'),sv=el.querySelector('.sv'),msg=el.querySelector('.sMsg'),key=el.querySelector('.sKey'),camBox=el.querySelector('.sCam'),panel=el.querySelector('.sP'),glBox=el.querySelector('.sGl'),vBox=el.querySelector('.sVid');
+document.body.insertAdjacentHTML('beforeend',`<dialog id="s3" aria-labelledby="s3T"><div class="sv"><div class="sVid"></div><div class="sGl"></div><canvas class="sPts" aria-hidden="true" hidden></canvas><div class="sTop"><div class="sT"><h2 id="s3T"></h2></div><button type="button" class="sX" data-s="close" aria-label="Close">${ICON.x}</button></div><div class="sKey" hidden></div><div class="sMsg" role="status" hidden></div><div class="sCam" hidden></div></div><div class="sP"></div></dialog>`);
+const el=$('#s3'),sv=el.querySelector('.sv'),msg=el.querySelector('.sMsg'),key=el.querySelector('.sKey'),camBox=el.querySelector('.sCam'),panel=el.querySelector('.sP'),ptBox=el.querySelector('.sPts'),glBox=el.querySelector('.sGl'),vBox=el.querySelector('.sVid');
 let N=null;/* what is open */
 const FIG=['before','both','after'],FT={before:'Your swing',both:'Both',after:'Changed'};
 function say(html){msg.innerHTML=html||'';msg.hidden=!html}
@@ -73,7 +75,7 @@ function close(){N?.ctl?.abort();halt();N=null;if(el.open)el.close()}
 el.addEventListener('close',()=>{if(N){N.ctl?.abort();halt();N=null}});
 
 async function open(o={}){const L=withVid(),n=o.note&&typeof o.note==='object'?o.note:notes().find(x=>x.id===o.note)||(o.kind?null:L[0]);N?.ctl?.abort();halt();
-  const my=N={note:n,move:o.move||null,fig:(o.kind||'swing')==='swing'?'before':'both',cam:'fo',view:n?'side':'3d',mode:'3d',spd:.5,t:0,on:!still(),ctl:new AbortController(),kind:o.kind||'swing'};if(!el.open)el.showModal();
+  const my=N={note:n,move:o.move||null,fig:(o.kind||'swing')==='swing'?'before':'both',cam:'fo',view:n?'side':'3d',mode:'3d',spd:.5,pts:true,t:0,on:!still(),ctl:new AbortController(),kind:o.kind||'swing'};if(!el.open)el.showModal();
   $('#s3T').innerHTML=n?`<b>${esc(club(n.club))}</b> ${esc(day(n.date))}`:`<b>${esc(o.title||'3D swing')}</b>`;key.hidden=camBox.hidden=true;panel.innerHTML='';
   if(o.fill)return o.fill(my);
   if(!n){say('<p>Add a swing video first. Then you can see it here as a 3D golfer, with the change you are working on.</p><button class="btn pri" type="button" data-s="add">Add a swing</button>');return}
@@ -106,7 +108,7 @@ function guide(T,S,id,scene){const G=new T.Group();if(N.fig==='before'){scene.ad
   else if(id==='hips'){const z=a.pc[2]-.16;bar([a.pc[0],.03,z],[a.pc[0],1.25,z])}
   else if(id==='sway'||id==='shift'){const x=a.pc[0]-.18;bar([x,.03,a.pc[2]],[x,1.25,a.pc[2]])}
   scene.add(G);return G}
-async function show3d(){const my=N;halt();my.mode='3d';say('<p>Building your swing…</p>');const m=my.note&&vidOf(my.note);if(!m||!my.S.cams)my.view='3d';const over=my.view==='over',S=my.S;if(my.view!=='3d')sv.dataset.v=my.view;
+async function show3d(){const my=N;halt();my.mode='3d';ptBox.hidden=true;say('<p>Building your swing…</p>');const m=my.note&&vidOf(my.note);if(!m||!my.S.cams)my.view='3d';const over=my.view==='over',S=my.S;if(my.view!=='3d')sv.dataset.v=my.view;
   if(my.view!=='3d'&&!(my.track.views[my.cam]&&S.cams[my.cam]))my.cam=S.view;
   let st;try{st=await B.stage(glBox,{bg:!over})}catch(e){console.warn('swing3d stage',e);if(N===my)say('<p>The 3D view did not start. It needs a signal the first time; try again.</p><button class="btn pri" type="button" data-s="again">Try again</button>');return}
   if(N!==my||my.mode!=='3d'){st.dispose();return}const T=st.T;my.stage=st;const cam=st.cam=new T.PerspectiveCamera(30,1,.1,40);
@@ -120,7 +122,7 @@ async function show3d(){const my=N;halt();my.mode='3d';say('<p>Building your swi
   if(over)st.canvas.style.touchAction='auto';sv.style.touchAction=over?'auto':'none';
   my.orb?.addEventListener('start',()=>{if(my.lock)unlock();my.byHand=true;my.fly=null});my.orb?.addEventListener('end',()=>{my.byHand=false});
   st.onSize=(w,h)=>{cam.aspect=w/h;my.zoom=1.03/Math.min(1,w/h/.82);if(!my.lock)cam.updateProjectionMatrix();fitTo();if(my.cam&&!my.lock)place(true);else paint()};
-  st.onFrame=tick;my.gd=null;marks();place(true);if(my.view!=='3d'&&!await film(my,m))return;st.start();say('');cams();legend();paint();bar()}
+  st.onFrame=tick;st.onDraw=dots;my.gd=null;marks();place(true);if(my.view!=='3d'&&!await film(my,m))return;st.start();say('');cams();legend();paint();bar()}
 /* the golfer's own video, beside the figure or under it; it keeps the time */
 async function film(my,m){const v=my.video=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.setAttribute('aria-label','Your swing video');vBox.append(v);v.src=src(m);
   let bad=false;await new Promise(r=>{const d=()=>r();v.addEventListener('loadeddata',d,{once:true});v.addEventListener('error',()=>{bad=true;r()},{once:true});v.load();v.play().then(()=>v.pause()).catch(()=>{});setTimeout(d,15000)});if(N!==my||my.video!==v)return false;
@@ -129,14 +131,14 @@ async function film(my,m){const v=my.video=document.createElement('video');v.mut
 /* the part of the picture around the golfer, the same in the video and in the 3D view next to it */
 function crop(k){const my=N;my.crops=my.crops||{};if(my.crops[k])return my.crops[k];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const f of my.S.frames)for(const j of['nose','shL','shT','elL','elT','wrL','wrT','toL','toT','hipL','hipT']){const L=C.lens(my.S,my.track,k),[ox,oy]=L.at(f.t),p=spot(L,f[j]);x0=Math.min(x0,ox+p[0]);x1=Math.max(x1,ox+p[0]);y0=Math.min(y0,oy-p[1]);y1=Math.max(y1,oy-p[1])}
   const h=y1-y0;return my.crops[k]=[x0-h*.07,y0-h*.17,x1+h*.07,y1+h*.12]}
-function spot(L,p){const d=p.map((v,i)=>v-L.mid[i]),q=L.R.map(r=>r[0]*d[0]+r[1]*d[1]+r[2]*d[2]),k=L.s*L.D/(L.D-q[2]);return[q[0]*k,q[1]*k]}
+function spot(L,p){const d=p.map((v,i)=>v-L.mid[i]),q=L.R.map(r=>r[0]*d[0]+r[1]*d[1]+r[2]*d[2]),k=L.s*L.zoom(N.ft||0)*L.D/(L.D-q[2]);return[q[0]*k,q[1]*k]}
 function fitTo(){const my=N,L=my?.lock;if(!L)return;const w=glBox.clientWidth,h=glBox.clientHeight,c=crop(my.cam),cw=c[2]-c[0],ch=c[3]-c[1],s=Math.min(w/cw,h/ch);my.fit={s,w,h,x:(c[0]+c[2])/2,y:(c[1]+c[3])/2};const f=my.fit,v=my.video;if(v){const X=L.flip?L.w-f.x:f.x;v.style.width=L.w*s+'px';v.style.height=L.h*s+'px';v.style.left=w/2-X*s+'px';v.style.top=h/2-f.y*s+'px'}}
 /* the 3D camera stands where the phone stood: the figure is then as big and in the same spot as the golfer in that frame */
-function aimLock(){const my=N,L=my.lock,f=my.fit,st=my.stage;if(!L||!f||!st)return;const T=st.T,c=st.cam,[ox,oy]=L.at(my.ft),n=.1,q=n/(L.s*L.D),V=a=>new T.Vector3(...a);c.position.set(...L.eye);c.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(L.R[0]),V(L.R[1]),V(L.R[2])));
+function aimLock(){const my=N,L=my.lock,f=my.fit,st=my.stage;if(!L||!f||!st)return;const T=st.T,c=st.cam,[ox,oy]=L.at(my.ft),n=.1,q=n/(L.s*L.zoom(my.ft)*L.D),V=a=>new T.Vector3(...a);c.position.set(...L.eye);c.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(L.R[0]),V(L.R[1]),V(L.R[2])));
   const l=f.x-f.w/2/f.s,r=f.x+f.w/2/f.s,u=f.y-f.h/2/f.s,d=f.y+f.h/2/f.s;c.projectionMatrix.makePerspective((l-ox)*q,(r-ox)*q,(oy-u)*q,(oy-d)*q,n,40);c.projectionMatrixInverse.copy(c.projectionMatrix).invert()}
 /* a drag lets go of the phone's spot and turns freely from there */
 function unlock(){const my=N,L=my.lock,f=my.fit,st=my.stage;my.lock=null;if(!L||!f||!st)return;const T=st.T,[ox,oy]=L.at(my.ft),a=(f.x-ox)/L.s,b=(oy-f.y)/L.s,at=[0,1,2].map(i=>L.mid[i]+L.R[0][i]*a+L.R[1][i]*b),D=f.h/f.s/L.s/2/Math.tan(15*Math.PI/180);st.cam.fov=30;st.cam.updateProjectionMatrix();my.orb.target.set(...at);st.cam.position.set(...at.map((v,i)=>v+L.R[2][i]*D));my.orb.update();if(my.cam){my.cam=null;cams()}}
-function place(now){const my=N,st=my.stage;if(!st||my.mode!=='3d')return;const L=!my.cams&&my.S.cams&&my.track&&my.cam!=='top'?C.lens(my.S,my.track,my.cam||'fo'):null;if(L){my.lock=L;my.fly=null;fitTo();paint();return}if(my.lock){const k=my.cam;unlock();my.cam=k;cams()}const p=(my.cams||CAMS)[my.cam||'fo'],T=st.T,at=new T.Vector3(...(p.length>3?p.slice(3):my.at)),to=new T.Vector3(p[0],p[1],p[2]).sub(at).multiplyScalar(my.zoom||1).add(at);if(now||still()){my.fly=null;my.orb.target.copy(at);st.cam.position.copy(to);my.orb.update()}else{const o=my.orb.target.clone();my.fly={a:st.cam.position.clone().sub(o),b:to.sub(at),o,at,k:0}};st.need()}
+function place(now){const my=N,st=my.stage;if(!st||my.mode!=='3d')return;const L=!my.cams&&my.S.cams&&my.track&&my.cam!=='top'?C.lens(my.S,my.track,my.cam||'fo'):null;if(L){my.lock=L;my.vcam=my.cam||'fo';my.fly=null;fitTo();paint();return}if(my.lock){const k=my.cam;unlock();my.cam=k;cams()}const p=(my.cams||CAMS)[my.cam||'fo'],T=st.T,at=new T.Vector3(...(p.length>3?p.slice(3):my.at)),to=new T.Vector3(p[0],p[1],p[2]).sub(at).multiplyScalar(my.zoom||1).add(at);if(now||still()){my.fly=null;my.orb.target.copy(at);st.cam.position.copy(to);my.orb.update()}else{const o=my.orb.target.clone();my.fly={a:st.cam.position.clone().sub(o),b:to.sub(at),o,at,k:0}};st.need()}
 function marks(){const st=N.stage;if(!st||N.mode!=='3d')return;if(N.gd){N.gd.traverse(x=>{x.geometry?.dispose();x.material?.dispose()});N.gd.removeFromParent()}N.gd=guide(st.T,N.S,N.move,st.scene);st.need()}
 /* glides the camera to the view that was picked */
 function fly(dt){const my=N;let go=false;if(my?.fly){const f=my.fly;f.k=Math.min(1,f.k+dt*2.6);const e=f.k*f.k*(3-2*f.k),r=f.a.length()+(f.b.length()-f.a.length())*e,v=f.a.clone().normalize().lerp(f.b.clone().normalize(),e).normalize().multiplyScalar(r);my.orb.target.copy(f.o).lerp(f.at,e);my.stage.cam.position.copy(my.orb.target).add(v);my.byHand=false;if(f.k>=1)my.fly=null;go=true}if(my?.mode==='3d'&&!my.lock)my.orb?.update();return go}
@@ -146,9 +148,22 @@ function tick(dt){const my=N;if(!my)return false;let go=fly(dt);
   if(my.on){const P=my.S.times,a=P.address,b=P.finish;if(my.hold>0){my.hold-=dt;return go}my.t+=dt*my.spd*my.S.slow;if(my.t>=b){my.t=b;paint();my.hold=.9;my.t=a;my.wrap=true;return true}if(my.wrap){my.wrap=false;my.hold=.45;my.t=a}paint();return true}return go}
 /* the video shows whole frames: over it, the figure takes the time of the frame on screen */
 function frameTime(t){const F=N.S.ctl;if(N.view!=='over')return t;let i=0;while(i<F.length-1&&F[i+1].t<=t+.004)i++;return F[i+1]&&F[i+1].t-F[i].t<.07?F[i].t:t}
-function paint(){const my=N;if(!my?.S)return;if(my.mode==='3d'&&my.rig){const t=my.ft=frameTime(my.t),p=C.pose(my.S,t),f=my.fig;my.rig.you.group.visible=f!=='after';my.rig.goal.group.visible=f!=='before';my.rig.you.set(p);const q=f==='before'&&!my.onPose?p:goalPose(t);if(f!=='before')my.rig.goal.set(q);my.onPose?.(p,q);aimLock();
+function paint(){const my=N;if(!my?.S)return;if(my.mode==='3d'&&my.rig){const t=my.ft=frameTime(my.t),p=C.pose(my.S,t),f=my.fig;my.rig.you.group.visible=f!=='after';my.rig.goal.group.visible=f!=='before';my.rig.you.set(p);const q=f==='before'&&!my.onPose?p:goalPose(t);if(f!=='before')my.rig.goal.set(q);my.onPose?.(p,q);aimLock();my.now=p;
     const ball=my.rig.ball;if(ball){const gone=my.t>my.S.times.impact+.004*my.S.slow;if(gone){const k=(my.t-my.S.times.impact)/my.S.slow,v=my.S.putt?1.1:26;ball.position.set(my.S.ball[0]+k*v,my.S.ball[1]+(my.S.putt?0:k*v*.32),my.S.ball[2])}else ball.position.set(...my.S.ball);ball.visible=!gone||ball.position.x<5}my.stage.need()}
   bar()}
+/* ---------- the points the figure is built from, on the video and on the figure ---------- */
+const PTS={eaL:1,eaT:2,nose:0,eyL:1,eyT:2,moL:1,moT:2,cr:0,nk:0,sc:0,sp2:0,sp1:0,pc:0,shL:1,shT:2,elL:1,elT:2,wrL:1,wrT:2,haL:1,haT:2,piL:1,piT:2,tmL:1,tmT:2,hipL:1,hipT:2,knL:1,knT:2,anL:1,anT:2,heL:1,heT:2,toL:1,toT:2,clubhead:0},SMALL=/^(ea|ey|mo|ha|pi|tm|nose)/,
+  JOIN=[['cr','nk'],['nk','sc'],['sc','sp2'],['sp2','sp1'],['sp1','pc'],['sc','shL'],['sc','shT'],['shL','elL'],['elL','wrL'],['shT','elT'],['elT','wrT'],['wrL','haL'],['wrL','piL'],['wrL','tmL'],['wrT','haT'],['wrT','piT'],['wrT','tmT'],['haL','piL'],['haT','piT'],['pc','hipL'],['pc','hipT'],['hipL','knL'],['knL','anL'],['hipT','knT'],['knT','anT'],['anL','heL'],['heL','toL'],['anL','toL'],['anT','heT'],['heT','toT'],['anT','toT'],['eaL','eyL'],['eyL','nose'],['nose','eyT'],['eyT','eaT'],['moL','moT'],['grip','clubhead']],
+  DOT=['#ffffff','#ffd23f','#5ad1ff'];
+const hasPts=()=>!!(N&&N.S&&N.S.cams&&N.track&&N.kind==='swing');
+function dots(){const my=N,p=my?.now,on=hasPts()&&my.pts&&my.fig==='before'&&p&&my.rig;ptBox.hidden=!on;if(!on)return;const r=Math.min(2,devicePixelRatio||1),W=sv.clientWidth,H=sv.clientHeight;if(ptBox.width!==Math.round(W*r)||ptBox.height!==Math.round(H*r)){ptBox.width=Math.round(W*r);ptBox.height=Math.round(H*r)}const g=ptBox.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H);
+  const w=glBox.clientWidth,h=glBox.clientHeight,x0=glBox.offsetLeft,flip=my.view!=='3d'&&!!my.track.flip,at=k=>p[k]||p.at?.[k],panes=[];
+  /* on the picture: through the phone's own spot, whatever way the figure has been turned */
+  const L=my.view==='side'?C.lens(my.S,my.track,my.cam||my.vcam):null;if(L&&my.fit){const f=my.fit,[ox,oy]=L.at(my.ft);panes.push([0,q=>{const e=spot(L,q),x=w/2+(ox+e[0]-f.x)*f.s;return[flip?w-x:x,h/2+(oy-e[1]-f.y)*f.s]}])}
+  const cam=my.stage.cam;cam.updateMatrixWorld();const v=new my.stage.T.Vector3();panes.push([x0,q=>{v.set(...q).project(cam);const x=(v.x+1)*w/2;return[flip?w-x:x,(1-v.y)*h/2]}]);
+  const big=Math.min(1.35,Math.max(.8,h/520));for(const[dx,to]of panes){g.save();g.beginPath();g.rect(dx,0,w,h);g.clip();g.translate(dx,0);const P={};for(const k of[...Object.keys(PTS),'grip']){const q=at(k);if(q)P[k]=to(q)}
+    for(const[a,b]of JOIN){if(!P[a]||!P[b])continue;g.beginPath();g.moveTo(...P[a]);g.lineTo(...P[b]);g.lineWidth=3.2*big;g.strokeStyle='#0a120e66';g.stroke();g.lineWidth=1.4*big;g.strokeStyle=DOT[Math.max(PTS[a]||0,PTS[b]||0)];g.stroke()}
+    for(const k in PTS){if(!P[k])continue;g.beginPath();g.arc(...P[k],(SMALL.test(k)?1.9:3.3)*big,0,7);g.fillStyle=DOT[PTS[k]];g.fill();g.lineWidth=1;g.strokeStyle='#0a120e';g.stroke()}g.restore()}}
 function vtick(dt){const my=N,v=my.video;if(!v||!my.rig)return false;if(my.on&&!v.paused){if(v.currentTime>=my.S.times.finish-.01||v.ended){v.pause();my.hold=.8}}else if(my.on&&my.hold>0){my.hold-=dt;if(my.hold<=0){v.currentTime=my.S.times.address;v.play().catch(()=>{my.on=false;bar()})}}
   if(Math.abs(v.currentTime-my.t)>.0005&&!v.seeking){my.t=v.currentTime;paint();return true}return false}
 
@@ -169,8 +184,8 @@ function progress(M,was,now){const d=Math.abs(M.want!=null?M.want-was:was)-Math.
 function draw(){const my=N;if(!my||!my.S)return;if(my.fill)return my.fill();const top=[...new Set([...(my.goal?[my.goal.move]:[]),...my.want.map(x=>x[0]),...my.rank.slice(0,3).map(x=>x.id),my.move])].filter(id=>C.ok(my.S,id)).slice(0,6),rest=Object.keys(C.MOVES).filter(id=>!top.includes(id)&&C.ok(my.S,id)&&!(my.S.putt&&!['head','sway'].includes(id))),L=withVid(),isGoal=my.saved&&my.saved.note===my.note.id&&my.saved.move===my.move,keep=panel.scrollTop;
   const lbl=id=>{const m=C.measure(my.S,id);return esc(C.MOVES[id].t)+(m&&!m.fine&&!(C.MOVES[id].want!=null)?` <span class="num">${num(m.now,m.u)}</span>`:'')};
   const pick1=L.length>1?`<label class="sF">Swing<select data-nt>${L.map(n=>`<option value="${esc(n.id)}"${n.id===my.note.id?' selected':''}>${esc(nameOf(n))}</option>`).join('')}</select></label>`:'',views=my.S.cams?`<div class="sBtns" style="margin-top:6px">${seg('view',[['side','Side by side'],['over','On my video'],['3d','3D only']],my.view,'What to show')}</div>`:'',e=my.S.err&&Object.values(my.S.err).map(x=>x.inch),off=e?Math.max(1,Math.round(Math.max(...e)*2)/2):null;
-  const fine=`<p class="sFine">Read from your video${my.S.two?', both camera angles':', one camera angle, so depth is a guess'}. ${off?`Half of the joints land within about ${off} inch${off===1?'':'es'} of where your video shows them. Hands and head can be off by two to three inches near the top. `:''}Distances are for someone 5′10″. ${my.S.clubSeen?'The club is read from your video where it can be seen.':'The club is drawn from a normal wrist hinge, not read from the video, and hands can be off where they blur.'}</p>`;
-  if(my.fig==='before'){const M=C.MOVES[my.move],w=my.want.find(x=>x[0]===my.move)?.[1];panel.innerHTML=player()+views+`<h3>Your swing</h3><p>${my.view==='over'?'The figure is laid over you, frame by frame. It should cover you from address to finish.':my.view==='side'?'Your video on the left, your 3D swing on the right, from the same spot. Drag the figure to see it from any side.':'Drag to turn it, pinch to zoom.'}</p><div class="sBtns"><button type="button" class="btn pri" data-fig="both">Add a change</button></div><p class="muted">Next: ${esc(w?.say||w?.cue||M.t)}, shown in green on top of this swing.</p>${pick1}${fine}`;panel.scrollTop=keep;bar();return}
+  const fine=`<p class="sFine">Read from your video${my.S.two?', both camera angles':', one camera angle, so depth is a guess'}. ${off?`Half of the joints land within about ${off} inch${off===1?'':'es'} of where your video shows them. ${my.S.fill?`The figure covers about ${Math.round(my.S.fill*100)}% of your outline in the video. `:''}Hands, head and shoulders can still be off by two to three inches in places. `:''}Distances are for someone 5′10″. ${my.S.clubSeen?'The club is read from your video where it can be seen.':'The club is drawn from a normal wrist hinge, not read from the video, and hands can be off where they blur.'}</p>`;
+  if(my.fig==='before'){const M=C.MOVES[my.move],w=my.want.find(x=>x[0]===my.move)?.[1];panel.innerHTML=player()+views+`<h3>Your swing</h3><p>${my.view==='over'?'The figure is laid over you, frame by frame. It should cover you from address to finish.':my.view==='side'?'Your video on the left, your 3D swing on the right, from the same spot. Drag the figure to see it from any side.':'Drag to turn it, pinch to zoom.'}</p><div class="sBtns"><button type="button" class="btn pri" data-fig="both">Add a change</button>${hasPts()?`<button type="button" class="btn sTg" data-s="pts" aria-pressed="${my.pts}">Points</button>`:''}</div>${hasPts()?`<p class="muted">The ${Object.keys(PTS).length} points move the figure, and the same points are drawn on your video. Yellow is your lead side, blue your trail side, white your head, spine and club.</p>`:''}<p class="muted">Next: ${esc(w?.say||w?.cue||M.t)}, shown in green on top of this swing.</p>${pick1}${fine}`;panel.scrollTop=keep;bar();return}
   panel.innerHTML=player()+views+`<div class="sBtns" style="margin-top:8px">${seg('fig',FIG.map(f=>[f,FT[f]]),my.fig,'Figures')}</div>`
     +words()+(my.goal?`<h4>The green figure is</h4><div class="sMv"><button type="button" data-from="goal" aria-pressed="${my.from==='goal'}">Your goal from ${esc(day(my.goal.n.date))}</button><button type="button" data-from="self" aria-pressed="${my.from==='self'}">This swing, changed</button></div>`:'')
     +`<h4>${my.want.length?'Your swing thoughts, and what this video shows':'What to change'}</h4><div class="sMv">${top.map(id=>`<button type="button" data-mv="${id}" aria-pressed="${id===my.move}">${lbl(id)}</button>`).join('')}</div>`
@@ -183,9 +198,10 @@ el.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||
   else if(d.view){if(d.view!==my.view){my.view=d.view;if(!my.cam||my.cam==='top'&&d.view!=='3d')my.cam=my.S.view;draw();show3d()}}
   else if(d.s==='play'){my.on=!my.on;my.hold=0;my.wrap=false;if(my.video){const v=my.video;if(my.on){if(v.currentTime>=my.S.times.finish-.03)v.currentTime=my.S.times.address;v.playbackRate=Math.max(.1,my.spd);v.play().catch(()=>{my.on=false;bar()})}else v.pause()}else if(my.on&&my.t>=my.S.times.finish-.01)my.t=my.S.times.address;bar()}
   else if(d.s==='spd'){my.spd=my.spd===.5?.25:my.spd===.25?1:.5;b.textContent=SPD(my.spd);if(my.video)my.video.playbackRate=Math.max(.1,my.spd)}
+  else if(d.s==='pts'){my.pts=!my.pts;b.setAttribute('aria-pressed',String(my.pts));ptBox.hidden=true;paint()}
   else if(d.s==='goal'){my.saved={club:my.note.club,note:my.note.id,move:my.move,ts:Date.now()};put(goalId(my.note.club),my.saved);draw()}
   else if(d.ph)jump(my.S.times[d.ph]);
-  else if(d.fig){my.fig=d.fig;legend();draw();marks();paint()}
+  else if(d.fig){my.fig=d.fig;ptBox.hidden=true;legend();draw();marks();paint()}
   else if(d.cam){my.cam=d.cam;cams();place()}
   else if(d.from){my.from=d.from;if(d.from==='goal')my.move=my.goal.move;setGoal();marks();legend();draw();paint()}
   else if(d.mv)pick(d.mv)});
