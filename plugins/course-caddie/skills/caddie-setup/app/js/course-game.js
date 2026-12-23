@@ -29,13 +29,14 @@ const list=()=>[...DB.list].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-
 const keep=()=>K.LSs('cgLive',G);
 function holes(c,tee,back){const H=c.holes.length>=18&&back?c.holes.slice(9,18):c.holes.slice(0,9);return H.map(h=>({n:h.n,par:h.par,y:Math.round(h.yds[tee]||Object.values(h.yds)[0])}))}
 const D=K.dialog('cgDlg',(k,b)=>{
-  if(k==='start'){const f=n=>D.body.querySelector(`[data-f=${n}]`)?.value,c=courses().find(x=>x.id===f('c'));if(!c)return;const tee=c.teeSets?.some(t=>t.name===S().tee)&&c.id===S().course?.id?S().tee:pickTee(c);
+  if(k==='start'){const f=n=>D.body.querySelector(`[data-f=${n}]`)?.value,c=courses().find(x=>x.id===f('c'));if(!c)return;const tee=teeFor(c);
     G={id:'cg-'+Date.now().toString(36),date:K.iso(),course:c.id,courseName:c.name,tee,nine:f('n')==='back'?'back':'front',H:holes(c,tee,f('n')==='back'),i:0,k:0,last:null,shots:[]};G.d=G.H[0].y;keep();return play()}
   if(k==='r'){const s=cur(),h=G.H[G.i],r=b.dataset.r;G.shots.push({h:h.n,k:s.k,club:s.club,y:s.y,r,d:G.d,last:G.last});if(s.k==='app'||G.k>=4){G.i++;G.k=0;G.last=null;G.d=G.H[G.i]?.y}else{G.d=after(s,r);G.k++;G.last=r}keep();return G.i>=G.H.length?done():play()}
   if(k==='undo'){const s=G.shots.pop();if(!s)return;G.i=G.H.findIndex(h=>h.n===s.h);G.d=s.d;G.last=s.last;G.k=G.shots.filter(x=>x.h===s.h).length;keep();return play()}
   if(k==='resume')return play();if(k==='new'){G=null;keep();return intro()}if(k==='end')return G.shots.length>=6?done():(G=null,keep(),D.close())});
 /* tees closest to 25 times the driver, the same rule the home screen uses */
 function pickTee(c){const T=(c.teeSets||[]).filter(t=>t.total>0&&!t.women),dr=bag().find(x=>/driver/i.test(x.id));if(!T.length)return c.teeSets?.[0]?.name;const w=(dr?dr.total:215)*25*c.holes.length/18;return T.reduce((a,t)=>Math.abs(t.total-w)<Math.abs(a.total-w)?t:a).name}
+const teeFor=c=>c.teeSets?.some(t=>t.name===S().tee)&&c.id===S().course?.id?S().tee:pickTee(c);
 function cur(){return next(bag(),G.H[G.i],G.d,G.k,G.last)}
 function intro(){const C=courses().sort((a,b)=>a.name.localeCompare(b.name)),was=list()[0],id=C.some(c=>c.id===was?.course)?was.course:S()?.course?.id;
   if(bag().length<4)return D.show('<h2 id="cgDlgT">Play a course</h2><p>This picks a club for every shot from your TrackMan distances. Import your TrackMan sessions first.</p>',btn('close','Close',1));
@@ -51,11 +52,11 @@ function done(){const r=report(G.shots),was=list().filter(x=>x.course===G.course
   D.show(`<h2 id="cgDlgT">${esc(d.courseName)}, ${d.nine} 9</h2><div class="dcBig">${r.v}<small> of ${r.of} shots counted</small></div>${was?`<p>Last time here: ${was.v} of ${was.of}.</p>`:''}<div class="dcB">${[['Tee shots',r.tee],['In between',r.mid],['Approaches',r.app]].filter(x=>x[1][1]).map(([t,[a,b]])=>`<div style="grid-template-columns:104px minmax(0,1fr) 44px"><span>${t}</span><i style="width:${Math.max(4,a/b*100)}%"></i><b>${a}/${b}</b></div>`).join('')}</div>${r.lean?`<p>${r.lean.n} of ${r.lean.of} missed approaches were <b>${RT[r.lean.r]}</b>.${r.lean.r==='S'?' Take one more club on the course.':''}</p>`:''}`,btn('close','Done',1))}
 function open(){intro()}
 function card(){const c=K.card('cgCard','#gBody','after');if(!c)return;const L=list();
-  c.innerHTML=`<h3 style="margin:0">Play a course on TrackMan</h3><p class="muted" style="margin:6px 0 0">Nine real holes, a different club and target every ball. Long runs with one club feel better, but mixing them is closer to what a round asks of you.</p>${L.length?`<p style="margin:10px 0 0">${L.slice(0,3).map(x=>`<span class="pill num">${esc(K.dayT(x.date))}: ${x.v} of ${x.of}</span>`).join(' ')}</p>`:''}<div class="dcBtns"><button type="button" class="btn" data-cg-open>${G?.shots?.length?'Carry on':'Play nine holes'}</button></div>`}
+  c.innerHTML=`<h3 style="margin:0">Practice like you play</h3><p class="muted" style="margin:6px 0 0">A different club and target every ball. Long runs with one club feel better, but mixing them is closer to what a round asks of you.</p><div id="rmSlot"></div><p style="margin:16px 0 0"><b style="font-weight:600">Play nine holes.</b> <span class="muted">Shot by shot, and a miss changes the next one. One tap per ball.</span></p>${L.length?`<p style="margin:10px 0 0">${L.slice(0,3).map(x=>`<span class="pill num">${esc(K.dayT(x.date))}: ${x.v} of ${x.of}</span>`).join(' ')}</p>`:''}<div class="dcBtns"><button type="button" class="btn" data-cg-open>${G?.shots?.length?'Carry on':'Play nine holes'}</button></div>`;dispatchEvent(new Event('cc:gamecard'))/* js/range-mix.js fills #rmSlot */}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-cg-open]'))return;const m=document.querySelector('#mcMenu');if(m?.open)m.close();if(document.querySelector('#pm')&&!document.querySelector('#pm').hidden)window.__ccPractice?.close?.();open()});
 D.el.addEventListener('close',card);
 /* practice mode's first screen offers it too */
 const pm=document.querySelector('#pmIn');if(pm)new MutationObserver(()=>{const g=pm.querySelector('.pmGo');if(!g||!pm.querySelector('[data-pm-score]')||pm.querySelector('[data-cg-open]'))return;g.insertAdjacentHTML('beforebegin','<button class="pmSec" type="button" data-cg-open>Or play nine holes of a real course</button>')}).observe(pm,{childList:true});
 DB.on(card);card();addEventListener('load',card);setTimeout(card,1500);
-window.__ccGame={open,list,calc};
+window.__ccGame={open,list,calc,bag,courses,holes,teeFor};
 })();

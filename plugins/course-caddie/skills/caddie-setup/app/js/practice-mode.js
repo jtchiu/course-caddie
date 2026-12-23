@@ -3,7 +3,8 @@
      from your bag (mat carry medians, wedge part swings included); drills away from the sim are listed to log by hand.
    2 Run: one target at a time, tap per ball (the club per ball is kept, so a mid-target swap is known). TrackMan keeps the numbers.
    3 Import: a TrackMan CSV (through #csvIn) or any session already imported (S.imported). Shots are matched to targets by club
-     and the order you hit them; shots before the first target are warm-up, after the last are cool-down.
+     and the order you hit them; shots before the first target are warm-up, after the last are cool-down
+     (a file sorted by club is matched within each club).
    4 Score: each drill against its goal, per-target carries, clubs that carried short of your bag (it says so, and never changes
      your numbers by itself), and the scores go into this week's practice log (__ccPP.set).
    Entry: Play/Practice switch on the welcome screen, "Practice on TrackMan" in the phone menu, a button on the Weekly practice plan card.
@@ -142,13 +143,19 @@ function blocks(L){const out=[];for(const d of L.drills)for(const t of d.tg){con
     if(t.log.length){for(const c of t.log){const r=runs[runs.length-1];if(r&&r.club===c)r.n++;else runs.push({club:c,n:1})}}else runs.push({club:t.club,n:t.n});
     for(const r of runs)out.push({d:d.id,y:t.y,gate:t.gate,club:r.club,n:r.n})}return out}
 /* walk the session's shots in order: each run takes the next shots with its club, up to its count; a club that never shows is skipped */
-function match(BL,shots){const got=BL.map(()=>[]);let p=0,first=-1;
+/* TrackMan's own CSV lists the shots club by club, so the order between clubs is lost: then each run takes the next shots of its own club,
+   and extra balls with that club count as warm-up */
+const byClub=shots=>{let runs=0;const seen=new Set();shots.forEach((r,i)=>{if(!i||r[0]!==shots[i-1][0])runs++;seen.add(r[0])});return seen.size>1&&runs===seen.size};
+function match(BL,shots){if(byClub(shots))return matchClubs(BL,shots);const got=BL.map(()=>[]);let p=0,first=-1;
   for(let b=0;b<BL.length;b++){const want=BL[b].club;let j=p;while(j<shots.length&&shots[j][0]!==want)j++;if(j>=shots.length)continue;
     if(first<0){/* warm-up balls with the first drill's club sit right before it: take the last of that run, not the first */
       let e=j;while(e<shots.length&&shots[e][0]===want)e++;if(e-j>BL[b].n&&!BL.slice(b+1).some(x=>x.club===want))j=e-BL[b].n;first=j}
     while(j<shots.length&&shots[j][0]===want&&got[b].length<BL[b].n){got[b].push(j);j++}p=j}
   const used=new Set(got.flat());const warm=first<0?shots.length:first,cool=shots.length-(p||0),other=shots.length-used.size-warm-cool;
   return{got,warm,cool:first<0?0:cool,other:Math.max(0,other),n:used.size}}
+function matchClubs(BL,shots){const Q={},want={},at={};shots.forEach((r,i)=>(Q[r[0]]=Q[r[0]]||[]).push(i));for(const b of BL)want[b.club]=(want[b.club]||0)+b.n;
+  let warm=0,n=0;for(const c in want){at[c]=Math.max(0,(Q[c]?.length||0)-want[c]);warm+=at[c]}
+  const got=BL.map(b=>{const a=(Q[b.club]||[]).slice(at[b.club],at[b.club]+b.n);at[b.club]+=a.length;n+=a.length;return a});return{got,warm,cool:0,other:shots.length-n-warm,n}}
 function sessList(){return[...(S()?.imported||[])].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)))}
 function defaultSess(){const L=sessList(),day=LIVE?.any?'':LIVE?.date||iso();return L.find(s=>s.date>=day)||null}
 function paintImport(){const L=sessList();if(!impSel||!L.some(s=>s.id===impSel))impSel=defaultSess()?.id||null;

@@ -53,6 +53,7 @@ const TOOLS=[
   ['Weekly practice plan','Drills ranked by the strokes they can save',card('practice','#pp'),'drills'],
   ['Four-week focus','One skill, tested at the start and the end',card('sum','#fcCard'),'putting test'],
   ['Practice on TrackMan','Run a session and score it against the plan',api('__ccPractice'),'range session import'],
+  ['Mixed range session','A new club and target every ball, 10 to 20 minutes',api('__ccMix'),'random practice trackman'],
   ['Play a course on TrackMan','A course game for the range or simulator',api('__ccGame'),'coursegame'],
   ['Putting at home','Ten minutes on a mat, one score out of 30',api('__ccHome'),'winter mat'],
   ['Putting warm-up','Ten minutes on the practice green before a round',api('__ccWarmup'),'lag speed'],
@@ -187,7 +188,7 @@ Q('nav.rail').addEventListener('click',e=>{const b=e.target.closest('[data-tab]'
   requestAnimationFrame(()=>scrollTo(0,pos[b.dataset.tab]||0))},true);
 
 /* ---------- My game: jump to a card; phones fold the filters ---------- */
-const NAME={sfCard:'Work on this',sgCard:'Strokes gained',htCard:'Hole types',tkMon:'Caddie chat',pp:'Weekly plan',cgCard:'Play a course',trCard:'TrackMan rounds',rvCard:'Round review',tkCard:'Caddie chat',goal:'Against your goal',pwCard:'Warm-up',sgnCard:'Your numbers',fcCard:'Four-week focus',rcCard:'Recap',hmCard:'At home'};
+const NAME={sfCard:'Work on this',sgCard:'Strokes gained',htCard:'Hole types',tkMon:'Caddie chat',pp:'Weekly plan',cgCard:'Practice like you play',trCard:'TrackMan rounds',rvCard:'Round review',tkCard:'Caddie chat',goal:'Against your goal',pwCard:'Warm-up',sgnCard:'Your numbers',fcCard:'Four-week focus',rcCard:'Recap',hmCard:'At home'};
 const title=el=>{if(NAME[el.id])return NAME[el.id];const h=el.querySelector('h3');if(!h)return'';const t=[...h.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());return(t||h).textContent.trim().split(/[,:]/)[0]};
 let jl=[];
 function jumps(){const nav=Q('#game .gnav'),g=Q('#game');if(!nav)return;let box=Q('.jmp');if(!box){nav.insertAdjacentHTML('afterend','<div class="jmp" role="group" aria-label="In this section" hidden></div>');box=Q('.jmp');
