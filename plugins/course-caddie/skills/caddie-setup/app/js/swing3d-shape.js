@@ -66,14 +66,14 @@ async function refine({track,masks,club,tick=()=>{},rounds=13}){const F=window._
     for(const r of all){const g=r.g&&step[r.g];if(g)r.d-=r.a*g[0]+r.b*g[1];/* a big gap is more often a sleeve, the club or a shadow than the body */r.w=HO/(.012*.012)/(1+(r.d/(r.foot?.1:.035))**2);
       r.at={};const on=[];r.hand=r.on.some(x=>x[0]==='HANDS');for(const[j,w]of r.on)if(j==='HEAD'){for(const h of head)on.push([h,w/head.length])}else if(j==='HANDS'){for(const h of HAND)on.push([h,w/4])}else on.push([j,w]);r.on=on.filter(([j])=>X[j]);for(const[j,w]of r.on){r.at[j]=X[j][r.i].slice();const s=head.includes(j)?Math.min(1,w*head.length):r.hand&&HAND.includes(j)?Math.min(1,w*4):w;if(s>.08)(rows[r.i][j]=rows[r.i][j]||[]).push([r,s])}}
     q.more({rows,rest},12);q.girth=girth;S=C.fitted(track,{club},q)}
-  q.girth=girth;await dress({q,track,club,E,masks,views,man,K,tick});return q}
+  q.girth=girth;F.steady(track,q);await dress({q,track,club,E,masks,views,man,K,tick});return q}
 
 /* last, the surface: every dot (js/swing3d-body.js, surface) moves in or out until the edge of the figure lies on the edge of the golfer, evenly
    over the body and from frame to frame. One number a dot and frame; least squares, solved dot by dot */
-const KEEP={k0:1200,kn:9000,kt:10000,out:.045,in:.03};/* how much a dot resists: moving at all, leaving its neighbours, leaving its place a frame ago */
-async function dress({q,track,club,E,masks,views,man,K,tick,rounds=3}){const B=window.__cc3Body,C=window.__cc3Swing,sf=B.surface(),N=sf.n,n=q.t.length,P=track.times,S=C.fitted(track,{club},q),V=new Float32Array(man.pos.length),own=new Float32Array(man.pos.length),puff=q.t.map(()=>new Float64Array(N)),isHead=Uint8Array.from(K.gr,x=>x==='head'?1:0);
+const KEEP={k0:1200,kn:9000,kt:60000,out:.045,in:.03};/* how much a dot resists: moving at all, leaving its neighbours, leaving its place a frame ago */
+async function dress({q,track,club,E,masks,views,man,K,tick,rounds=3}){const F=window.__cc3Fit,B=window.__cc3Body,C=window.__cc3Swing,sf=B.surface(),N=sf.n,n=q.t.length,P=track.times,S=C.fitted(track,{club},q),V=new Float32Array(man.pos.length),own=new Float32Array(man.pos.length),puff=q.t.map(()=>new Float64Array(N)),isHead=Uint8Array.from(K.gr,x=>x==='head'?1:0);
   const pos=k=>[0,1,2].map(c=>man.pos[sf.at[k]*3+c]),nb=sf.at.map((_,k)=>{const a=pos(k),L=[];for(let j=0;j<N;j++)if(j!==k){const b=pos(j),d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);let f=0;for(let c=0;c<3;c++)f+=sf.nor[sf.at[k]*3+c]*sf.nor[sf.at[j]*3+c];if(d<sf.gap*1.7&&f>.2)L.push(j)}return L});
-  const rigs=S.frames.map(p=>B.rig(p,man.joints)),fill=[],raw=[];
+  const rigs=(B.limbs(S),S.frames.map(p=>B.rig(p,man.joints))),fill=[],raw=[];
   for(let k=0;k<=rounds;k++){const A=q.t.map(()=>new Map()),G=q.t.map(()=>new Float64Array(N));
     for(let i=0;i<n;i++){if(i%10===9){tick(.8+.2*(k+i/n)/(rounds+1));await new Promise(r=>setTimeout(r,0))}const r=rigs[i],T=q.t[i];skin(man,r,V,B.swell(puff[i],own));
       for(const v of views){const e=E[v][i],M=masks[v],W=M.mw,H=M.mh;if(!e)continue;const c=cam(C.lens(S,track,v),track.views[v],M,T),g=draw(man.idx,V,c.at,W,H),{lost,s:skip}=trust(g,e,W,H,isHead,.1*S.cams[v].s*c.sx);
@@ -87,6 +87,7 @@ async function dress({q,track,club,E,masks,views,man,K,tick,rounds=3}){const B=w
     const LA=A.map(m=>{const o=Array.from({length:N},()=>[]);for(const[key,x]of m)o[Math.floor(key/N)].push(key%N,x);return o}),x=puff.map(p=>Float64Array.from(p)),{k0,kn,kt}=KEEP;
     for(let s=0;s<24;s++)for(let i=0;i<n;i++)for(let a=0;a<N;a++){let g=G[i][a],d=k0;const L=LA[i][a];for(let j=0;j<L.length;j+=2){const b=L[j],w=L[j+1];g+=w*puff[i][b];if(b===a)d+=w;else g-=w*x[i][b]}
       const w=kn/(nb[a].length||1);for(const b of nb[a]){g+=w*x[i][b];d+=w}if(i){g+=kt*x[i-1][a];d+=kt}if(i<n-1){g+=kt*x[i+1][a];d+=kt}x[i][a]=cl(g/d,-KEEP.in,KEEP.out)}
+    /* cloth settles, it does not shimmer */const st=q.t.map(()=>8);for(let a=0;a<N;a++){const l=F.line(x.map(p=>p[a]),st);for(let i=0;i<n;i++)x[i][a]=cl(l[i],-KEEP.in,KEEP.out)}
     x.forEach((p,i)=>puff[i]=p)}
   q.puff=puff.map(p=>Array.from(p,x=>Math.round(x*500)/500));q.fill=Math.round(med(fill)*1000)/1000;q.raw=Math.round(med(raw)*1000)/1000}
 
@@ -95,7 +96,7 @@ async function dress({q,track,club,E,masks,views,man,K,tick,rounds=3}){const B=w
 const ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const r3=x=>Math.round(x*1000),r1=x=>Math.round(x*10);
 function pack(q){const J={};for(const j in q.J)J[j]=q.J[j].flatMap(p=>p.map(r3));const cams={};for(const v in q.cams){const c=q.cams[v];cams[v]={side:c.side,yaw:+c.yaw.toFixed(5),pitch:+c.pitch.toFixed(5),D:+c.D.toFixed(4),s:+c.s.toFixed(3),w:c.w,h:c.h,ox:c.ox.map(r1),oy:c.oy.map(r1),z:c.z?c.z.map(x=>+x.toFixed(4)):undefined}}
-  const g={};for(const k in q.girth)g[k]=q.girth[k].map(x=>+x.toFixed(3));return{v:3,solid:1,puff:q.puff&&q.puff.map(p=>p.map(x=>ABC[Math.round(x*500)+30]).join('')).join(''),dots:q.puff&&q.puff[0].length,raw:q.raw,t:q.t,J,cams,two:q.two,club:+q.club.toFixed(4),clubSeen:q.clubSeen,girth:g,err:q.err,fill:q.fill}}
+  const g={};for(const k in q.girth)g[k]=q.girth[k].map(x=>+x.toFixed(3));return{v:4,solid:1,steady:q.steady,puff:q.puff&&q.puff.map(p=>p.map(x=>ABC[Math.round(x*500)+30]).join('')).join(''),dots:q.puff&&q.puff[0].length,raw:q.raw,t:q.t,J,cams,two:q.two,club:+q.club.toFixed(4),clubSeen:q.clubSeen,girth:g,err:q.err,fill:q.fill}}
 function unpack(o){const J={};for(const j in o.J){const a=o.J[j],L=[];for(let i=0;i<a.length;i+=3)L.push([a[i]/1000,a[i+1]/1000,a[i+2]/1000]);J[j]=L}const cams={};for(const v in o.cams){const c={...o.cams[v]};c.ox=c.ox.map(x=>x/10);c.oy=c.oy.map(x=>x/10);c.R=globalThis.__cc3Fit.rows(c);cams[v]=c}let puff;if(o.puff){const N=o.dots;puff=o.t.map((_,i)=>Array.from(o.puff.slice(i*N,i*N+N),c=>(ABC.indexOf(c)-30)/500))}return{...o,J,cams,puff}}
 (typeof window!=='undefined'?window:globalThis).__cc3Shape={refine,pack,unpack,draw,skin,edge,cam,overlap,trust,carriers,dress,KEEP};
 })();

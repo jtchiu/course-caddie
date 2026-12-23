@@ -21,7 +21,7 @@ const seg=(ro,rb,po,pb,sx,sy,sz)=>{const s=[sx,sy,sz??sx],m=[[0,0,0],[0,0,0],[0,
 const put=(q,p)=>[0,1,2].map(i=>q.m[i][0]*p[0]+q.m[i][1]*p[1]+q.m[i][2]*p[2]+q.t[i]);
 const SHO=[1.74,5.5,.15],HIP=[1.06,.2,.12],AX=[[1,0,0],[0,1,0],[0,0,1]],U=.1;
 /* pose (joints, metres) -> one transform per bone */
-function rig(p,J){const o={},gi=p.girth||{},g=(n,k=0)=>gi[n]?gi[n][k]:1,c0=[0,HIP[1],HIP[2]],c1=[0,SHO[1],SHO[2]],rl=len(sub(c1,c0)),ry=unit(sub(c1,c0)),RB=base(ry,AX[0]);
+function rig(p,J,rec){const say=(n,v,w,ax)=>{if(rec)rec[n]={v,w,ax};return p.hint&&p.hint[n]||v},o={},gi=p.girth||{},g=(n,k=0)=>gi[n]?gi[n][k]:1,c0=[0,HIP[1],HIP[2]],c1=[0,SHO[1],SHO[2]],rl=len(sub(c1,c0)),ry=unit(sub(c1,c0)),RB=base(ry,AX[0]);
   /* the trunk: a gentle curve from the hips to the shoulders, turned bit by bit from the hip line to the shoulder line */
   const P0=mid(p.hipL,p.hipT),P1=mid(p.shL,p.shT),d=sub(P1,P0),L=len(d)||.5,y=unit(d),hx=unit(sub(p.hipL,p.hipT),[1,0,0]),sx=unit(sub(p.shL,p.shT),[1,0,0]);
   const fromHead=!(p.eaL&&p.eaT&&p.nose),f=unit(p.face,[0,-.5,.8]),ex=fromHead?unit(cross(Math.abs(f[1])>.9?[0,0,1]:[0,1,0],f),[1,0,0]):unit(p.eyL?add(add(sub(p.eaL,p.eaT),sub(p.eyL,p.eyT)),sub(p.moL,p.moT)):sub(p.eaL,p.eaT),[1,0,0]),ear=fromHead?add(p.head,[0,-.035,0]):mid(p.eaL,p.eaT),nose=fromHead?f:unit(p.eyL?sub(add(add(add(p.nose,mid(p.eyL,p.eyT)),mid(p.moL,p.moT)),ear,-3),[0,0,0]):sub(p.nose,ear),f);
@@ -41,15 +41,15 @@ function rig(p,J){const o={},gi=p.girth||{},g=(n,k=0)=>gi[n]?gi[n][k]:1,c0=[0,HI
     /* the arm: the elbow bends about one line; the upper arm and the forearm twist bit by bit between the chest, that line and the hand */
     /* the shoulder moves on its own: the collarbone swings to where it was seen */
     const sh=p['sh'+q],c0=put(o.chest,J['cl'+s]),cr=sub(J['sh'+s],J['cl'+s]),cp=sub(sh,c0);o['cl'+s]=seg(J['cl'+s],base(cr,AX[1]),c0,base(cp,HT(.95)),wd*g('rib'),len(cp)/len(cr),wd*g('rib',1));const el=p['el'+q],G=J['gr'+s],GB=base(J['gy'+s],J['gx'+s]),fd=sub(add(p.grip,cd,sg*-.043),el);
-    let hy2=add(fd,cd,-dot(fd,cd));/* the knuckles say how the wrist is set */if(p['pi'+q]){const kd=sub(mid(p['ha'+q],p['pi'+q]),p['wr'+q]),kp=add(kd,cd,-dot(kd,cd));if(len(kp)>.02)hy2=add(unit(hy2,[0,0,0]),unit(kp),.35)}const w0=sub(p.grip,P1);hy2=add(unit(hy2,[0,0,0]),unit(add(w0,cd,-dot(w0,cd)),[0,0,0]),.25*(1-cl(len(hy2)/.12,0,1)));const PB=(()=>{const Y=unit(hy2,back.map(v=>-v)),X=cd;return[X,Y,cross(X,Y)]})(),RG=(()=>{const X=J['gx'+s],Y=J['gy'+s];return[X,Y,cross(X,Y)]})();
+    let hy2=add(fd,cd,-dot(fd,cd));/* the knuckles say how the wrist is set */if(p['pi'+q]){const kd=sub(mid(p['ha'+q],p['pi'+q]),p['wr'+q]),kp=add(kd,cd,-dot(kd,cd));if(len(kp)>.02)hy2=add(unit(hy2,[0,0,0]),unit(kp),.35)}const w0=sub(p.grip,P1);hy2=add(unit(hy2,[0,0,0]),unit(add(w0,cd,-dot(w0,cd)),[0,0,0]),.25*(1-cl(len(hy2)/.12,0,1)));{const w=len(add(fd,cd,-dot(fd,cd)))/.2;hy2=say('ha'+s,unit(hy2,back.map(v=>-v)),w*w+.01,cd);hy2=add(hy2,cd,-dot(hy2,cd))}const PB=(()=>{const Y=unit(hy2,back.map(v=>-v)),X=cd;return[X,Y,cross(X,Y)]})(),RG=(()=>{const X=J['gx'+s],Y=J['gy'+s];return[X,Y,cross(X,Y)]})();
     o['ha'+s]=seg(G,RG,add(p.grip,cd,sg*-.043),PB,U*g('ha'),U*g('ha'));const wr=put(o['ha'+s],J['wr'+s]);
     const ru=sub(J['el'+s],J['sh'+s]),rf=sub(J['wr'+s],J['el'+s]),rh2=unit(cross(ru,rf)),pu=sub(el,sh),pf=sub(wr,el),uu=unit(pu),uf=unit(pf),CB=base(HT(.9),sx),inC=v=>[0,1,2].map(i=>CB[0][i]*v[0]+CB[1][i]*v[1]+CB[2][i]*v[2]);
-    const ref=carry(inC(rh2),inC(unit(ru)),uu),raw=cross(uu,uf),hin=unit(add(raw,ref,.18)),su=len(pu)/len(ru),sf=len(pf)/len(rf),hw=RG.map(b=>dot(b,rh2)),hh=[0,1,2].map(i=>PB[0][i]*hw[0]+PB[1][i]*hw[1]+PB[2][i]*hw[2]),hf=unit(add(hh,uf,-dot(hh,uf)),hin),hu=add(hin,uf,-dot(hin,uf));
+    const ref=carry(inC(rh2),inC(unit(ru)),uu),raw=cross(uu,uf),hin=say('el'+s,unit(add(raw,ref,.18)),dot(raw,raw)*4+.02,uf),su=len(pu)/len(ru),sf=len(pf)/len(rf),hw=RG.map(b=>dot(b,rh2)),hh=[0,1,2].map(i=>PB[0][i]*hw[0]+PB[1][i]*hw[1]+PB[2][i]*hw[2]),hf=unit(add(hh,uf,-dot(hh,uf)),hin),hu=add(hin,uf,-dot(hin,uf));
     const rU=base(ru,rh2),rF=base(rf,rh2);o['ua1'+s]=seg(J['sh'+s],rU,sh,base(pu,mix(unit(ref),hin,.4)),U*g('ua'),su);o['ua2'+s]=seg(J['sh'+s],rU,sh,base(pu,hin),U*g('ua'),su);
-    const c=cl(dot(unit(hu),hf),-1,1),a=Math.acos(c)*Math.sign(dot(cross(unit(hu),hf),uf)||1),tw=k=>{const x=unit(hu),z=cross(uf,x);return add([x[0]*Math.cos(a*k),x[1]*Math.cos(a*k),x[2]*Math.cos(a*k)],z,Math.sin(a*k))};
+    const c=cl(dot(unit(hu),hf),-1,1),a0=Math.acos(c)*Math.sign(dot(cross(unit(hu),hf),uf)||1),a=p.twist?p.twist[s==='L'?0:1]:a0,twr=rec&&(rec['tw'+s]=a0),tw=k=>{const x=unit(hu),z=cross(uf,x);return add([x[0]*Math.cos(a*k),x[1]*Math.cos(a*k),x[2]*Math.cos(a*k)],z,Math.sin(a*k))};
     o['fa1'+s]=seg(J['el'+s],rF,el,base(pf,tw(.2)),U*g('fa'),sf);o['fa2'+s]=seg(J['el'+s],rF,el,base(pf,tw(.7)),U*g('fa'),sf);
     /* the leg: the same about the knee, down to a foot that rolls onto its toes */
-    const hj=p['hip'+q],kn=p['kn'+q],an=p['an'+q],he=p['he'+q]||add(an,unit([p['to'+q][0]-an[0],0,p['to'+q][2]-an[2]]),-.06),to=p['to'+q],td=unit(sub(to,he),[0,0,1]),rt=sub(J['kn'+s],J['hi'+s]),rs=sub(J['an'+s],J['kn'+s]),pt=sub(kn,hj),ps=sub(an,kn),k0=unit(cross([0,1,0],td),hx),k1=unit(add(cross(unit(pt),unit(ps)),mix(k0,hx,.4),.3),hx),fx=unit(add(k0,k1,.6*Math.abs(td[1])));
+    const hj=p['hip'+q],kn=p['kn'+q],an=p['an'+q],he=p['he'+q]||add(an,unit([p['to'+q][0]-an[0],0,p['to'+q][2]-an[2]]),-.06),to=p['to'+q],td=unit(sub(to,he),[0,0,1]),rt=sub(J['kn'+s],J['hi'+s]),rs=sub(J['an'+s],J['kn'+s]),pt=sub(kn,hj),ps=sub(an,kn),k0=unit(cross([0,1,0],td),hx),k1=say('kn'+s,unit(add(cross(unit(pt),unit(ps)),mix(k0,hx,.4),.3),hx),.1+len(cross(unit(pt),unit(ps))),unit(ps)),fx=say('ft'+s,unit(add(k0,k1,.6*Math.abs(td[1]))),.05+1-td[1]*td[1],td);
     const st=len(pt)/len(rt),ss=len(ps)/len(rs),rT=base(rt,AX[0]),rS=base(rs,AX[0]),nT=v=>v.map(x=>-x);
     /* leg bones run downwards: turn their sideways hint with them */
     o['th1'+s]=seg(J['hi'+s],rT,hj,base(pt,mix(hx,k1,.45)),U*g('th1'),st,U*g('th1',1));o['th2'+s]=seg(J['hi'+s],rT,hj,base(pt,k1),U*g('th2'),st,U*g('th2',1));o['sh1'+s]=seg(J['kn'+s],rS,kn,base(ps,k1),U*g('sh1'),ss,U*g('sh1',1));o['sh2'+s]=seg(J['kn'+s],rS,kn,base(ps,mix(k1,fx,.6)),U*g('sh2'),ss,U*g('sh2',1));
@@ -57,6 +57,22 @@ function rig(p,J){const o={},gi=p.girth||{},g=(n,k=0)=>gi[n]?gi[n][k]:1,c0=[0,HI
     const up=cl(-Math.asin(cl(td[1],-1,1))*.8-.05,0,.75),tz=add(td.map(v=>v*Math.cos(up)),fb[1],Math.sin(up));o['toe'+s]=seg(J['to'+s],FB(AX[0],m([.03,0,1])),put(o['ft'+s],J['to'+s]),FB(fx,tz),U*g('ft'),U,U*g('ft',1))}
   /* the places the outline fit moves: where the spine and the neck run now, and the top of the head */
   o.at={sp1:H(1/3),sp2:H(2/3),nk:n0,cr:put(o.head,[0,8.6,.55])};return o}
+/* Which way a forearm, a hand, a knee and a foot face cannot be told when the limb is in line with what tells it: arms and club at the
+   strike, a straight leg, a foot on its toes. There it used to spin round in a single frame. So the facing is worked out for the whole
+   swing at once: carried along with the limb, sure where the limb is bent, and smooth in between */
+const FACE=['haL','haR','elL','elR','knL','knR','ftL','ftR'];
+function limbs(S){if(!man||S.limbs)return S;S.limbs=true;const F=S.frames,n=F.length,P=S.times,line=globalThis.__cc3Fit.line,all=F.map(()=>({}));if(n<8||S.example)return S;
+  /* no turn along the limb faster than `most` a frame, else the way round was a misread */
+  const recs=F.map(f=>{const r={};f.hint=f.twist=null;rig(f,man.joints,r);return r}),d=P.impact-P.top,k=F.map(f=>{const u=Math.abs(f.t-P.impact)/d;return 2+38*cl((u-.8)/1.2,0,1)});
+  for(const j of FACE){const A=recs.map(r=>unit(r[j].ax)),W=recs.map(r=>r[j].w),R=[];let e=recs[0][j].v;for(let i=0;i<n;i++){if(i)e=carry(e,A[i-1],A[i]);e=unit(add(e,A[i],-dot(e,A[i])),recs[i][j].v);R.push(e)}
+    /* the angle from the carried direction, kept in step from the surest frame outwards */
+    const g=recs.map((r,i)=>{const v=r[j].v,z=cross(A[i],R[i]);return Math.atan2(dot(v,z),dot(v,R[i]))}),near=(a,b)=>a-2*Math.PI*Math.round((a-b)/(2*Math.PI));let s=0;for(let i=1;i<n;i++)if(F[i].t<=P.top&&W[i]>W[s])s=i;let was=g[s];for(let i=s+1;i<n;i++){g[i]=near(g[i],was);const c=cl(W[i],0,1);was+=cl(g[i]-was,-1.2,1.2)*c}was=g[s];for(let i=s-1;i>=0;i--){g[i]=near(g[i],was);const c=cl(W[i],0,1);was+=cl(g[i]-was,-1.2,1.2)*c}
+    let x=line(g,k,W);for(let r=0;r<3;r++)x=line(g,k,W.map((w,i)=>w/(1+((g[i]-x[i])/.6)**2)));for(let i=0;i<n;i++)all[i][j]=add([0,0,0].map((_,c)=>R[i][c]*Math.cos(x[i])),cross(A[i],R[i]),Math.sin(x[i]))}
+  /* a foot up on its toes gives its own sideways away: it stays within about 40 degrees of where the knee faces */
+  for(const q of['L','R']){const D=recs.map(r=>unit(r['ft'+q].ax)),K=all.map((h,i)=>unit(add(h['kn'+q],D[i],-dot(h['kn'+q],D[i])),h['ft'+q])),Z=K.map((x,i)=>cross(D[i],x)),x=line(all.map((h,i)=>.7*Math.tanh(Math.atan2(dot(h['ft'+q],Z[i]),dot(h['ft'+q],K[i]))/.7)),k);all.forEach((h,i)=>{h['ft'+q]=add([0,0,0].map((_,c)=>K[i][c]*Math.cos(x[i])),Z[i],Math.sin(x[i]))})}
+  F.forEach((f,i)=>{f.hint=all[i]});
+  /* and how far each forearm is wrung between the elbow and the hand: it never jumps a whole turn */
+  const T=['L','R'].map(s=>{const a=F.map(f=>{const r={};rig(f,man.joints,r);return r['tw'+s]});for(let i=1;i<n;i++)a[i]-=2*Math.PI*Math.round((a[i]-a[i-1])/(2*Math.PI));return line(a,k)});F.forEach((f,i)=>{f.twist=[T[0][i],T[1][i]]});return S}
 /* ---------- points on the body's surface ----------
    DOTS places spread evenly over the clothes, head and arms. Each one can push the skin around it in or out (metres), frame by frame, so
    the figure takes the golfer's own outline: a sleeve that hangs, a loose shirt, a bent knee in wide trousers. near/share say which four
@@ -112,5 +128,5 @@ async function stage(host,{bg=true}={}){const[T]=await Promise.all([window.__cc3
   c.addEventListener('webglcontextrestored',()=>{want=true});
   s.dispose=()=>{s.dead=true;cancelAnimationFrame(raf);ro.disconnect();sc.traverse(x=>{x.geometry?.dispose();if(x.material)[].concat(x.material).forEach(m=>{m.map?.dispose();m.dispose()})});r.dispose();r.forceContextLoss?.();c.remove()};
   return s}
-window.__cc3Body={make,stage,limb,aim,load,rig,put,surface,swell,axes:{SHO,HIP}};
+window.__cc3Body={make,stage,limb,aim,load,rig,limbs,put,surface,swell,axes:{SHO,HIP}};
 })();
