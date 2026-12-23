@@ -75,7 +75,7 @@ A round scored in the app is a `lists/liverounds` document with `scores` `{hole:
 A round read from a photo is a normal `lists/liverounds` document with `src: "photo"` and optional `putts` `{hole: putts}` and `miss` `{hole: {f, g, c, b, x}}` (fairway and green: `hit`, `left`, `right`, `short`, `long`; chips, greenside sand shots, penalties; blanks on the card are left out). The photo is not stored. A course without a map gets the id `x-<name>`.
 
 ## Heights for the 3D view
-`data/terrain/<file>.json` (js/hole-3d.js says which courses use which): ground and tree heights on a grid in the course's yard frame, from public lidar (USGS, NRCan for Canada), made by caddie-import's `terrain.py`. `src` and `flown` say whose survey and how old. A file without `trees` has a survey older than the course, so only its ground is used and the trees come from the course map. No golfer data.
+`data/terrain/<file>.json` (js/ground.js says which courses use which; club picks and the 3D view both read them): ground and tree heights on a grid in the course's yard frame, from public lidar (USGS, NRCan for Canada), made by caddie-import's `terrain.py`. `src` and `flown` say whose survey and how old. A file without `trees` has a survey older than the course, so only its ground is used and the trees come from the course map. No golfer data.
 
 ## Practice that follows one weakness
 All under `data/users/<id>/lists/`; every document has `id` and `ts`.

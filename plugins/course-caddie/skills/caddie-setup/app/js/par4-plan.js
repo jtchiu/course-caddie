@@ -23,7 +23,7 @@ function next(s,ends,lie){/* the caddie's club from the middle one of the finish
   const b0=s.ball;s.ball=[...p];try{const r=cc.optimize().find(x=>x.club.id!=='Driver');return r&&!r.putt?{d:cc.dist(p,P),club:clubTxt(r),reach:r.club.total>=cc.dist(p,P)-15}:null}finally{s.ball=b0}}
 function widePick(){const d0=window.__ccDay;window.__ccDay={...(d0||{}),ds:(d0?.ds||1)*WIDE};try{return C().optimize()}finally{if(d0===undefined)delete window.__ccDay;else window.__ccDay=d0}}
 const memo=new Map();
-function keyFor(course,tee,n){const s=S(),F=C().condF();return[course.id,tee,n,JSON.stringify(holeOf(course,n).tees),JSON.stringify(window.__ccDay||0),F.mph,F.head.toFixed(1),F.cross.toFixed(1),F.T,F.firm,s.clubs.map(c=>c.id+Math.round(c.carry*10)+':'+c.shots.length).join()].join('|')}
+function keyFor(course,tee,n){const s=S(),F=C().condF();return[course.id,window.__ccGround?.sig(course.id)||'',tee,n,JSON.stringify(holeOf(course,n).tees),JSON.stringify(window.__ccDay||0),F.mph,F.head.toFixed(1),F.cross.toFixed(1),F.T,F.firm,s.clubs.map(c=>c.id+Math.round(c.carry*10)+':'+c.shots.length).join()].join('|')}
 function plan(cid,tee,n){const s=S(),course=s?.courses.find(c=>c.id===cid);if(!course||!s.clubs?.length||!holeOf(course,n))return null;
   return on(course,tee,n,(s,h)=>{const k=keyFor(course,tee,n);if(memo.has(k))return memo.get(k);
     const R=C().optimize(),t=R[0];if(!t||!t.leave)return null;

@@ -8,17 +8,17 @@ import json, math, os, re, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, 'plugins/course-caddie/skills/caddie-setup/app')
 read = lambda p: open(os.path.join(APP, p), encoding='utf8').read()
-src = read('js/hole-3d.js')
+src, ground = read('js/hole-3d.js'), read('js/ground.js')
 
 
 def cut(a, b):
-    i = src.index(a)
-    return src[i:src.index(b, i)]
+    i = ground.index(a)
+    return ground[i:ground.index(b, i)]
 
 
 # the app's own reader, run on every file
-JS = 'const files=new Map();const fs=require("fs");const fetch=async p=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(process.argv[1]+"/"+p,"utf8"))});\n' \
-    + cut('const TERRAIN=', 'const COL=') + cut('async function unpack', 'const inP=') + r'''
+JS = 'const window={},dispatchEvent=()=>{};globalThis.CustomEvent=globalThis.CustomEvent||class{};const fs=require("fs");const fetch=async p=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(process.argv[1]+"/"+p,"utf8"))});\n' \
+    + cut('const TERRAIN=', 'const usable=') + r'''
 (async()=>{const C=JSON.parse(fs.readFileSync(process.argv[1]+'/data/courses.json','utf8')).courses,o={};
 for(const id in TERRAIN){const c=C.find(x=>x.id===id),T=await terrain(id),g=groundOf(T);let k=0,n=0,out=0,G=[],tee=0,tn=0;
   const at=p=>treeAt(T,p[0],p[1]),mid=F=>[F.reduce((s,p)=>s+p[0],0)/F.length,F.reduce((s,p)=>s+p[1],0)/F.length];
@@ -45,13 +45,13 @@ assert nine['share'] < .1, 'Woodside 9 runs down the opening in the trees'
 assert abs(nine['len'] - nine['yds']) < 3, nine
 
 page, nav, skill = read('index.html'), read('js/app-nav.js'), open(os.path.join(os.path.dirname(APP), 'SKILL.md'), encoding='utf8').read()
-files = set(re.sub(r"['\s]", '', re.search(r"const TERRAIN=\{(.*?)\};", src, re.S).group(1)).split(','))
-names = {f'data/terrain/{f.split(":")[1]}.json' for f in files} | {'lib/three.min.js', 'js/three-load.js', 'js/hole-3d.js'}
+files = set(re.sub(r"['\s]", '', re.search(r"const TERRAIN=\{(.*?)\};", ground, re.S).group(1)).split(','))
+names = {f'data/terrain/{f.split(":")[1]}.json' for f in files} | {'lib/three.min.js', 'js/three-load.js', 'js/hole-3d.js', 'js/ground.js'}
 for f in names:
     assert os.path.exists(os.path.join(APP, f)), f
     assert f'`{f}`' in skill, f + ' is on the list of files setup publishes'
 assert {f'data/terrain/{f}' for f in os.listdir(os.path.join(APP, 'data/terrain'))} == {n for n in names if 'terrain' in n}
-assert page.index('js/kit.js') < page.index('js/three-load.js') < page.index('js/hole-3d.js') < page.index('js/app-nav.js')
+assert page.index('src="js/ground.js"') < page.index('src="js/kit.js"') < page.index('src="js/three-load.js"') < page.index('src="js/hole-3d.js"') < page.index('src="js/app-nav.js"')
 assert 'lib/three.min.js' not in page, 'the 3D library loads only when a 3D view opens'
 assert "api('__cc3Hole')" in nav and 'flyH,ellPts' in page
 print('ok')

@@ -1,29 +1,15 @@
 /* The hole in 3D, with your own shots flying over it.
-   Built from what the caddie already knows: the course map (fairway, green, sand, water outlines), optimize() for every club, and, for the courses in
-   TERRAIN, real ground and tree heights from USGS lidar (data/terrain/<file>.json, made by caddie-import/scripts/terrain.py).
+   Built from what the caddie already knows: the course map (fairway, green, sand, water outlines), optimize() for every club, and, for measured
+   courses, real ground and tree heights from public lidar (js/ground.js).
    One or two clubs at a time: flight, where every shot finishes, the 2-in-3 pattern, and the numbers that decide between them.
    It keeps its own hole: stepping through holes here never moves the ball or the hole on Play.
-   API: window.__cc3Hole = {open({course, tee, n, clubs:[ids]}), close()}; open() with nothing shows the shot on Play. Load after js/kit.js and js/three-load.js. */
+   API: window.__cc3Hole = {open({course, tee, n, clubs:[ids]}), close()}; open() with nothing shows the shot on Play. Load after js/ground.js, js/kit.js and js/three-load.js. */
 (()=>{
 const C=()=>window.__cc||{},S=()=>C().S,Q=s=>document.querySelector(s),K=window.__ccKit;if(!K||!window.__cc3)return;
 const esc=K.esc,still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-/* courses with measured heights: course id -> file and origin (a map with another origin has other coordinates) */
-const TERRAIN={woodside:'woodside','bethpage-black':'bethpage','bethpage-red':'bethpage','bethpage-blue':'bethpage','bethpage-green':'bethpage','bethpage-yellow':'bethpage','eisenhower-red':'eisenhower','eisenhower-blue':'eisenhower','harbor-links':'harbor-links',heartland:'heartland','oyster-bay':'oyster-bay','timber-point':'timber-point',
-  douglaston:'douglaston','montauk-downs':'montauk-downs',centennial:'centennial',concordia:'concordia',ballyowen:'ballyowen','mount-airy':'mount-airy','jack-frost':'jack-frost','split-rock':'split-rock','mansion-ridge':'mansion-ridge','mountain-view':'mountain-view',riverwinds:'riverwinds','torrey-north':'torrey-north','cabot-karoo':'cabot-karoo','cypress-links':'cypress-links','rocky-point':'rocky-point',dunedin:'dunedin','glen-abbey':'glen-abbey'};
+const GR=window.__ccGround,{terrain,groundOf,treeAt}=GR;/* measured heights: js/ground.js */
 const COL=['#ff6a1a','#2f5bff'],GUESS=21;/* GUESS: height in yards given to traced trees nobody measured */
 
-/* ---------- heights ---------- */
-const files=new Map();
-async function unpack(b64,T){const b=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),r=new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')));return new T(await r.arrayBuffer())}
-async function terrain(id){const f=TERRAIN[id];if(!f)return null;if(files.has(f))return files.get(f);
-  const r=await fetch(`data/terrain/${f}.json`);if(!r.ok)throw new Error('heights '+r.status);const j=await r.json(),g=await unpack(j.ground,Uint16Array),t=j.trees?await unpack(j.trees,Uint8Array):null;/* no trees in the file: the survey is older than the course, only its ground still counts */
-  for(let y=0;y<j.h;y++)for(let x=1,i=y*j.w+1;x<j.w;x++,i++){g[i]+=g[i-1];if(t)t[i]+=t[i-1]}
-  const o={...j,g,t};files.set(f,o);return o}
-/* ground height in yards at a map point; 0 everywhere without a survey */
-function groundOf(T){if(!T)return()=>0;const k=.01*1.09361;
-  return(x,y)=>{const u=Math.max(0,Math.min(T.w-1.001,(x-T.x0)/T.step)),v=Math.max(0,Math.min(T.h-1.001,(y-T.y0)/T.step)),i=u|0,j=v|0,a=u-i,b=v-j,n=j*T.w+i,g=T.g;
-    return k*((g[n]*(1-a)+g[n+1]*a)*(1-b)+(g[n+T.w]*(1-a)+g[n+T.w+1]*a)*b)}}
-function treeAt(T,x,y){if(!T?.t)return 0;const i=Math.round((x-T.x0)/T.step),j=Math.round((y-T.y0)/T.step);return i<0||j<0||i>=T.w||j>=T.h?0:T.t[j*T.w+i]/2}
 const inP=(p,F)=>{const b=F.b;if(p[0]<b[0]||p[0]>b[2]||p[1]<b[1]||p[1]>b[3])return false;let s=false;for(let i=0,P=F.p,j=P.length-1;i<P.length;j=i++){const a=P[i],c=P[j];if((a[1]>p[1])!==(c[1]>p[1])&&p[0]<(c[0]-a[0])*(p[1]-a[1])/(c[1]-a[1])+a[0])s=!s}return s};
 const segD=(p,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y)};
 const lineD=(p,L)=>{let m=1e9;for(let i=1;i<L.length;i++)m=Math.min(m,segD(p,L[i-1],L[i]));return m};
@@ -95,10 +81,10 @@ function why(a,b){const[x,y]=a.e<=b.e?[a,b]:[b,a],d=y.e-x.e,nx=esc(cap(low(x.clu
   const but=far<=-15?`, even though it leaves you ${Math.round(-far)} yds farther back`:t<=-.05?`, even with more of them in trouble (${pct(x.trouble)} against ${pct(y.trouble)})`:'';
   return`${nx} is better by ${d.toFixed(2)} strokes: ${r}${but}.`}
 /* finishes under a measured tree, when that tells another story than the traced outlines behind the trouble number */
-const under=r=>G?.T&&r.ends?.length?r.ends.filter(p=>treeAt(G.T,...p)>=4).length/r.ends.length:0;
+const under=r=>G?.T&&!M.H.mt&&r.ends?.length?r.ends.filter(p=>treeAt(G.T,...p)>=4).length/r.ends.length:0;
 /* the tallest measured tree the middle shot has to fly over, and how high the ball is there */
-function overTrees(r){const T=G?.T;if(!T?.t||!r)return'';const B=M.ball,f=r.f,c=r.club.carry,g=G.ground,gb=g(...B),e=g(B[0]+f[0]*c,B[1]+f[1]*c);let worst=null;
-  for(let d=40;d<c-10;d+=4){const x=B[0]+f[0]*d,y=B[1]+f[1]*d,t=Math.min(...[-4,0,4].map(q=>treeAt(T,x+f[1]*q,y-f[0]*q)));if(t<7)continue;/* a tree has to stand right across the line: tee positions are only good to about 15 yds */const top=g(x,y)+t,z=gb+(e-gb)*d/c+C().flyH(d,c);if(!worst||z-top<worst.m)worst={m:z-top,d,t}}
+function overTrees(r){const T=G?.T;if(!T?.t||!r)return'';const B=M.ball,f=r.f,fc=C().flatClub(r.club).carry,g=G.ground,gb=g(...B),c=r.club.carry,e=g(B[0]+f[0]*c,B[1]+f[1]*c);let worst=null;
+  for(let d=40;d<c-10;d+=4){const x=B[0]+f[0]*d,y=B[1]+f[1]*d,t=Math.min(...[-4,0,4].map(q=>treeAt(T,x+f[1]*q,y-f[0]*q)));if(t<7)continue;/* a tree has to stand right across the line: tee positions are only good to about 15 yds */const top=g(x,y)+t,z=gb+(M.H.gz?C().ballZ(d,fc,r.club.ap,c,e-gb):(e-gb)*d/c+C().flyH(d,c));if(!worst||z-top<worst.m)worst={m:z-top,d,t}}
   if(!worst)return'';const n=esc(cap(low(r.club.name)));
   return worst.m<0?`${n} meets a tree ${Math.round(worst.d)} yds out on its usual flight. That tree was measured at about ${feet(worst.t)} ft.`:`${n} clears the trees on its line by about ${feet(worst.m)} ft at the closest point, ${Math.round(worst.d)} yds out (tree about ${feet(worst.t)} ft).`}
 function words(){const P=picks(),R=M.R.filter(r=>!r.putt);
@@ -112,7 +98,7 @@ function words(){const P=picks(),R=M.R.filter(r=>!r.putt);
     const un=P.filter(r=>under(r)>=r.trouble+.1);if(un.length)o+=`<p>Going by the measured trees, ${un.map(r=>`${pct(under(r))} of your ${esc(low(r.club.name))} shots`).join(' and ')} finish under a tree. The trouble number only counts the trees on the course map.</p>`}
   else o=`<p>${M.R[0]?.putt?'Your ball is on the green, so there is no full shot to show.':'Import your TrackMan sessions on the Data page to see your own shots fly here.'}</p>`;
   if(G){const up=G.ground(...M.pin)-G.ground(...M.ball),n=feet(Math.abs(up));
-    o+=G.T?`<p>The green is ${n<2?'level with':`${n} ft ${up>0?'above':'below'}`} your ball. The club numbers don't count this yet.</p><p class="muted">Ground${G.T.t?' and tree':''} heights: ${esc(G.T.src)} (${esc(G.T.flown)}).${G.T.t?'':' Tree heights are a guess.'}</p>`
+    o+=G.T?`<p>The green is ${n<2?'level with':`${n} ft ${up>0?'above':'below'}`} your ball. ${M.H.gz?'The club numbers count it.':'The club numbers leave it out, because the ground was measured before the course was rebuilt.'}</p><p class="muted">Ground${G.T.t?' and tree':''} heights: ${esc(G.T.src)} (${esc(G.T.flown)}).${G.T.t?'':' Tree heights are a guess.'}</p>`
     :`<p class="muted">${M.H.generic?'This hole is not mapped yet, so the shape is a plain one at the scorecard yardage.':G.lost?'The height survey did not load, so the ground is drawn flat.':`Drawn flat: there is no height survey for this course here yet.${M.H.f.trees.length?' Tree heights are a guess.':''}`}</p>`}
   Q('#h3I').innerHTML=o}
 function chips(R){const L=R.slice(0,7);for(const id of['Driver',...sel]){const r=R.find(x=>x.club.id===id);if(r&&!L.includes(r))L.push(r)}return L}
@@ -177,12 +163,12 @@ function build(T3,m,T){const g=groundOf(T),line=[m.H.h.tees[m.tee]||m.H.line[0],
 /* flights and finishes for the clubs picked */
 function drawShots(T3){const g=G.shots;g.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});g.clear();G.lab=[{p:G.v(...M.pin,7),t:`Pin ${Math.round(C().dist(M.ball,M.pin))}`}];G.arc=null;
   const B=M.ball,fly=C().flyH,ell=C().ellPts;
-  const path=(f,carry,side,end,n)=>{const r=[f[1],-f[0]],cp=[B[0]+f[0]*carry+r[0]*side,B[1]+f[1]*carry+r[1]*side],full=Math.hypot(cp[0]-B[0],cp[1]-B[1]),stop=end?Math.hypot(end[0]-B[0],end[1]-B[1]):1e9,cut=stop<full-3?stop/full:1,h0=G.ground(...B),h1=G.ground(...cp),P=[];
-    for(let i=0;i<=n;i++){const u=cut*i/n,x=B[0]+(cp[0]-B[0])*u,y=B[1]+(cp[1]-B[1])*u,q=G.v(x,y);q.y=Math.max(q.y+.3,h0+(h1-h0)*u+fly(u*full,full)+.4);P.push(q)}
+  const H=M.H,flat=C().flatClub,path=(c,f,carry,side,end,n)=>{/* the same flight the planner uses (index.html) */const L=H.gz&&carry>0?C().landAt(B,f,{carry,side},H,C().slopeK(c),H.gz(...B)):[carry,0],k=carry>0?L[0]/carry:1,r=[f[1],-f[0]],cp=[B[0]+(f[0]*carry+r[0]*side)*k,B[1]+(f[1]*carry+r[1]*side)*k],fc=Math.hypot(carry,side),full=Math.hypot(cp[0]-B[0],cp[1]-B[1]),stop=end?Math.hypot(end[0]-B[0],end[1]-B[1]):1e9,cut=stop<full-3?stop/full:1,h0=G.ground(...B),h1=G.ground(...cp),P=[];
+    for(let i=0;i<=n;i++){const u=cut*i/n,x=B[0]+(cp[0]-B[0])*u,y=B[1]+(cp[1]-B[1])*u,q=G.v(x,y);q.y=Math.max(q.y+.3,H.gz?h0+C().ballZ(u*full,fc,c.ap,full,L[1])+.4:h0+(h1-h0)*u+fly(u*full,full)+.4);P.push(q)}
     if(cut===1&&end){P.push(G.v(...end,.4))}return P};
-  picks().forEach((r,i)=>{const c=r.club,f=r.f,rt=[f[1],-f[0]],col=COL[i],smp=c.sample||c.shots||[],main=path(f,c.carry,0,null,48);if(!i)G.arc=main;
+  picks().forEach((r,i)=>{const c=r.club,f=r.f,rt=[f[1],-f[0]],col=COL[i],smp=c.sample||c.shots||[],main=path(c,f,flat(c).carry,0,null,48);if(!i)G.arc=main;
     const tube=new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(main),64,.3,6),new T3.MeshBasicMaterial({color:col,fog:false}));g.add(tube);
-    const thin=[];smp.slice(0,60).forEach((s,j)=>{const P=path(f,s.carry,s.side,r.ends?.[j],16);for(let q=1;q<P.length;q++)thin.push(P[q-1],P[q])});
+    const thin=[];smp.slice(0,60).forEach((s,j)=>{const P=path(c,f,s.carry,s.side,r.ends?.[j],16);for(let q=1;q<P.length;q++)thin.push(P[q-1],P[q])});
     if(thin.length)g.add(new T3.LineSegments(new T3.BufferGeometry().setFromPoints(thin),new T3.LineBasicMaterial({color:col,transparent:true,opacity:.3,depthWrite:false})));
     if(r.ends?.length){const pg=new T3.BufferGeometry().setFromPoints(r.ends.map(p=>G.v(...p,.7)));
       for(const[s,k,o]of[[11,'#ffffff',1],[8,col,2]]){const q=new T3.Points(pg.clone(),new T3.PointsMaterial({color:k,size:s*G.pr,sizeAttenuation:false,map:G.dot,alphaTest:.5,transparent:true,depthTest:false,fog:false}));q.renderOrder=4+i*2+o;g.add(q)}pg.dispose()}
@@ -238,6 +224,7 @@ async function show(m,want){const id=++run;M=m;sel=firstTwo(m,want);words();if(!
   try{T3=await window.__cc3.load()}catch(e){if(id===run)msg('The 3D view needs a connection the first time. Close it and try again when you have signal.');return}
   try{const s=S().courses.find(c=>c.id===m.course.id);if(s?.origin)T=await terrain(m.course.id)}catch(e){noT=true;console.warn('heights',e)}
   if(id!==run||!D.open)return;
+  if(T&&GR.picks(m.course.id)&&!m.H.gz){m=M=shotFor(m.course,m.tee,m.n,{ball:m.ball,pin:m.pin});sel=firstTwo(m,sel);words()}/* worked out before the heights were in */
   await new Promise(r=>setTimeout(r,0));if(id!==run)return;
   try{let base=G;if(!base){const renderer=new T3.WebGLRenderer({canvas:cv,antialias:true}),pr=Math.min(devicePixelRatio||1,1.75);renderer.setPixelRatio(pr);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T3.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
       const d=document.createElement('canvas');d.width=d.height=32;const k=d.getContext('2d');k.fillStyle='#fff';k.beginPath();k.arc(16,16,15,0,7);k.fill();const camera=new T3.PerspectiveCamera(50,1,1,4200);
